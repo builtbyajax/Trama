@@ -4,7 +4,7 @@
   display: flex;
   flex-direction: column;
 }
-/* Open notes as tabs; the active one is underlined in blue. */
+/* Open notes as pill tabs; the active one lifted in neutral. */
 .note-tabs {
   flex: none;
   display: flex;
@@ -16,6 +16,9 @@
   flex: 1;
   min-width: 0;
   display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -24,10 +27,14 @@
   flex: 0 1 auto;
   min-width: 96px;
   max-width: 220px;
+  height: 30px;
   display: flex;
   align-items: center;
-  border-right: 1px solid var(--line-subtle);
+  border-radius: 999px;
   color: var(--ink-3);
+  transition:
+    background-color 0.12s,
+    color 0.12s;
 }
 .note-tab:hover {
   color: var(--ink-2);
@@ -35,16 +42,7 @@
 }
 .note-tab.on {
   color: var(--ink);
-  background: var(--bg-raised);
-}
-.note-tab.on::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -1px;
-  height: 2px;
-  background: var(--accent);
+  background: var(--control);
 }
 .note-tab-name {
   flex: 1;
@@ -55,6 +53,7 @@
   gap: 7px;
   padding: 0 4px 0 12px;
   border: 0;
+  border-radius: 999px;
   background: transparent;
   color: inherit;
   font-size: var(--fs-md);
@@ -71,15 +70,19 @@
   flex: none;
   width: 20px;
   height: 20px;
-  margin-right: 6px;
+  margin-right: 5px;
   display: grid;
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: 999px;
   background: transparent;
   color: var(--ink-3);
   opacity: 0;
+  transition:
+    opacity 0.12s,
+    background-color 0.12s,
+    color 0.12s;
 }
 .note-tab:hover .note-tab-close,
 .note-tab.on .note-tab-close,

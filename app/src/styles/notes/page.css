@@ -157,12 +157,6 @@
   color: var(--ink-3);
 }
 
-.note-tasks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 18px;
-}
 .note-task {
   display: inline-flex;
   align-items: center;

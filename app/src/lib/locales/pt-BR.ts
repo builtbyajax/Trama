@@ -3,6 +3,16 @@
  * `|context` after the English tells apart text that Portuguese says in more than one way.
  */
 export const ptBR = {
+  "Each project can point to a folder of .md notes. Choose a project's folder below.":
+    "Cada projeto pode apontar para uma pasta de notas .md. Escolha a pasta de um projeto abaixo.",
+
+  Folder: "Pasta",
+  Order: "Ordem",
+  "Preview|note": "Prévia",
+  "Recently edited": "Editadas recentemente",
+  "{0} notes in 1 project": "{0} notas em 1 projeto",
+  "{0} notes in {1} projects": "{0} notas em {1} projetos",
+
   // app
   "Add project  {0}": "Adicionar projeto  {0}",
   "Add your first project": "Adicionar o primeiro projeto",

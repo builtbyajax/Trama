@@ -19,6 +19,7 @@
   padding: 2px 10px 8px;
 }
 .notes-lists button {
+  position: relative;
   height: 24px;
   padding: 0 9px;
   border: 0;
@@ -30,9 +31,28 @@
 .notes-lists button:hover {
   color: var(--ink);
 }
+/* The list in view is marked by a line under its name. */
+.notes-lists button::after {
+  content: "";
+  position: absolute;
+  right: 9px;
+  bottom: -2px;
+  left: 9px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  opacity: 0;
+  transform: scaleX(0.4);
+  transition:
+    opacity 0.18s var(--ease),
+    transform 0.18s var(--ease);
+}
 .notes-lists button.on {
-  background: var(--control);
   color: var(--ink);
+}
+.notes-lists button.on::after {
+  opacity: 1;
+  transform: none;
 }
 .notes-list {
   flex: 1;
@@ -44,8 +64,7 @@
   padding: 0 calc(10px - var(--bar)) 16px 10px;
 }
 /* A folder's rows keep the spacing of the rows around it. */
-.notes-list [role="group"],
-.vaults .notes-tree [role="group"] {
+.notes-list [role="group"] {
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -68,6 +87,10 @@
 }
 .tree-row.two > .icon {
   margin-top: 3px;
+}
+/* Single-line recent notes align with the same note in Files. */
+.tree-row:not(.two) .tree-when {
+  margin-top: 0;
 }
 .tree-two {
   flex: 1;

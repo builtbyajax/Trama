@@ -3,6 +3,7 @@ import {
   useEffect,
   useRef,
   type Dispatch,
+  type ButtonHTMLAttributes,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -15,6 +16,7 @@ import { dualKey, followKey } from "./noteStorage";
 import type { SaveState } from "./useNoteFile";
 import { t } from "../../lib/i18n";
 import { Segmented } from "../Segmented";
+import { Icon } from "../Icon";
 
 /** Where each line of a textarea starts, wrapping included: a hidden copy with the same
  * width and type lays the lines out one per element. */
@@ -293,6 +295,7 @@ export function NoteEditor({
           <button
             type="button"
             className={`note-follow ${follow ? "on" : ""}`}
+            aria-label={t("Scroll together")}
             aria-pressed={follow}
             data-tooltip={
               follow
@@ -308,7 +311,8 @@ export function NoteEditor({
               store(followKey, next ? "on" : "off");
             }}
           >
-            {t("Scroll together")}
+            <Icon name="scrollSync" size={14} />
+            <span>{t("Scroll together")}</span>
           </button>
         )}
         <Segmented
@@ -316,13 +320,40 @@ export function NoteEditor({
           className="note-view"
           label={t("View")}
           options={[
-            { value: false, label: t("Text only") },
-            { value: true, label: t("Side by side") },
+            {
+              value: "source",
+              label: <Icon name="code" size={14} />,
+              props: {
+                "aria-label": t("Text only"),
+                "data-tooltip": t("Text only"),
+              } as ButtonHTMLAttributes<HTMLButtonElement>,
+            },
+            {
+              value: "split",
+              label: <Icon name="splitView" size={14} />,
+              props: {
+                "aria-label": t("Side by side"),
+                "data-tooltip": t("Side by side"),
+              } as ButtonHTMLAttributes<HTMLButtonElement>,
+            },
+            {
+              value: "preview",
+              label: <Icon name="eye" size={14} />,
+              props: {
+                "aria-label": t("Preview|note"),
+                "data-tooltip": t("Preview|note"),
+              } as ButtonHTMLAttributes<HTMLButtonElement>,
+            },
           ]}
-          value={dual}
+          value={dual ? "split" : "source"}
           onChange={(value) => {
-            onDual(value);
-            store(dualKey, value ? "on" : "off");
+            if (value === "preview") {
+              onDone();
+              return;
+            }
+            const next = value === "split";
+            onDual(next);
+            store(dualKey, next ? "on" : "off");
           }}
         />
         <button

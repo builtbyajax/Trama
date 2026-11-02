@@ -46,3 +46,81 @@
     transition: none;
   }
 }
+
+/* In the window's sidebar: the list takes its place, on the window background. */
+.sidebar-notes-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  margin-top: 2px;
+  padding: 0 10px 0 6px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+}
+.sidebar-notes-head:hover {
+  background: var(--hover);
+}
+.sidebar-notes-head > .icon {
+  flex: none;
+  color: var(--ink-2);
+}
+.sidebar-notes-head strong {
+  min-width: 0;
+  font-weight: 600;
+}
+.sidebar-notes-head > span {
+  margin-left: auto;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+.sidebar-notes {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.sidebar-notes .notes-tree {
+  flex: 1;
+  border-right: 0;
+  background: transparent;
+}
+.sidebar-notes .notes-search {
+  margin: 8px 0 6px;
+}
+.sidebar-notes .notes-lists {
+  padding: 4px 0 8px;
+}
+.sidebar-notes .notes-list {
+  padding: 0 0 16px;
+}
+.sidebar-notes .notes-lists button {
+  padding: 0 8px;
+}
+.sidebar-notes .notes-lists button::after {
+  right: 8px;
+  left: 8px;
+}
+.sidebar-notes .notes-foot {
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 0 6px;
+}
+.sidebar-notes .notes-foot .button {
+  flex: none;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-2);
+}
+.sidebar-notes .notes-foot .button:hover {
+  background: var(--hover);
+  color: var(--ink);
+}
+.notes.aside .tree-toggle {
+  display: none;
+}

@@ -100,7 +100,7 @@ export function NoteTabs({
                 )
               }
             >
-              <Icon name="reveal" size={15} />
+              <Icon name="folder" size={15} />
             </button>
             <button
               type="button"

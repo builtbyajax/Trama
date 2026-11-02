@@ -21,6 +21,8 @@ import { Highlight } from "./textSearch";
 import { locale, t } from "../../lib/i18n";
 
 export type List = "files" | "recent" | "attached";
+/** How many of the notes changed last the Recent list shows. */
+const RECENT = 20;
 const lists: [List, string][] = [
   ["files", t("Files")],
   ["recent", t("Recent")],
@@ -135,7 +137,8 @@ export function NoteList({
     <button
       key={note}
       type="button"
-      className={`tree-row two ${note === path ? "on" : ""}`}
+      className={`tree-row ${detail ? "two" : ""} ${note === path ? "on" : ""}`}
+      style={{ paddingLeft: 6 }}
       aria-current={note === path ? "page" : undefined}
       onClick={(event) =>
         onOpen(note, null, null, event.metaKey || event.ctrlKey)
@@ -279,9 +282,9 @@ export function NoteList({
           </>
         ) : list === "recent" ? (
           listing?.recent.length ? (
-            listing.recent.map((r) =>
-              noteRow(r.path, folderOf(r.path), ago(r.modified)),
-            )
+            listing.recent
+              .slice(0, RECENT)
+              .map((r) => noteRow(r.path, folderOf(r.path), ago(r.modified)))
           ) : (
             <p className="tree-empty">{t("No notes yet.")}</p>
           )

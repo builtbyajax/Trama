@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { errorMessage, listDocuments, readDocument } from "../../lib/api";
 import { noteName, parseMarkdown, slug, toggleTodo } from "../../lib/markdown";
 import {
@@ -37,7 +38,7 @@ import { t } from "../../lib/i18n";
  * own. The files are read again when the window comes back to the front, so edits made elsewhere
  * show up. The list hides with the window's sidebar button (⌘B) and then slides out over the
  * note while the pointer rests on the project's mark in the rail; editing hides it until the
- * editor closes.
+ * editor closes. With the window's sidebar expanded, the list takes the sidebar's place instead.
  */
 export function NotesView({
   projectId,
@@ -46,6 +47,7 @@ export function NotesView({
   tasks,
   revision,
   openRequest,
+  listHost,
   treeHidden,
   onTreeHidden,
   treePeek,
@@ -69,6 +71,8 @@ export function NotesView({
     find?: string;
     edit?: boolean;
   } | null;
+  /** The sidebar the list is drawn in, null until it mounts; undefined keeps it beside the note. */
+  listHost?: HTMLElement | null;
   treeHidden: boolean;
   /** `forEditing` when the editor hides it, which is not kept for next time. */
   onTreeHidden: (hidden: boolean, forEditing?: boolean) => void;
@@ -400,39 +404,43 @@ export function NotesView({
       )}
     </NoteReader>
   );
+  const aside = listHost !== undefined;
+  const noteList = (
+    <NoteList
+      projectId={projectId}
+      listing={listing}
+      notes={notes}
+      documents={documents}
+      tasks={tasks}
+      path={path}
+      query={query}
+      onQuery={setQuery}
+      list={list}
+      onList={setList}
+      closed={closed}
+      onToggleFolder={(folder) =>
+        setClosed((c) => ({ ...c, [folder]: !c[folder] }))
+      }
+      creating={creating}
+      newEntry={newEntry || undefined}
+      renameEntry={renameEntry || undefined}
+      treeOpen={treeOpen}
+      treeHidden={treeHidden && !aside}
+      treePeek={treePeek}
+      onTreeHover={onTreeHover}
+      onTreeLeave={onTreeLeave}
+      onTreePeekEnd={onTreePeekEnd}
+      onOpen={open}
+      onNoteMenu={noteMenu}
+      onFolderMenu={folderMenu}
+      onCreate={startCreating}
+    />
+  );
   return (
     <div
-      className={`notes ${editing ? "editing" : ""} ${treeHidden ? "tree-hidden" : ""}`}
+      className={`notes ${editing ? "editing" : ""} ${treeHidden || aside ? "tree-hidden" : ""} ${aside ? "aside" : ""}`}
     >
-      <NoteList
-        projectId={projectId}
-        listing={listing}
-        notes={notes}
-        documents={documents}
-        tasks={tasks}
-        path={path}
-        query={query}
-        onQuery={setQuery}
-        list={list}
-        onList={setList}
-        closed={closed}
-        onToggleFolder={(folder) =>
-          setClosed((c) => ({ ...c, [folder]: !c[folder] }))
-        }
-        creating={creating}
-        newEntry={newEntry || undefined}
-        renameEntry={renameEntry || undefined}
-        treeOpen={treeOpen}
-        treeHidden={treeHidden}
-        treePeek={treePeek}
-        onTreeHover={onTreeHover}
-        onTreeLeave={onTreeLeave}
-        onTreePeekEnd={onTreePeekEnd}
-        onOpen={open}
-        onNoteMenu={noteMenu}
-        onFolderMenu={folderMenu}
-        onCreate={startCreating}
-      />
+      {aside ? listHost && createPortal(noteList, listHost) : noteList}
       {treeOpen && (
         <button
           type="button"

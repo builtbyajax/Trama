@@ -32,7 +32,7 @@ pub struct Listing {
     pub images: Vec<String>,
     /// Every folder, so one without notes yet still shows in the tree.
     pub folders: Vec<String>,
-    /// The notes changed last, newest first, in or out of the app.
+    /// Every note with when it last changed, in or out of the app, newest first.
     pub recent: Vec<Recent>,
 }
 #[derive(Debug, Serialize)]
@@ -41,7 +41,6 @@ pub struct Recent {
     pub path: String,
     pub modified: f64,
 }
-const RECENT: usize = 20;
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteFile {
@@ -190,7 +189,6 @@ pub fn list(root: &Path) -> Result<Listing> {
     images.sort_by_key(|p| p.to_lowercase());
     folders.sort_by_key(|p| p.to_lowercase());
     recent.sort_by(|a, b| b.modified.total_cmp(&a.modified));
-    recent.truncate(RECENT);
     Ok(Listing {
         root: root.display().to_string(),
         notes,
