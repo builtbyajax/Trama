@@ -14,6 +14,7 @@ import {
 } from "@dnd-kit/core";
 import { useBoardKeyboard, type BoardColumn } from "../hooks/useBoardKeyboard";
 import { useReducedMotion } from "../hooks/useReducedMotion";
+import { useDragTilt } from "../hooks/useDragTilt";
 import type { CSSProperties, KeyboardEvent, ReactNode, RefObject } from "react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
@@ -174,6 +175,8 @@ export function Board({
   const [drag, setDrag] = useState<{
     task: Task;
     height: number;
+    /** Where the pointer took the card, relative to its corner: the pivot of its tilt. */
+    grab: { x: number; y: number } | null;
   } | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
   // Set when a drop changes the card's place: the overlay must vanish instead of flying back.
@@ -190,6 +193,7 @@ export function Board({
   const bodies = useRef(new Map<string, HTMLDivElement>());
   const board = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
+  const tilt = useDragTilt(Boolean(drag), drag?.grab ?? null, reduceMotion);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
   );
@@ -389,7 +393,7 @@ export function Board({
                 ),
               },
             }}
-            onDragStart={({ active }) => {
+            onDragStart={({ active, activatorEvent }) => {
               keyboard.cancel();
               setLanding(false);
               const task =
@@ -400,6 +404,13 @@ export function Board({
               setDrag({
                 task,
                 height: rect?.height ?? 64,
+                grab:
+                  rect && activatorEvent && "clientX" in activatorEvent
+                    ? {
+                        x: (activatorEvent as PointerEvent).clientX - rect.left,
+                        y: (activatorEvent as PointerEvent).clientY - rect.top,
+                      }
+                    : null,
               });
               const column = columnOf(task);
               setDropTo(
@@ -540,7 +551,7 @@ export function Board({
               }
             >
               {drag && (
-                <div className="card drag-overlay">
+                <div className="card drag-overlay" ref={tilt}>
                   <TaskCardContent task={drag.task} />
                 </div>
               )}
