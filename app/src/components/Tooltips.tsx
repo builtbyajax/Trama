@@ -14,6 +14,8 @@ const margin = 8;
 export function Tooltips() {
   const [tip, setTip] = useState<Tip | null>(null);
   const [style, setStyle] = useState<React.CSSProperties>({});
+  /** A label that wraps loses the pill and takes softer corners. */
+  const [wraps, setWraps] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const shown = useRef<HTMLElement | null>(null);
   const hiddenAt = useRef(0);
@@ -96,23 +98,29 @@ export function Tooltips() {
       ? rect.right + 10
       : end
         ? rect.right - own.width
-        : rect.left;
+        : rect.left + (rect.width - own.width) / 2;
     let top = side
       ? rect.top + (rect.height - own.height) / 2
-      : rect.bottom + 6;
+      : rect.bottom + 8;
     left = Math.max(
       margin,
       Math.min(left, window.innerWidth - own.width - margin),
     );
     if (top + own.height > window.innerHeight - margin)
-      top = rect.top - own.height - 6;
+      top = rect.top - own.height - 8;
     setStyle({ left, top });
+    setWraps(own.height > 32);
   }, [tip]);
   if (!tip) return null;
   const [label, key] = tip.text.split(/ {2,}/);
   const host = tip.anchor.closest("dialog") ?? document.body;
   return createPortal(
-    <div ref={box} className="tooltip" style={style} aria-hidden="true">
+    <div
+      ref={box}
+      className={`tooltip ${wraps ? "wraps" : ""}`}
+      style={style}
+      aria-hidden="true"
+    >
       {label}
       {key && <kbd>{key}</kbd>}
     </div>,

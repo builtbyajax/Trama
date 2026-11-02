@@ -1,5 +1,9 @@
 * {
   box-sizing: border-box;
+  /* The borders are translucent: a fill painted under them shows through and, on round corners,
+     its own antialiasing frays the edge. Stopping the fill inside the border keeps corners clean.
+     Important, since every `background` shorthand would reset it. */
+  background-clip: padding-box !important;
 }
 html,
 body,
@@ -72,10 +76,6 @@ pre {
 .selectable {
   user-select: text;
 }
-.path-text {
-  overflow-wrap: anywhere;
-  user-select: text;
-}
 .icon {
   display: block;
   flex: none;
@@ -127,14 +127,16 @@ pre {
   display: flex;
   align-items: center;
   gap: 8px;
-  /* Short labels stay on one line; a long explanation wraps inside the box. */
+  /* Short labels stay on one line, a pill like the buttons. A long explanation wraps inside. */
   width: max-content;
-  max-width: 280px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: var(--bg-menu);
-  border: 1px solid var(--line);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  max-width: 260px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #2a2a2f;
+  /* No border: the shadow and a dark hairline set it apart from what is under it. */
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.6),
+    0 8px 24px rgba(0, 0, 0, 0.5);
   color: var(--ink);
   font-size: var(--fs-sm);
   font-weight: 500;
@@ -142,9 +144,23 @@ pre {
   pointer-events: none;
   animation: fade-in 0.12s both;
 }
+.tooltip.wraps {
+  padding: 7px 12px;
+  border-radius: 12px;
+  color: #d6d6da;
+  font-weight: 450;
+}
 .tooltip kbd {
   flex: none;
-  color: var(--ink-3);
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  margin-right: -5px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #3a3a40;
+  color: var(--ink-2);
+  font: 500 11px/1 var(--font);
   white-space: nowrap;
 }
 /* Shortcut badges: hidden until the hint key is held (useHintKey sets data-hints). */

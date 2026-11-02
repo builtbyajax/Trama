@@ -20,6 +20,15 @@ import {
   WorkspaceLeave,
 } from "./Workspaces";
 
+// jsdom has no layout: the segmented thumb only needs the observer to exist.
+vi.stubGlobal(
+  "ResizeObserver",
+  class {
+    observe() {}
+    disconnect() {}
+  },
+);
+
 const api = vi.hoisted(() => ({
   listWorkspaces: vi.fn(),
   createWorkspace: vi.fn(),

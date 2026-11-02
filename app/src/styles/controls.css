@@ -1,5 +1,6 @@
 /* Buttons, fields, segmented controls and popover lists share one set of heights:
-   --h-sm (24) inside dense rows, --h-md (30) for toolbars and actions, --h-field (32) in forms. */
+   --h-sm (24) inside dense rows, --h-md (30) for toolbars and actions, --h-field (32) in forms.
+   Every control is a pill with no edge: fills tell them apart, and menus float on a shadow. */
 
 /* ───── buttons ───── */
 .button,
@@ -10,7 +11,7 @@
   justify-content: center;
   flex: none;
   gap: 6px;
-  border-radius: var(--radius-control);
+  border-radius: 999px;
   white-space: nowrap;
   transition:
     background-color 0.12s,
@@ -20,8 +21,8 @@
 }
 .button {
   height: var(--h-md);
-  padding: 0 12px;
-  border: 1px solid var(--line);
+  padding: 0 14px;
+  border: 1px solid transparent;
   background: var(--control);
   color: var(--ink);
   font-size: var(--fs-md);
@@ -33,7 +34,6 @@
 }
 .button:hover:not(:disabled) {
   background: var(--control-hover);
-  border-color: var(--line-strong);
 }
 .button:active:not(:disabled) {
   background: var(--control-active);
@@ -46,7 +46,6 @@
 }
 .button.primary:hover:not(:disabled) {
   background: var(--accent-hover);
-  border-color: transparent;
 }
 .button.primary:active:not(:disabled) {
   background: var(--accent-press);
@@ -58,21 +57,18 @@
 }
 .button.ghost:hover:not(:disabled) {
   background: var(--hover);
-  border-color: transparent;
   color: var(--ink);
 }
 .button.danger {
   background: var(--danger-soft);
-  border-color: var(--danger-line);
   color: var(--danger);
 }
 .button.danger:hover:not(:disabled) {
   background: rgba(255, 122, 110, 0.2);
-  border-color: rgba(255, 138, 126, 0.5);
 }
 .button.small {
   height: var(--h-sm);
-  padding: 0 8px;
+  padding: 0 10px;
   font-size: var(--fs-sm);
 }
 .button:disabled,
@@ -95,7 +91,6 @@
 .icon-button.small {
   width: var(--h-sm);
   height: var(--h-sm);
-  border-radius: 6px;
 }
 .icon-button:hover:not(:disabled) {
   background: var(--hover);
@@ -142,27 +137,28 @@ kbd {
 }
 
 /* ───── segmented ───── */
-/* One short choice: a rail with a thin outline and the chosen item lifted in neutral, since blue
-   marks what is yours. Options that change how something looks use .option-cards instead. */
+/* One short choice: a filled track with the chosen item lifted in neutral, since blue marks what
+   is yours. Options that change how something looks use .option-cards instead. */
 .segmented {
+  position: relative;
   display: inline-flex;
   flex: none;
   height: var(--h-md);
-  padding: 2px;
+  padding: 3px;
   gap: 2px;
-  border-radius: 8px;
-  border: 1px solid var(--line-subtle);
-  background: var(--bg-raised);
+  border-radius: 999px;
+  background: var(--field-fill);
 }
 .segmented button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   height: 100%;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 999px;
   background: transparent;
   color: var(--ink-3);
   font-size: var(--fs-sm);
@@ -176,9 +172,17 @@ kbd {
   color: var(--ink);
 }
 .segmented button[aria-checked="true"] {
-  background: var(--sel);
   color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--line);
+}
+/* The chosen item's fill, drawn under the items so it can slide between them. */
+.segmented-thumb {
+  position: absolute;
+  border-radius: 999px;
+  background: var(--control-active);
+  pointer-events: none;
+  transition:
+    left 0.24s var(--ease),
+    width 0.24s var(--ease);
 }
 .segmented button:focus-visible {
   outline-offset: 1px;
@@ -186,14 +190,6 @@ kbd {
 .segmented button:disabled {
   opacity: 0.45;
 }
-.segmented-field {
-  height: var(--h-field);
-}
-.segmented-field button {
-  flex: 1;
-  padding: 0 14px;
-}
-
 /* ───── select trigger ───── */
 .select {
   display: inline-flex;
@@ -201,21 +197,24 @@ kbd {
   gap: 7px;
   min-width: 0;
   height: var(--h-field);
-  padding: 0 8px 0 10px;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--line);
-  background: var(--control);
+  padding: 0 11px 0 14px;
+  border-radius: 999px;
+  border: 0;
+  /* No edge unless one is asked for, drawn inside in the same shape as the fill. */
+  box-shadow: inset 0 0 0 1px var(--edge, transparent);
+  background: var(--field-fill);
   color: var(--ink);
   font-size: var(--fs-md);
   text-align: left;
   transition:
     background-color 0.12s,
-    border-color 0.12s;
+    box-shadow 0.12s;
 }
-.select:hover:not(:disabled),
+.select:hover:not(:disabled) {
+  background: var(--field-fill-hover);
+}
 .select.open {
-  background: var(--control-hover);
-  border-color: var(--line-strong);
+  background: var(--control-active);
 }
 .select .select-value {
   flex: 1;
@@ -231,10 +230,6 @@ kbd {
 .select.open > .icon {
   transform: rotate(180deg);
 }
-.select-sm {
-  height: var(--h-md);
-  font-size: var(--fs-sm);
-}
 .field .select {
   width: 100%;
 }
@@ -243,12 +238,11 @@ kbd {
 .popover-list {
   z-index: 200;
   margin: 0;
-  padding: 4px;
+  padding: 6px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border-radius: 9px;
+  border-radius: 16px;
   background: var(--bg-menu);
-  border: 1px solid var(--line);
   box-shadow: var(--shadow-pop);
   animation: popover-in 0.12s var(--ease);
 }
@@ -262,14 +256,17 @@ kbd {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 28px;
-  padding: 4px 8px;
-  border-radius: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 12px;
   color: var(--ink-2);
   font-size: var(--fs-md);
+  transition:
+    background-color 0.12s,
+    color 0.12s;
 }
 .popover-option.active {
-  background: var(--accent-soft);
+  background: var(--hover);
   color: var(--ink);
 }
 .popover-option[aria-selected="true"] {
@@ -293,7 +290,7 @@ kbd {
 /* Right-click menu: plain rows that act, not choices. */
 .context-menu {
   min-width: 180px;
-  max-height: calc(100vh - 16px);
+  max-height: min(420px, calc(100vh - 16px));
   display: flex;
   flex-direction: column;
   overflow-y: hidden;
@@ -313,9 +310,10 @@ kbd {
   display: flex;
   align-items: center;
   gap: 7px;
-  margin-bottom: 4px;
-  padding: 0 8px;
-  border-bottom: 1px solid var(--line-subtle);
+  margin-bottom: 6px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--hover);
   color: var(--ink-3);
 }
 /* Above the field rules further down, which would give it a border and a focus ring. */
@@ -323,7 +321,7 @@ kbd {
 .context-menu .menu-search input:is(:hover, :focus-visible) {
   flex: 1;
   min-width: 0;
-  height: 32px;
+  height: 30px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -366,8 +364,11 @@ kbd {
 .menu-check {
   flex: none;
   display: flex;
-  margin-left: 8px;
+  width: 14px;
   color: var(--accent-text);
+}
+.menu-check.end {
+  margin-left: auto;
 }
 .menu-separator {
   flex: none;
@@ -390,9 +391,6 @@ kbd {
 .popover-option .version-tag {
   margin-left: 12px;
 }
-.page-goal-switch .version-tag {
-  margin-left: 4px;
-}
 .popover-hint {
   flex: none;
   margin-left: 12px;
@@ -403,7 +401,7 @@ kbd {
 .context-menu .popover-option:hover,
 .context-menu .popover-option:focus-visible {
   outline: none;
-  background: var(--accent-soft);
+  background: var(--hover);
   color: var(--ink);
 }
 .context-menu .popover-option.muted {
@@ -416,19 +414,6 @@ kbd {
 }
 .context-menu .popover-option.current > .icon {
   color: var(--accent-text);
-}
-/* Goal menus: rows a little apart, and the gray hover of the sidebar, so the blue stays the open
-   goal's. */
-.context-menu.goal-menu {
-  gap: 2px;
-}
-/* About twelve goals, then they scroll. */
-.context-menu.goal-menu .menu-rows {
-  max-height: 380px;
-}
-.context-menu.goal-menu .popover-option:not(.current, .danger):hover,
-.context-menu.goal-menu .popover-option:not(.current, .danger):focus-visible {
-  background: var(--hover);
 }
 .popover-option.current .version-tag {
   border-color: var(--accent-line);
@@ -480,17 +465,19 @@ input:not([type="checkbox"]),
 textarea {
   width: 100%;
   min-width: 0;
-  padding: 6px 10px;
-  background: var(--field);
+  padding: 7px 14px;
+  background: var(--field-fill);
   color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  border: 0;
+  /* As on .select: no edge unless one is asked for. */
+  box-shadow: inset 0 0 0 1px var(--edge, transparent);
+  border-radius: 999px;
   font-size: var(--fs-md);
   font-weight: 400;
   line-height: 19px;
   user-select: text;
   transition:
-    border-color 0.12s,
+    background-color 0.12s,
     box-shadow 0.12s;
 }
 input:not([type="checkbox"]) {
@@ -499,6 +486,7 @@ input:not([type="checkbox"]) {
 textarea {
   display: block;
   resize: vertical;
+  border-radius: 14px;
 }
 .auto-textarea {
   resize: none;
@@ -506,17 +494,18 @@ textarea {
 }
 input:not([type="checkbox"]):hover,
 textarea:hover {
-  border-color: var(--line-strong);
+  background: var(--field-fill-hover);
 }
 input:not([type="checkbox"]):focus-visible,
 textarea:focus-visible,
 .select:focus-visible {
   outline: none;
-  border-color: var(--focus);
-  box-shadow: 0 0 0 3px var(--focus-ring);
+  box-shadow:
+    inset 0 0 0 1px var(--focus),
+    0 0 0 3px var(--focus-ring);
 }
 input[aria-invalid="true"] {
-  border-color: var(--danger-line);
+  --edge: var(--danger-line);
 }
 input::placeholder,
 textarea::placeholder {
@@ -550,7 +539,7 @@ textarea::placeholder {
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 999px 999px 0;
   background: transparent;
   color: var(--ink-3);
 }
@@ -571,8 +560,8 @@ input[type="checkbox"] {
   display: grid;
   place-items: center;
   border-radius: 5px;
-  border: 1px solid var(--line-strong);
-  background: var(--field);
+  border: 0;
+  background: var(--control-active);
   transition:
     background-color 0.12s,
     border-color 0.12s;
@@ -589,7 +578,6 @@ input[type="checkbox"]::after {
 }
 input[type="checkbox"]:checked {
   background: var(--accent);
-  border-color: var(--accent);
 }
 input[type="checkbox"]:checked::after {
   transform: rotate(-45deg) scale(1);
@@ -604,8 +592,7 @@ input[type="checkbox"]:checked::after {
   height: var(--h-sm);
   padding: 0 9px;
   border-radius: 999px;
-  background: var(--bg-raised);
-  border: 1px solid var(--line-subtle);
+  background: var(--field-fill);
   color: var(--ink-2);
   font-size: var(--fs-sm);
   white-space: nowrap;
@@ -735,19 +722,4 @@ input[type="checkbox"]:checked::after {
     opacity: 0;
     transform: translate(-50%, -6px);
   }
-}
-
-/* The agents on the board, overlapped on the assignee filter when it shows all of them. Each body
-   is outlined in the chip's color, so they read as separate characters. */
-.agent-faces-mini {
-  display: inline-flex;
-  flex: none;
-}
-.agent-faces-mini .agent-bot + .agent-bot {
-  margin-left: -5px;
-}
-.agent-faces-mini .bot-body {
-  stroke: var(--bg-raised);
-  stroke-width: 1.6px;
-  paint-order: stroke;
 }
