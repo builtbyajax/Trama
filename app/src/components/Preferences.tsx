@@ -1,3 +1,5 @@
+import type { CardFields } from "../lib/taskCards";
+import { CardPreferences } from "./CardPreferences";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   agentPath,
@@ -18,11 +20,12 @@ import { keycaps, shortcuts } from "../lib/shortcuts";
 import type { AppUpdater } from "../hooks/useAppUpdater";
 
 export type PreferencesSection =
-  "general" | "board" | "projects" | "agent" | "updates";
+  "general" | "board" | "cards" | "projects" | "agent" | "updates";
 
 const sections: { id: PreferencesSection; icon: IconName }[] = [
   { id: "general", icon: "gear" },
   { id: "board", icon: "board" },
+  { id: "cards", icon: "board" },
   { id: "projects", icon: "folder" },
   { id: "agent", icon: "terminal" },
   { id: "updates", icon: "refresh" },
@@ -31,13 +34,15 @@ const sections: { id: PreferencesSection; icon: IconName }[] = [
 const sectionTitle = (section: PreferencesSection) =>
   section === "general"
     ? t("General")
-    : section === "board"
-      ? t("Board")
-      : section === "projects"
-        ? t("Projects")
-        : section === "agent"
-          ? t("Agent and MCP")
-          : t("Updates");
+    : section === "cards"
+      ? t("Task cards")
+      : section === "board"
+        ? t("Board")
+        : section === "projects"
+          ? t("Projects")
+          : section === "agent"
+            ? t("Agent and MCP")
+            : t("Updates");
 
 /** Takes the sidebar's place while Preferences is open, like the sections of macOS Settings. */
 export function PreferencesNav({
@@ -79,6 +84,8 @@ export function Preferences({
   onEditWorkspace,
   onLeaveWorkspace,
   notify,
+  cardFields,
+  onCardFields,
   onEdit,
   onAddProject,
   updater,
@@ -90,6 +97,8 @@ export function Preferences({
   /** Asks before the workspace leaves the list or is deleted, the open one included. */
   onLeaveWorkspace: (workspace: Workspace, mode: "remove" | "delete") => void;
   notify: (message: string, error?: boolean) => void;
+  cardFields: CardFields;
+  onCardFields: (value: CardFields) => void;
   onEdit: (project: Project) => void;
   onAddProject: () => void;
   updater: AppUpdater;
@@ -135,7 +144,11 @@ export function Preferences({
         <header className="page-hero">
           <h1>{sectionTitle(section)}</h1>
           <div className="preferences-lead-row">
-            <p>{lead}</p>
+            <p>
+              {section === "cards"
+                ? t("What each task reveals before you open it.")
+                : lead}
+            </p>
             {section === "projects" && (
               <button type="button" className="button" onClick={onAddProject}>
                 <Icon name="plus" size={14} />
@@ -144,7 +157,9 @@ export function Preferences({
             )}
           </div>
         </header>
-        {section === "general" ? (
+        {section === "cards" ? (
+          <CardPreferences fields={cardFields} onChange={onCardFields} />
+        ) : section === "general" ? (
           <>
             <section className="settings-group">
               <div className="settings-row">

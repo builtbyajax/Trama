@@ -1,4 +1,9 @@
 import {
+  CardFieldsContext,
+  readCardFields,
+  type CardFields,
+} from "./lib/taskCards";
+import {
   useEffect,
   useMemo,
   useRef,
@@ -179,6 +184,11 @@ export function App() {
         return {};
       }
     },
+    JSON.stringify,
+  );
+  const [cardFields, setCardFields] = useStoredState<CardFields>(
+    "trama.cardFields.v1",
+    readCardFields,
     JSON.stringify,
   );
   const [archiveView, setArchiveView] =
@@ -1193,6 +1203,8 @@ export function App() {
                       setWorkspaceLeave({ workspace, mode })
                     }
                     notify={notify}
+                    cardFields={cardFields}
+                    onCardFields={setCardFields}
                     onEdit={(project) => setProjectComposer({ project })}
                     onAddProject={() => setProjectComposer({})}
                     updater={updater}
@@ -1684,5 +1696,9 @@ export function App() {
       </div>
     </AgentProfilesContext.Provider>
   );
-  return content;
+  return (
+    <CardFieldsContext.Provider value={cardFields}>
+      {content}
+    </CardFieldsContext.Provider>
+  );
 }

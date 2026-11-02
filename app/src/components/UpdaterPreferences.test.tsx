@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { defaultCardFields } from "../lib/taskCards";
 import {
   act,
   cleanup,
@@ -68,6 +69,8 @@ function UpdaterPreferences() {
         onReleaseNotes={vi.fn()}
       />
       <Preferences
+        cardFields={defaultCardFields}
+        onCardFields={() => {}}
         data={data}
         workspaces={null}
         onEditWorkspace={vi.fn()}
