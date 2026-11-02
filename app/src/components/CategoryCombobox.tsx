@@ -1,3 +1,4 @@
+import { categoryIcon } from "../lib/categories";
 import {
   useCallback,
   useEffect,
@@ -144,7 +145,10 @@ export function CategoryCombobox({
                 onMouseMove={() => setActive(index)}
                 onClick={() => choose(index)}
               >
-                {option.create && <Icon name="plus" size={13} />}
+                <Icon
+                  name={option.create ? "plus" : categoryIcon(option.name)}
+                  size={13}
+                />
                 <span className="popover-label">
                   {option.create
                     ? t("Create category “{0}”", [option.name])

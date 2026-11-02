@@ -1,3 +1,4 @@
+import { categoryIcon, isDefaultCategory } from "../lib/categories";
 import { useState, type FormEvent } from "react";
 import { searchKey } from "../hooks/usePopover";
 import { createCategory, deleteCategory, errorMessage } from "../lib/api";
@@ -232,6 +233,7 @@ export function CategoryManager({
               )}
               {shown.map((category) => (
                 <li key={category.name} className="category-row">
+                  <Icon name={categoryIcon(category.name)} size={14} />
                   <span className="truncate">{category.name}</span>
                   <span className="category-count">
                     {category.taskCount === 0
@@ -240,16 +242,18 @@ export function CategoryManager({
                         ? t("1 task")
                         : t("{0} tasks", [category.taskCount])}
                   </span>
-                  <button
-                    type="button"
-                    className="icon-button small danger-hover"
-                    aria-label={t("Delete category {0}…", [category.name])}
-                    data-tooltip={t("Delete category…")}
-                    data-tooltip-align="end"
-                    onClick={() => start(category)}
-                  >
-                    <Icon name="trash" size={13} />
-                  </button>
+                  {!isDefaultCategory(category.name) && (
+                    <button
+                      type="button"
+                      className="icon-button small danger-hover"
+                      aria-label={t("Delete category {0}…", [category.name])}
+                      data-tooltip={t("Delete category…")}
+                      data-tooltip-align="end"
+                      onClick={() => start(category)}
+                    >
+                      <Icon name="trash" size={13} />
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>

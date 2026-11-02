@@ -120,6 +120,10 @@ export const ptBR = {
     "Nenhuma tarefa usa esta categoria. Ela some das sugestões.",
   "One task uses this category. It changes category and keeps everything else.":
     "Uma tarefa usa esta categoria. Ela muda de categoria e mantém todo o resto.",
+  "Default categories cannot be deleted.":
+    "As categorias padrão não podem ser apagadas.",
+  "Default categories cannot be renamed.":
+    "As categorias padrão não podem ser renomeadas.",
   "Project categories": "Categorias do projeto",
   "Search or create a category": "Buscar ou criar categoria",
   "Search or create a category…": "Buscar ou criar categoria…",

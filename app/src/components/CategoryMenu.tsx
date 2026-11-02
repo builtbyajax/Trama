@@ -1,3 +1,4 @@
+import { categoryIcon } from "../lib/categories";
 import {
   useCallback,
   useEffect,
@@ -114,6 +115,9 @@ export function CategoryMenu({
           setOpen(true);
         }}
       >
+        {kind === "category" && value && (
+          <Icon name={categoryIcon(value)} size={13} />
+        )}
         <span className="prop-chip-key">{words.key()}</span>
         {value ?? t("No area")}
         <Icon name="chevronDown" size={12} />
@@ -161,6 +165,9 @@ export function CategoryMenu({
                   onClick={() => choose(index)}
                 >
                   {option.create && <Icon name="plus" size={13} />}
+                  {!option.create && kind === "category" && option.name && (
+                    <Icon name={categoryIcon(option.name)} size={13} />
+                  )}
                   <span className="popover-label">
                     {option.create
                       ? words.create(option.name!)

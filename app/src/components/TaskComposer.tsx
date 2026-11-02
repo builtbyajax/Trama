@@ -15,19 +15,6 @@ import { Select } from "./Select";
 import { categoryNames, TaskFields } from "./TaskFields";
 import { t } from "../lib/i18n";
 
-/**
- * Prefer the general task type ("Funcionalidade" in projects created while the default categories
- * were in Portuguese), otherwise keep the project's first category.
- */
-const defaultCategory = (categories: Category[], projectId: string) => {
-  const names = categoryNames(categories, projectId);
-  return (
-    ["Feature", "Funcionalidade"].find((name) => names.includes(name)) ??
-    names[0] ??
-    "Feature"
-  );
-};
-
 export function TaskComposer({
   projects,
   categories,
@@ -52,7 +39,7 @@ export function TaskComposer({
   onSaved: (task: Task) => void;
 }) {
   const [input, setInput] = useState(() => ({
-    ...emptyInput(projectId, status, defaultCategory(categories, projectId)),
+    ...emptyInput(projectId, status),
     repositoryBranch: branch,
     goalId,
   }));

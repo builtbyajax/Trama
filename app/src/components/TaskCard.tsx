@@ -1,3 +1,4 @@
+import { categoryIcon } from "../lib/categories";
 import { createContext, useContext, type KeyboardEvent } from "react";
 import { useDraggable } from "@dnd-kit/core";
 import { ago, statusTitle, type Task } from "../lib/types";
@@ -66,7 +67,8 @@ export function TaskCardContent({ task }: { task: Task }) {
         <div className="card-top">
           {fields.category && (
             <span className="card-category" title={task.category}>
-              {task.category}
+              <Icon name={categoryIcon(task.category)} size={12} />
+              <span className="truncate">{task.category}</span>
             </span>
           )}
           {goal && (

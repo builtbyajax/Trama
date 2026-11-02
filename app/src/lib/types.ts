@@ -356,7 +356,7 @@ export const dateTime = (value: number) =>
 export const emptyInput = (
   projectId: string,
   status: TaskStatus = "todo",
-  category = "Feature",
+  category = "Bug",
 ): TaskInput => ({
   projectId,
   title: "",

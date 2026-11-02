@@ -1,3 +1,4 @@
+import { categoryIcon } from "../lib/categories";
 import { useRef, useState } from "react";
 import { presenceTitle, shortName, useAgentProfiles } from "../lib/agents";
 import { areaColor } from "../lib/areas";
@@ -109,7 +110,9 @@ export function FilterBar({
         .filter((stage) => stage.status !== "done")
         .map((stage) => pick(stageName(stage), stage.id, {}));
     return categories.map((name) =>
-      pick(name, name, {}),
+      pick(name, name, {
+        leading: <Icon name={categoryIcon(name)} size={14} />,
+      }),
     );
   };
   const items: MenuItem[] = menu
