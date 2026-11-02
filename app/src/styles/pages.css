@@ -63,12 +63,6 @@
   font-size: var(--fs-sm);
 }
 
-/* ───── overview: who holds the work, and each task's thread over the week ───── */
-.working-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
 .ov-head {
   display: grid;
   gap: 8px;
@@ -594,84 +588,6 @@ button.holder:hover {
   border-color: var(--accent);
   box-shadow: inset 0 0 0 1px var(--accent);
 }
-.option-name {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-weight: 650;
-}
-.option-radio {
-  flex: none;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  border: 1.5px solid var(--ink-off);
-}
-.option-card[aria-checked="true"] .option-radio {
-  border: 4px solid var(--accent);
-}
-.option-note {
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-  line-height: 1.4;
-}
-.option-preview {
-  display: flex;
-  gap: 5px;
-  height: 76px;
-  padding: 7px;
-  border-radius: 6px;
-  border: 1px solid var(--line-subtle);
-  background: var(--bg-window);
-  overflow: hidden;
-}
-.option-preview.list {
-  flex-direction: column;
-  gap: 3px;
-}
-.preview-column,
-.preview-group {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.preview-column {
-  flex: 1;
-}
-.preview-head {
-  height: 3px;
-  width: 60%;
-  border-radius: 2px;
-  background: var(--status, var(--s-todo));
-}
-.preview-group .preview-head {
-  width: 22%;
-}
-.preview-head.s-backlog {
-  --status: var(--s-backlog);
-}
-.preview-head.s-todo {
-  --status: var(--s-todo);
-}
-.preview-head.s-inProgress {
-  --status: var(--s-inProgress);
-}
-.preview-head.s-review {
-  --status: var(--s-review);
-}
-.preview-card {
-  height: 13px;
-  border-radius: 3px;
-  background: var(--bg-raised);
-  border: 1px solid var(--line-subtle);
-}
-.preview-row {
-  height: 6px;
-  border-radius: 2px;
-  background: var(--bg-raised);
-  border: 1px solid var(--line-subtle);
-}
-
 /* ───── search ───── */
 .search-modal {
   width: 640px;
@@ -902,7 +818,7 @@ button.holder:hover {
 
 /* ───── project page: its goals by stage, work outside goals and recent deliveries ───── */
 .project-page {
-  padding: 12px calc(var(--page-x) - var(--bar)) 40px var(--page-x);
+  padding: 22px calc(var(--page-x) - var(--bar)) 40px var(--page-x);
 }
 .project-page .page-inner {
   max-width: none;
@@ -915,72 +831,12 @@ button.holder:hover {
   align-items: center;
   gap: 6px;
 }
-.page-title p:has(> .project-pulse) {
-  height: auto;
-  margin-top: 10px;
-}
-.pulse-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 22px;
-  padding: 0 9px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: none;
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--fs-sm);
-}
-.pulse-chip:hover {
-  border-color: var(--line-strong);
-  background: var(--hover);
-  color: var(--ink);
-}
-.pulse-chip:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-.pulse-chip .glyph {
-  flex: none;
-}
-:is(.pulse-chip, .project-legend) .dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-.project-columns {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 28px;
-  align-items: start;
-}
-@container page (max-width: 860px) {
-  .project-columns {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 .project-section-head {
   display: flex;
   align-items: center;
   gap: 14px;
   min-width: 0;
   margin-bottom: 12px;
-}
-.project-section-head .chips {
-  flex: none;
-}
-.project-goals .project-section-head {
-  flex-wrap: wrap;
-  row-gap: 8px;
-}
-.project-order {
-  flex: none;
-  margin-left: auto;
-}
-.project-order + .project-legend {
-  margin-left: 0;
 }
 .project-section-head h2,
 .project-section-title {
@@ -989,207 +845,6 @@ button.holder:hover {
 }
 .project-section-title {
   margin-bottom: 10px;
-}
-.project-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 14px;
-  margin: 0 0 0 auto;
-  padding: 0;
-  list-style: none;
-  color: var(--ink-3);
-  font-size: var(--fs-xs);
-}
-.project-legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-.project-goal-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.project-goal {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 12px 16px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-panel);
-  background: var(--card);
-}
-.project-goal-head {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-.project-goal-name {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  margin-right: auto;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-panel);
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--fs-lg);
-  font-weight: 650;
-  text-align: left;
-}
-/* The name's button covers the whole card; the task lines and the menu sit above it. */
-.project-goal-name::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-}
-.project-goal:has(.project-goal-name:hover),
-.project-goal.menu-open {
-  background: var(--card-hover);
-}
-.project-goal:has(.project-goal-name:focus-visible) {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-.project-goal-name:focus-visible {
-  outline: none;
-}
-.project-goal-name svg {
-  flex: none;
-  color: var(--ink-3);
-}
-.project-goal.concluded .project-goal-name {
-  color: var(--ink-2);
-}
-.project-goal.concluded .project-goal-name svg {
-  color: var(--s-done);
-}
-.project-goal-day,
-.project-goal-count {
-  flex: none;
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
-  font-variant-numeric: tabular-nums;
-}
-.project-goal-day {
-  position: relative;
-}
-.project-goal-day.late {
-  color: var(--danger);
-}
-.project-goal-count {
-  min-width: 3.6em;
-  text-align: right;
-}
-.project-goal-head .goal-dots,
-.project-goal-head .goal-bar {
-  flex: none;
-}
-.project-goal-done {
-  margin: 0;
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
-}
-.project-goal-done.late {
-  color: var(--s-review);
-}
-.project-goal-tasks {
-  display: flex;
-  flex-direction: column;
-  margin: 2px -4px 0 -6px;
-  padding: 6px 0 0;
-  border-top: 1px solid var(--line-subtle);
-  list-style: none;
-}
-.project-goal-tasks .project-task {
-  position: relative;
-}
-.project-side {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-}
-.project-box {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 6px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-panel);
-  background: var(--card);
-  list-style: none;
-}
-.project-task {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-width: 0;
-  padding: 6px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--fs-sm);
-  text-align: left;
-}
-.project-task:hover {
-  background: var(--card-hover);
-  color: var(--ink);
-}
-.project-task:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
-}
-.project-task > .truncate {
-  flex: 1;
-}
-.project-who {
-  flex: none;
-  display: flex;
-  justify-content: center;
-  width: 18px;
-}
-.project-status {
-  display: flex;
-  flex: none;
-}
-/* Lined up with the titles above: who, the status when shown, and the gaps between. */
-.project-task.more {
-  padding-left: 53px;
-  color: var(--accent-text);
-}
-.project-task.more.done {
-  padding-left: 32px;
-}
-.project-section-count {
-  margin-left: 8px;
-  color: var(--ink-3);
-  font-size: var(--fs-md);
-  font-weight: 400;
-}
-.project-when {
-  flex: none;
-  margin-left: auto;
-  color: var(--ink-3);
-  font-size: var(--fs-xs);
-}
-.project-ref {
-  flex: none;
-  margin-left: auto;
-  color: var(--ink-3);
-  font-family: var(--mono);
-  font-size: var(--fs-xs);
 }
 
 /* ───── Agentes: cards by state, and the chosen agent beside them ───── */
@@ -1532,4 +1187,124 @@ button.holder:hover {
   display: flex;
   gap: 8px;
   margin-top: 4px;
+}
+
+/* ───── The project page: numbers, flow, goals ───── */
+.project-page .project-pulse {
+  margin-bottom: var(--sp-6);
+}
+.project-section-title {
+  margin: var(--sp-5) 0 var(--sp-3);
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.project-section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.project-section-head .project-section-title {
+  margin-right: auto;
+}
+.flow-strip {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.flow-strip-stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  min-width: 132px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-card);
+  background: var(--card);
+  color: var(--ink);
+  font-size: var(--fs-sm);
+  text-align: left;
+}
+.flow-strip-stage:hover {
+  border-color: var(--line-strong);
+  background: var(--card-hover);
+}
+.flow-strip-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  color: var(--ink-3);
+  font-variant-numeric: tabular-nums;
+}
+.flow-strip-meta .count {
+  margin-left: auto;
+}
+.goal-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.goal-row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  width: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--ink-2);
+  text-align: left;
+}
+.goal-row:hover {
+  background: var(--hover);
+}
+.goal-row > .truncate {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink);
+}
+.goal-row-meta {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+.goal-row-meta.late {
+  color: var(--danger);
+}
+
+/* Preferences groups use their surface rather than an enclosing outline. */
+.preferences .settings-list,
+.preferences .settings-group > .settings-row,
+.preferences .option-card {
+  border: 0;
+}
+
+.preferences-lead-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  flex-wrap: wrap;
+  margin-top: var(--sp-1);
+}
+.preferences-lead-row > p {
+  margin: 0;
+}
+.preferences-lead-row > .button {
+  margin-left: auto;
+}
+
+.project-page .holder,
+.project-page .flow-strip-stage {
+  border: 0;
+}
+.project-page .goal-thumbnail.current .goal-thumbnail-frame {
+  box-shadow: none;
 }

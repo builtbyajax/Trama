@@ -1,90 +1,70 @@
-import {
-  DndContext,
-  DragOverlay,
-  PointerSensor,
-  pointerWithin,
-  rectIntersection,
-  useDraggable,
-  useDroppable,
-  useSensor,
-  useSensors,
-  type CollisionDetection,
-  type DragMoveEvent,
-} from "@dnd-kit/core";
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type ReactNode,
-} from "react";
-import {
-  ago,
-  byPosition,
-  statusTitle,
-  type Goal,
-  type Task,
-  type TaskStatus,
-} from "../lib/types";
-import { Glyph } from "./BoardFilters";
-import { AgentBot } from "./AgentBot";
-import { ArchiveFlight, ConcludeZone, doneShown, laneOf } from "./Board";
+import { createPortal } from "react-dom";
+import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { useStoredState } from "../hooks/useStoredState";
 import {
   agentColor,
   agentName,
+  shortName,
   useAgentProfile,
+  useAgentProfiles,
   useWorkState,
 } from "../lib/agents";
-import { useReducedMotion } from "../hooks/useReducedMotion";
-import { Icon, StatusIcon } from "./Icon";
-import { menuRequest, type MenuRequest } from "./TaskMenu";
+import { areaGroups } from "../lib/areas";
+import { stageName, taskStage } from "../lib/flow";
 import { t } from "../lib/i18n";
+import {
+  ago,
+  byPosition,
+  type FlowStage,
+  type Goal,
+  type Task,
+} from "../lib/types";
+import { AgentBot } from "./AgentBot";
+import { AreaHead } from "./AreaHead";
+import { Glyph } from "./BoardFilters";
+import { Icon } from "./Icon";
+import { Segmented } from "./Segmented";
+import { menuRequest, type MenuRequest } from "./TaskMenu";
 
-/** The kanban's columns read from the end: closest to done first, the backlog last. */
-export const listOrder: TaskStatus[] = [
-  "review",
-  "inProgress",
-  "todo",
-  "backlog",
-];
-
-/** Where a moved row would land: a group and an index among the group's other rows. */
-interface Drop {
-  status: TaskStatus;
-  index: number;
-}
-
-// The bar to conclude lies over the groups and wins, as on the board.
-const collision: CollisionDetection = (args) => {
-  const hits = pointerWithin(args);
-  const done = hits.find((hit) => hit.id === "done");
-  if (done) return [done];
-  return hits.length ? hits : rectIntersection(args);
+/** What the list is grouped by. */
+export type ListGrouping = "area" | "goal" | "who";
+const groupings: ListGrouping[] = ["area", "goal", "who"];
+const groupingLabel: Record<ListGrouping, () => string> = {
+  area: () => t("Area"),
+  goal: () => t("Goal"),
+  who: () => t("Who"),
 };
 
+interface Group {
+  key: string;
+  head: ReactNode;
+  tasks: Task[];
+}
+
 /**
- * The board as a list, for those who prefer it to columns: one group per stage, one row per task,
- * in the same manual order. Rows are dragged like cards: inside a group to change the priority,
- * to another group to change the stage. From the keyboard, Space picks a row up, ↑/↓ choose the
- * place (crossing into the next group), Space drops it and Esc cancels. A row dropped on the bar
- * that rises at the bottom while dragging is concluded and goes to the Archive. The concluded ones
- * sit folded in a group on top, and dragging one to another group reopens it.
+ * The board as a list: what waits for you on top, then the rest grouped by area, goal or who has
+ * it. A row is a task, the trail of the project's stages it has gone through, who has it and for
+ * how long it has been in its stage.
  */
 export function BoardList({
+  projectId,
+  controlsHost,
+  stages,
+  activeGoal,
+  allAreaNames,
   tasks,
   goals,
   landedId,
   selectedId,
   menuId,
   onMenu,
-  onMove,
   onOpen,
-  concluded,
-  doneOpen = false,
-  onDoneOpen,
-  onArchive,
 }: {
+  projectId: string;
+  controlsHost?: HTMLElement | null;
+  stages: FlowStage[];
+  activeGoal?: Goal;
+  allAreaNames: string[];
   tasks: Task[];
   goals: Goal[];
   /** Recently moved row, highlighted once it lands in its new place. */
@@ -92,545 +72,332 @@ export function BoardList({
   selectedId?: string | null;
   menuId?: string | null;
   onMenu?: (request: MenuRequest) => void;
-  /** `afterId` is the visible row the task goes after, or null for the top of the group. */
-  onMove: (taskId: string, status: TaskStatus, afterId: string | null) => void;
   onOpen: (task: Task) => void;
-  /** Concluded tasks under the same filters, most recent first. */
-  concluded?: Task[];
-  doneOpen?: boolean;
-  onDoneOpen?: (open: boolean) => void;
-  onArchive?: () => void;
 }) {
-  const body = useRef<HTMLDivElement>(null);
-  const lists = useRef(new Map<TaskStatus, HTMLUListElement>());
-  const pointer = useRef<{ x: number; y: number } | null>(null);
-  const lastDrop = useRef(Number.NEGATIVE_INFINITY);
-  const committed = useRef<string | null>(null);
-  const [dragged, setDragged] = useState<Task | null>(null);
-  const [keyboardId, setKeyboardId] = useState<string | null>(null);
-  const [drop, setDrop] = useState<Drop | null>(null);
-  const [announcement, setAnnouncement] = useState("");
-  const box = useRef<SVGSVGElement>(null);
-  const zone = useRef<HTMLDivElement>(null);
-  const [flight, setFlight] = useState<{ task: Task; rect: DOMRect } | null>(
-    null,
+  const profiles = useAgentProfiles();
+  const [grouping, setGrouping] = useStoredState<ListGrouping>(
+    `trama.listGrouping.${projectId}`,
+    (saved) =>
+      groupings.includes(saved as ListGrouping)
+        ? (saved as ListGrouping)
+        : "area",
+    (value) => value,
   );
-  const reduceMotion = useReducedMotion();
-  const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const waiting = useMemo(
+    () => tasks.filter((task) => task.status === "review").sort(byPosition),
+    [tasks],
   );
-  const groups = useMemo(() => {
-    const result = {} as Record<TaskStatus, Task[]>;
-    for (const status of listOrder)
-      result[status] = tasks
-        .filter((task) => task.status === status)
-        .sort(byPosition);
-    result.done = concluded ?? [];
-    return result;
-  }, [tasks, concluded]);
-  const find = (id: unknown) =>
-    tasks.find((task) => task.id === id) ??
-    concluded?.find((task) => task.id === id);
-  const moving = dragged ?? find(keyboardId);
-  const others = (status: TaskStatus, id: string) =>
-    groups[status].filter((task) => task.id !== id);
-  const origin = (task: Task) =>
-    groups[task.status].findIndex((other) => other.id === task.id);
-  /** The drop lands somewhere other than where the row already is. */
-  const changed = Boolean(
-    moving &&
-    drop &&
-    (drop.status !== moving.status || drop.index !== origin(moving)),
-  );
-  // Keep focus on a row moved from the keyboard once it is drawn in its new place.
-  useEffect(() => {
-    const id = committed.current;
-    if (!id) return;
-    const row = body.current?.querySelector<HTMLElement>(
-      `.row-button[data-task-id="${CSS.escape(id)}"]`,
-    );
-    if (row) {
-      row.focus({ preventScroll: true });
-      row.scrollIntoView({ block: "nearest" });
-      committed.current = null;
-    }
-  }, [groups]);
-  useEffect(() => {
-    document.documentElement.classList.toggle("is-dragging", Boolean(dragged));
-    return () => document.documentElement.classList.remove("is-dragging");
-  }, [dragged]);
-  function commit(task: Task, target: Drop) {
-    const rest = others(target.status, task.id);
-    onMove(task.id, target.status, rest[target.index - 1]?.id ?? null);
-  }
-  /** Index among the other rows of `status` under the pointer. */
-  function locate(status: TaskStatus | null) {
-    if (dragged && status === "done") {
-      setDrop((current) =>
-        current?.status === "done" ? current : { status, index: 0 },
-      );
-      return;
-    }
-    const point = pointer.current;
-    const list = status && lists.current.get(status);
-    if (!dragged || !point || !list || !status) {
-      setDrop(dragged && { status: dragged.status, index: origin(dragged) });
-      return;
-    }
-    const rows = [
-      ...list.querySelectorAll<HTMLElement>(".list-row[data-task-id]"),
-    ].filter((row) => row.dataset.taskId !== dragged.id);
-    let index = 0;
-    rows.forEach((row, i) => {
-      const rect = row.getBoundingClientRect();
-      if (rect.top + rect.height / 2 < point.y) index = i + 1;
-    });
-    setDrop((current) =>
-      current?.status === status && current.index === index
-        ? current
-        : { status, index },
-    );
-  }
-  function track(event: DragMoveEvent) {
-    const start = event.activatorEvent as PointerEvent | null;
-    if (start && "clientX" in start)
-      pointer.current = {
-        x: start.clientX + event.delta.x,
-        y: start.clientY + event.delta.y,
-      };
-    locate((event.over?.id as TaskStatus | undefined) ?? null);
-  }
-  function finish() {
-    setDragged(null);
-    setDrop(null);
-    pointer.current = null;
-    lastDrop.current = performance.now();
-  }
-  const where = (target: Drop) =>
-    t("{0}, position {1} of {2}", [
-      statusTitle[target.status],
-      target.index + 1,
-      others(target.status, moving?.id ?? "").length + 1,
-    ]);
-  function handleKey(task: Task, event: KeyboardEvent<HTMLDivElement>) {
-    const active = keyboardId === task.id && drop;
-    const stop = () => {
-      event.preventDefault();
-      event.stopPropagation();
-    };
-    if (event.code === "Space") {
-      stop();
-      if (active) {
-        setKeyboardId(null);
-        setDrop(null);
-        if (changed) {
-          committed.current = task.id;
-          commit(task, active);
-          setAnnouncement(t("{0}. Moved to {1}.", [task.title, where(active)]));
-        } else
-          setAnnouncement(t("{0}. Stays in the same place.", [task.title]));
-      } else {
-        setKeyboardId(task.id);
-        setDrop({ status: task.status, index: origin(task) });
-        setAnnouncement(
-          t("{0}. Use the arrows to choose the stage and position.", [
-            task.title,
-          ]),
-        );
-      }
-      return;
-    }
-    if (active) {
-      if (event.code === "Escape") {
-        stop();
-        setKeyboardId(null);
-        setDrop(null);
-        setAnnouncement(t("Move cancelled."));
-        return;
-      }
-      if (event.code === "ArrowUp" || event.code === "ArrowDown") {
-        stop();
-        // Every place in reading order: each group's slots, top to bottom.
-        const places = listOrder.flatMap((status) =>
-          Array.from(
-            { length: others(status, task.id).length + 1 },
-            (_, index) => ({ status, index }),
+  const groups = useMemo<Group[]>(() => {
+    const rest = tasks.filter((task) => task.status !== "review");
+    if (grouping === "area")
+      return areaGroups(rest, activeGoal).map((group) => ({
+        key: `area:${group.name ?? ""}`,
+        head: (
+          <AreaHead
+            area={group.name}
+            names={allAreaNames}
+            count={group.tasks.length}
+            collapsed={!!closed[`area:${group.name ?? ""}`]}
+            onToggle={() => toggle(`area:${group.name ?? ""}`)}
+          />
+        ),
+        tasks: group.tasks,
+      }));
+    if (grouping === "goal") {
+      const named = goals.map((goal) => ({
+        key: `goal:${goal.id}`,
+        goal: goal as Goal | null,
+        tasks: rest.filter((task) => task.goalId === goal.id).sort(byPosition),
+      }));
+      named.push({
+        key: "goal:",
+        goal: null,
+        tasks: rest.filter((task) => !task.goalId).sort(byPosition),
+      });
+      return named
+        .filter((group) => group.tasks.length)
+        .map((group) => ({
+          key: group.key,
+          head: (
+            <GroupHead
+              open={!closed[group.key]}
+              onToggle={() => toggle(group.key)}
+              count={group.tasks.length}
+            >
+              <Icon name="target" size={12} />
+              <span className="truncate">
+                {group.goal?.name ?? t("Tasks without a goal")}
+              </span>
+              {group.goal?.version && (
+                <span className="version-tag">{group.goal.version}</span>
+              )}
+            </GroupHead>
           ),
-        );
-        const at = places.findIndex(
-          (p) => p.status === active.status && p.index === active.index,
-        );
-        const next =
-          places[
-            Math.max(
-              0,
-              Math.min(
-                places.length - 1,
-                at + (event.code === "ArrowDown" ? 1 : -1),
-              ),
-            )
-          ];
-        setDrop(next);
-        setAnnouncement(
-          t("Target: {0}. Press Space to drop or Esc to cancel.", [
-            where(next),
-          ]),
-        );
-        return;
-      }
-      return;
+          tasks: group.tasks,
+        }));
     }
-    if (event.key === "Enter") {
-      stop();
-      onOpen(task);
-      return;
+    const holders = new Map<string, Task[]>();
+    for (const task of rest) {
+      const key =
+        task.assignee === "user"
+          ? "user"
+          : `agent:${task.agentProfileId ?? ""}`;
+      holders.set(key, [...(holders.get(key) ?? []), task]);
     }
-    const request = onMenu && menuRequest(event, task);
-    if (request) onMenu(request);
+    return [...holders.entries()]
+      .sort(([a], [b]) =>
+        a === "user" ? -1 : b === "user" ? 1 : a.localeCompare(b),
+      )
+      .map(([key, own]) => {
+        const profile = profiles.get(key.slice(6));
+        return {
+          key: `who:${key}`,
+          head: (
+            <GroupHead
+              open={!closed[`who:${key}`]}
+              onToggle={() => toggle(`who:${key}`)}
+              count={own.length}
+            >
+              <Glyph
+                who={key === "user" ? "user" : "agent"}
+                profileId={profile?.id}
+              />
+              <span className="truncate">
+                {key === "user" ? t("You") : agentName(profile)}
+              </span>
+            </GroupHead>
+          ),
+          tasks: own.sort(byPosition),
+        };
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tasks, grouping, goals, activeGoal, allAreaNames, closed, profiles]);
+  function toggle(key: string) {
+    setClosed((value) => ({ ...value, [key]: !value[key] }));
   }
-  const goalName = (id: string | null) =>
-    goals.find((g) => g.id === id)?.name ?? null;
-  const row = (task: Task, overlay = false) => (
+  const row = (task: Task) => (
     <ListRow
       key={task.id}
       task={task}
-      goal={goalName(task.goalId)}
-      overlay={overlay}
-      origin={moving?.id === task.id}
+      stages={stages}
       landed={landedId === task.id}
       selected={selectedId === task.id || menuId === task.id}
-      onMenu={dragged ? undefined : onMenu}
-      onKey={(event) => handleKey(task, event)}
-      onOpen={() => {
-        // A pointer released over the row right after a drag must not open it.
-        if (performance.now() - lastDrop.current < 250) return;
-        onOpen(task);
-      }}
+      onMenu={onMenu}
+      onOpen={() => onOpen(task)}
     />
   );
+  const controls = (
+    <div className="work-tools">
+      <span className="work-tools-label">{t("Group by")}</span>
+      <Segmented
+        label={t("Group by")}
+        size="small"
+        options={groupings.map((value) => ({
+          value,
+          label: groupingLabel[value](),
+        }))}
+        value={grouping}
+        onChange={setGrouping}
+      />
+    </div>
+  );
   return (
-    <DndContext
-      sensors={sensors}
-      collisionDetection={collision}
-      accessibility={{
-        screenReaderInstructions: {
-          draggable: t(
-            "Press Space to move the task. Use the up and down arrows to choose the stage and position, Space to drop and Esc to cancel. Press Enter to open the details.",
-          ),
-        },
-      }}
-      onDragStart={({ active }) => {
-        const task = find(active.id);
-        if (!task) return;
-        setKeyboardId(null);
-        setDragged(task);
-        setDrop({ status: task.status, index: origin(task) });
-      }}
-      onDragMove={track}
-      onDragOver={track}
-      onDragCancel={finish}
-      onDragEnd={() => {
-        const task = dragged;
-        const target = drop;
-        const move = changed;
-        finish();
-        if (!task || !target || !move) return;
-        if (target.status === "done") {
-          const overlay = document.querySelector(".list-row.drag-overlay");
-          if (overlay && !concluded)
-            setFlight({ task, rect: overlay.getBoundingClientRect() });
-          onMove(task.id, "done", null);
-          return;
-        }
-        commit(task, target);
-      }}
-    >
-      <div className="board-area">
-        <div
-          ref={body}
-          className={`board-list scroll ${dragged ? "dragging" : ""}`}
-        >
-          {concluded && (
-            <DoneGroup
-              count={concluded.length}
-              open={doneOpen}
-              target={drop?.status === "done" && changed}
-              onToggle={() => onDoneOpen?.(!doneOpen)}
-            >
-              {concluded.slice(0, doneShown).map((task) => row(task))}
-              {concluded.length > doneShown && onArchive && (
-                <li>
-                  <button
-                    type="button"
-                    className="done-more"
-                    onClick={onArchive}
-                  >
-                    {t("See all {0} in the Archive", [concluded.length])}
-                  </button>
-                </li>
-              )}
-            </DoneGroup>
-          )}
-          {tasks.length === 0 && !concluded?.length ? (
-            <div className="empty-state">
-              <Icon name="board" size={22} />
-              <strong>{t("No tasks with these filters")}</strong>
-              <p>{t("Change the category, branch or assignee.")}</p>
-            </div>
-          ) : (
-            listOrder.map((status) => {
-              const group = groups[status];
-              const line =
-                changed && drop?.status === status
-                  ? (others(status, moving!.id)[drop.index]?.id ?? "end")
-                  : null;
-              const nodes: ReactNode[] = group.flatMap((task) =>
-                line === task.id
-                  ? [<DropLine key="line" />, row(task)]
-                  : [row(task)],
-              );
-              if (line === "end") nodes.push(<DropLine key="line" />);
-              return (
-                <ListGroup
-                  key={status}
-                  status={status}
-                  count={group.length}
-                  target={changed && drop?.status === status}
-                  listRef={(node) => {
-                    if (node) lists.current.set(status, node);
-                    else lists.current.delete(status);
-                  }}
-                >
-                  {nodes}
-                </ListGroup>
-              );
-            })
-          )}
-        </div>
-        {!concluded && (
-          <ConcludeZone
-            zoneRef={zone}
-            boxRef={box}
-            active={Boolean(dragged)}
-            over={drop?.status === "done"}
-            receiving={Boolean(flight)}
-          />
+    <div className="board-list scroll">
+      {controlsHost === undefined
+        ? controls
+        : controlsHost && createPortal(controls, controlsHost)}
+      <div className="work-list">
+        {tasks.length === 0 ? (
+          <div className="empty-state">
+            <Icon name="board" size={22} />
+            <strong>{t("No tasks to show")}</strong>
+          </div>
+        ) : (
+          <>
+            <ListHead />
+            {waiting.length > 0 && (
+              <section className="work-group waiting">
+                <h2 className="work-group-head">
+                  <span className="dot s-review" />
+                  {t("Waiting for you")}
+                  <span className="count">{waiting.length}</span>
+                </h2>
+                <ul className="rows">{waiting.map(row)}</ul>
+              </section>
+            )}
+            {groups.map((group) => (
+              <section className="work-group" key={group.key}>
+                <h2 className="work-group-head">{group.head}</h2>
+                {!closed[group.key] && (
+                  <ul className="rows">{group.tasks.map(row)}</ul>
+                )}
+              </section>
+            ))}
+          </>
         )}
       </div>
-      <span className="sr-only" role="status">
-        {announcement}
-      </span>
-      <DragOverlay
-        dropAnimation={null}
-        // Over another group, the row takes on its colour.
-        style={laneOf(changed ? drop?.status : undefined)}
-      >
-        {dragged && row(dragged, true)}
-      </DragOverlay>
-      {flight && (
-        <ArchiveFlight
-          key={flight.task.id}
-          className="list-row"
-          rect={flight.rect}
-          box={box}
-          reduceMotion={reduceMotion}
-          onDone={() => setFlight(null)}
-        >
-          <div className="row-button">
-            <ListRowContent
-              task={flight.task}
-              goal={goalName(flight.task.goalId)}
-            />
-          </div>
-        </ArchiveFlight>
-      )}
-    </DndContext>
+    </div>
   );
 }
 
-function ListGroup({
-  status,
-  count,
-  target,
-  listRef,
-  children,
-}: {
-  status: TaskStatus;
-  count: number;
-  target: boolean;
-  listRef: (node: HTMLUListElement | null) => void;
-  children: ReactNode;
-}) {
-  const { setNodeRef } = useDroppable({ id: status });
-  return (
-    <section
-      ref={setNodeRef}
-      className={`list-group ${count === 0 ? "empty" : ""} ${target ? "drop-target" : ""}`}
-      style={laneOf(status)}
-      aria-label={statusTitle[status]}
-    >
-      <h2 className="list-group-head">
-        <StatusIcon status={status} />
-        {statusTitle[status]}
-        <span className="count" aria-label={t("{0} tasks", [count])}>
-          {count}
-        </span>
-      </h2>
-      <ul ref={listRef} className="rows">
-        {children}
-      </ul>
-    </section>
-  );
-}
-
-/** The concluded tasks, folded on top until opened. A row dropped on it is concluded. */
-function DoneGroup({
-  count,
+function GroupHead({
   open,
-  target,
   onToggle,
+  count,
   children,
 }: {
-  count: number;
   open: boolean;
-  target: boolean;
   onToggle: () => void;
+  count: number;
   children: ReactNode;
 }) {
-  const { setNodeRef } = useDroppable({ id: "done" });
   return (
-    <section
-      ref={setNodeRef}
-      className={`list-group done-group ${target ? "drop-target" : ""}`}
-      aria-label={t("Done tasks")}
+    <button
+      type="button"
+      className="board-area-heading"
+      aria-expanded={open}
+      onClick={onToggle}
     >
-      <h2 className="list-group-head">
-        <button
-          type="button"
-          className="done-toggle"
-          aria-expanded={open}
-          aria-label={`${open ? t("Hide done tasks") : t("Show done tasks")}, ${count}`}
-          onClick={onToggle}
-        >
-          <Icon name={open ? "chevronDown" : "chevronRight"} size={12} />
-          <StatusIcon status="done" />
-          {t("Done tasks")}
-          <span className="count">{count}</span>
-        </button>
-      </h2>
-      {open && <ul className="rows">{children}</ul>}
-    </section>
+      <Icon name={open ? "chevronDown" : "chevronRight"} size={12} />
+      {children}
+      <span className="count">{count}</span>
+    </button>
   );
 }
 
-const DropLine = () => <li className="drop-line" aria-hidden="true" />;
+function ListHead() {
+  return (
+    <div className="work-head" aria-hidden="true">
+      <span>{t("Task")}</span>
+      <span>{t("Stages")}</span>
+      <span>{t("With")}</span>
+      <span>{t("In stage for")}</span>
+    </div>
+  );
+}
+
+/**
+ * The project's stages as dots: those the task has left filled, the one it is in drawn in the
+ * color of whoever has it, the ones still to come hollow.
+ */
+export function StageTrail({
+  task,
+  stages,
+}: {
+  task: Task;
+  stages: FlowStage[];
+}) {
+  const profile = useAgentProfile(task.agentProfileId);
+  const current = taskStage(task, stages);
+  const at = stages.findIndex((stage) => stage.id === current?.id);
+  const color =
+    task.assignee === "agent"
+      ? (agentColor(profile) ?? "var(--agent)")
+      : "var(--accent)";
+  return (
+    <span
+      className="stage-trail"
+      style={{ "--who": color } as CSSProperties}
+      role="img"
+      aria-label={current ? stageName(current) : undefined}
+    >
+      {stages.map((stage, index) => (
+        <i
+          key={stage.id}
+          className={index < at ? "past" : index === at ? "now" : "next"}
+          data-tooltip={stageName(stage)}
+        />
+      ))}
+    </span>
+  );
+}
+
+/** Who has the task: the face and the name, an agent at work hopping and then dozing. */
+export function Holder({ task }: { task: Task }) {
+  const work = useWorkState(task);
+  const profile = useAgentProfile(task.agentProfileId);
+  return (
+    <span className="work-with list-who">
+      {profile && work ? (
+        <span className={`list-bot ${work}`}>
+          <AgentBot
+            shape={profile.shape}
+            eyes={work === "stopped" ? "sleepy" : profile.eyes}
+            color={agentColor(profile)}
+            className="glyph"
+          />
+        </span>
+      ) : (
+        <Glyph who={task.assignee} profileId={task.agentProfileId} />
+      )}
+      <span className="truncate">
+        {task.assignee === "user"
+          ? t("You")
+          : profile
+            ? shortName(profile.displayName)
+            : agentName(undefined)}
+      </span>
+    </span>
+  );
+}
 
 function ListRow({
   task,
-  goal,
-  overlay,
-  origin,
+  stages,
   landed,
   selected,
   onMenu,
-  onKey,
   onOpen,
 }: {
   task: Task;
-  goal: string | null;
-  /** The copy that follows the pointer. */
-  overlay: boolean;
-  /** Being moved: its place stays outlined. */
-  origin: boolean;
+  stages: FlowStage[];
   landed: boolean;
   selected: boolean;
   onMenu?: (request: MenuRequest) => void;
-  onKey: (event: KeyboardEvent<HTMLDivElement>) => void;
   onOpen: () => void;
 }) {
-  const { attributes, listeners, setNodeRef } = useDraggable({
-    id: task.id,
-    disabled: overlay,
-  });
-  const state = [
-    overlay && "drag-overlay",
-    !overlay && origin && "drag-origin",
-    landed && "landed",
-    selected && "selected",
-  ]
-    .filter(Boolean)
-    .join(" ");
-  const content = <ListRowContent task={task} goal={goal} />;
-  if (overlay)
-    return (
-      <div className={`list-row ${state}`}>
-        <div className="row-button">{content}</div>
-      </div>
-    );
   return (
-    <li className={`list-row ${state}`} data-task-id={task.id}>
+    <li
+      className={`work-row ${landed ? "landed" : ""} ${selected ? "selected" : ""}`}
+      data-task-id={task.id}
+    >
       <div
-        ref={setNodeRef}
-        {...listeners}
-        {...attributes}
         className="row-button"
-        data-task-id={task.id}
-        aria-pressed={origin}
+        role="button"
+        tabIndex={0}
         aria-haspopup={onMenu ? "menu" : undefined}
         onClick={onOpen}
         onContextMenu={(event) => {
           const request = onMenu && menuRequest(event, task);
           if (request) onMenu(request);
         }}
-        onKeyDown={onKey}
+        onKeyDown={(event) => {
+          const request = onMenu && menuRequest(event, task);
+          if (request) return onMenu(request);
+          if (event.key === "Enter") {
+            event.preventDefault();
+            onOpen();
+          }
+        }}
       >
-        {content}
+        <span className="row-title truncate">
+          {task.title}
+          {task.repositoryBranch && (
+            <span data-tooltip={task.repositoryBranch}>
+              <Icon name="branch" size={12} />
+            </span>
+          )}
+          {task.pullRequestNumber && (
+            <span data-tooltip={`${t("PR")} ${task.pullRequestNumber}`}>
+              <Icon name="pullRequest" size={12} />
+            </span>
+          )}
+        </span>
+        <StageTrail task={task} stages={stages} />
+        <Holder task={task} />
+        <span className="list-cell list-when">{ago(task.updatedAt)}</span>
       </div>
     </li>
-  );
-}
-
-/**
- * A row's cells. Who has the task is a plain mark like on the card's meta line, except an agent at
- * work: its character hops while it works and dozes once it stops.
- */
-function ListRowContent({ task, goal }: { task: Task; goal: string | null }) {
-  const work = useWorkState(task);
-  const profile = useAgentProfile(task.agentProfileId);
-  return (
-    <>
-      <span className="row-title truncate">{task.title}</span>
-      <span className="list-cell truncate">{task.category}</span>
-      <span className={`list-cell truncate ${goal ? "" : "faint"}`}>
-        {goal ?? t("No goal")}
-      </span>
-      <span className="list-cell list-who">
-        {profile && work ? (
-          <span className={`list-bot ${work}`}>
-            <AgentBot
-              shape={profile.shape}
-              eyes={work === "stopped" ? "sleepy" : profile.eyes}
-              color={agentColor(profile)}
-              className="glyph"
-            />
-            {work === "stopped" && (
-              <span className="face-z" aria-hidden="true">
-                z
-              </span>
-            )}
-          </span>
-        ) : (
-          <Glyph who={task.assignee} profileId={task.agentProfileId} />
-        )}
-        <span className="truncate">
-          {task.assignee === "user"
-            ? t("You")
-            : work === "stopped"
-              ? `${agentName(profile)}, ${t("Stopped").toLowerCase()}`
-              : agentName(profile)}
-        </span>
-      </span>
-      <span className="list-cell list-when">{ago(task.updatedAt)}</span>
-    </>
   );
 }

@@ -1,6 +1,7 @@
 import {
   boardStatuses,
   statusTitle,
+  type Area,
   type Category,
   type Goal,
   type TaskAssignee,
@@ -39,6 +40,10 @@ export const categoryNames = (categories: Category[], projectId: string) =>
     .filter((category) => category.projectId === projectId)
     .map((category) => category.name)
     .sort((a, b) => a.localeCompare(b, locale));
+
+/** The project's known areas, alphabetically. */
+export const areaNames = (areas: Area[], projectId: string) =>
+  categoryNames(areas, projectId);
 
 /** Editable task fields of the New task dialog; labels sit above their controls. */
 export function TaskFields({

@@ -1,4 +1,5 @@
 import type {
+  FlowStage,
   Category,
   Snapshot,
   Task,
@@ -98,13 +99,6 @@ export const saveGoal = (
     description,
     targetDate,
     version,
-  });
-/** Puts the goal right after `afterId` in its project's list (or at the top). */
-export const moveGoal = (goal: Goal, afterId: string | null) =>
-  call<Goal[]>("move_goal", {
-    goalId: goal.id,
-    projectId: goal.projectId,
-    afterId,
   });
 export const completeGoal = (goal: Goal, completed: boolean) =>
   call<Goal>("complete_goal", {
@@ -321,3 +315,28 @@ export async function revealPath(path: string): Promise<void> {
 /** Readable message for errors from the Tauri IPC (strings) and the dev bridge (Error). */
 export const errorMessage = (error: unknown) =>
   known(error instanceof Error ? error.message : String(error));
+
+export const moveFlowTask = (
+  task: Task,
+  stageId: string,
+  afterId: string | null,
+) =>
+  call<Task>("move_flow_task", {
+    taskId: task.id,
+    projectId: task.projectId,
+    stageId,
+    afterId,
+  });
+export const saveFlowStage = (
+  projectId: string,
+  stageId: string | null,
+  name: string,
+  status: Task["status"],
+) => call<FlowStage>("save_flow_stage", { projectId, stageId, name, status });
+export const moveFlowStage = (
+  projectId: string,
+  stageId: string,
+  afterId: string | null,
+) => call<FlowStage[]>("move_flow_stage", { projectId, stageId, afterId });
+export const deleteFlowStage = (projectId: string, stageId: string) =>
+  call<null>("delete_flow_stage", { projectId, stageId });

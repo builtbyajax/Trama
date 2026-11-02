@@ -31,6 +31,7 @@ const data: Snapshot = {
   projects: [],
   tasks: [],
   categories: [],
+  areas: [],
   documents: [],
   goals: [],
   agentProfiles: [],
@@ -41,7 +42,8 @@ function UpdaterPreferences() {
     <>
       <Sidebar
         projects={[]}
-        openCounts={{}}
+        reviewCounts={{}}
+        agentCounts={{}}
         workingCount={0}
         updateAvailable={updater.updateNoticeDismissed}
         destination={{ kind: "preferences" }}
@@ -73,8 +75,6 @@ function UpdaterPreferences() {
         notify={mocks.notify}
         onEdit={vi.fn()}
         onAddProject={vi.fn()}
-        boardView="kanban"
-        onBoardView={vi.fn()}
         updater={updater}
         section="updates"
       />

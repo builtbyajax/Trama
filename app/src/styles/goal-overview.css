@@ -1,0 +1,134 @@
+.goal-thumbnail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 44px 32px;
+  margin-bottom: 32px;
+}
+.goal-thumbnail-grid.compact {
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+.goal-thumbnail-grid.loose {
+  margin-top: var(--sp-6);
+}
+.goal-thumbnail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+}
+.goal-thumbnail-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: 16px;
+}
+.goal-thumbnail-heading strong {
+  font-weight: 600;
+}
+.goal-thumbnail-heading .count {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
+.goal-thumbnail-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 16px;
+}
+/* The full-width bar: the date takes the end of the row, so the bar reaches the card's width
+   without running underneath it. */
+.goal-thumbnail-progress .goal-bar {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: 4px;
+  gap: 3px;
+  border-radius: 999px;
+  background: var(--line-subtle);
+  overflow: hidden;
+}
+.goal-thumbnail-progress .goal-bar > span {
+  border-radius: 999px;
+}
+/* A fixed end column keeps every card's bar the same length, with or without a target date. */
+.goal-thumbnail-date {
+  flex: 0 0 88px;
+  min-width: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.goal-thumbnail-date.placeholder {
+  visibility: hidden;
+}
+.goal-thumbnail-date.late {
+  color: var(--danger);
+}
+.goal-thumbnail-frame {
+  position: relative;
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border: 1px solid var(--line-subtle);
+  border-radius: 14px;
+  background: var(--bg-canvas);
+}
+.goal-thumbnail:hover .goal-thumbnail-frame {
+  border-color: var(--line-strong);
+}
+.goal-thumbnail.current .goal-thumbnail-frame {
+  box-shadow: 0 0 0 1px var(--accent-line);
+}
+.goal-preview-content {
+  position: absolute;
+  display: block;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  contain: strict;
+  overflow: hidden;
+}
+.goal-preview-content > .board {
+  height: 100%;
+  overflow: hidden;
+}
+.goal-preview-content .column-body {
+  overflow: hidden;
+}
+.goal-preview-content .card {
+  flex: none;
+}
+.goal-preview-content .board-list {
+  height: 100%;
+  overflow: hidden;
+}
+.goal-section-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  background: none;
+  border: 0;
+  color: var(--ink-2);
+  padding: var(--sp-2) 0;
+  margin-bottom: var(--sp-3);
+}
+.goal-section-toggle .count {
+  color: var(--ink-3);
+}
+@media (max-width: 650px) {
+  .goal-thumbnail-grid,
+  .goal-thumbnail-grid.compact {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

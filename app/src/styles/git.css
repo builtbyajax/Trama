@@ -280,10 +280,6 @@
   gap: 6px;
   color: var(--ink-2);
 }
-.commit-peek-anchor {
-  display: block;
-  align-self: stretch;
-}
 .commit-peek {
   position: fixed;
   z-index: 60;
@@ -851,4 +847,26 @@
     margin-left: auto;
     text-align: right;
   }
+}
+
+/* Timeline replaces the app navigation, matching the integrated Notes list. */
+.sidebar-history {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.sidebar-history .history-nav {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  border-right: 0;
+  background: transparent;
+}
+.sidebar-history .history-tools {
+  padding-inline: 0;
+}
+.sidebar-history .history-list {
+  padding-inline: 0;
 }

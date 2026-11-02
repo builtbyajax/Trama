@@ -399,7 +399,7 @@ export function Overview({
   );
 }
 
-function Holder({
+export function Holder({
   tone,
   count,
   title,

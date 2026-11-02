@@ -9,6 +9,8 @@
 @import "./briefing.css";
 @import "./activity.css";
 @import "./pages.css";
+@import "./goal-overview.css";
+@import "./flow-editor.css";
 @import "./rows.css";
 @import "./git.css";
 @import "./diff.css";

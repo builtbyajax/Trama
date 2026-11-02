@@ -14,6 +14,8 @@ import { AgentTrail } from "./AgentTrail";
 import { Glyph } from "./BoardFilters";
 import { Icon } from "./Icon";
 import { menuRequest, type MenuRequest } from "./TaskMenu";
+import { areaColor } from "../lib/areas";
+import { CardFieldsContext } from "../lib/taskCards";
 import { t } from "../lib/i18n";
 
 /** The board project's local branches, to mark a card whose branch is gone; null while unknown. */
@@ -21,7 +23,11 @@ export const BranchesContext = createContext<string[] | null>(null);
 /** Goal names by id, for the card's goal; empty when the board already shows a single goal. */
 export const GoalNamesContext = createContext<Map<string, string>>(new Map());
 
+export const AreaNamesContext = createContext<string[] | null>(null);
+
 export function TaskCardContent({ task }: { task: Task }) {
+  const fields = useContext(CardFieldsContext);
+  const areaNames = useContext(AreaNamesContext);
   const work = useWorkState(task);
   const agent = task.assignee === "agent";
   const profile = useAgentProfile(agent ? task.agentProfileId : null);
@@ -56,19 +62,23 @@ export function TaskCardContent({ task }: { task: Task }) {
           )}
         </span>
       )}
-      <div className="card-top">
-        <span className="card-category" title={task.category}>
-          {task.category}
-        </span>
-        {goal && (
-          <span className="card-goal" title={goal}>
-            <Icon name="target" size={11} />
-            <span className="truncate">{goal}</span>
-          </span>
-        )}
-      </div>
+      {(fields.category || goal) && (
+        <div className="card-top">
+          {fields.category && (
+            <span className="card-category" title={task.category}>
+              {task.category}
+            </span>
+          )}
+          {goal && (
+            <span className="card-goal" title={goal}>
+              <Icon name="target" size={11} />
+              <span className="truncate">{goal}</span>
+            </span>
+          )}
+        </div>
+      )}
       <div className="card-title">{task.title}</div>
-      {branch && (
+      {fields.branch && branch && (
         <span
           className={`card-branch ${gone ? "gone" : ""}`}
           title={
@@ -81,14 +91,48 @@ export function TaskCardContent({ task }: { task: Task }) {
           <span className="truncate">{branch}</span>
         </span>
       )}
+      <span className="card-area">
+        <i
+          className="area-dot"
+          style={{
+            background: areaColor(
+              task.area ?? null,
+              areaNames ?? [task.area ?? ""],
+            ),
+          }}
+        />
+        {task.area ?? t("No area")}
+      </span>
+      {fields.commit && task.commitHash && (
+        <span className="card-branch">
+          <Icon name="commit" size={11} />
+          <code>{task.commitHash.slice(0, 8)}</code>
+        </span>
+      )}
+      {fields.checklist && task.checksTotal > 0 && (
+        <span className="card-branch">
+          <Icon name="check" size={11} />
+          {task.checksDone}/{task.checksTotal}
+        </span>
+      )}
+      {fields.summary && task.agentSummary && (
+        <p className="card-summary">{task.agentSummary}</p>
+      )}
       <div className="card-meta">
-        {!(profile && work) && (
+        {fields.owner && !(profile && work) && (
           <Glyph who={task.assignee} profileId={task.agentProfileId} />
         )}
-        <span className="truncate">
-          {agent ? agentName(profile) : t("You")}, {ago(task.updatedAt)}
-        </span>
-        {task.documentCount > 0 && (
+        {(fields.owner || fields.updated || work) && (
+          <span className="truncate">
+            {fields.owner && (agent ? agentName(profile) : t("You"))}
+            {work
+              ? `${fields.owner ? " · " : ""}${work === "live" ? t("agent working") : t("Stopped")}`
+              : fields.updated
+                ? `${fields.owner ? ", " : ""}${ago(task.updatedAt)}`
+                : ""}
+          </span>
+        )}
+        {fields.documents && task.documentCount > 0 && (
           <span
             className="card-docs"
             aria-label={
@@ -101,11 +145,12 @@ export function TaskCardContent({ task }: { task: Task }) {
             {task.documentCount}
           </span>
         )}
-        {task.pullRequestNumber && (
-          <span className="card-pr">
-            {t("PR")} {task.pullRequestNumber}
-          </span>
-        )}
+        {fields.pullRequest &&
+          (task.pullRequestNumber || task.pullRequestUrl) && (
+            <span className="card-pr">
+              {t("PR")} {task.pullRequestNumber ?? "↗"}
+            </span>
+          )}
       </div>
     </>
   );
@@ -116,6 +161,7 @@ export function TaskCard({
   onOpen,
   landed = false,
   hidden = false,
+  dimmed = false,
   selected = false,
   keyboardActive = false,
   menuOpen = false,
@@ -128,6 +174,8 @@ export function TaskCard({
   landed?: boolean;
   /** Dragged away from its place: kept mounted for the drag, but out of the layout. */
   hidden?: boolean;
+  /** Left out by the filters: it stays in its place, faded. */
+  dimmed?: boolean;
   /** Open in the task sheet. */
   selected?: boolean;
   keyboardActive?: boolean;
@@ -149,6 +197,7 @@ export function TaskCard({
     work === "stopped" && "stopped",
     (isDragging || keyboardActive) && "drag-origin",
     hidden && "drag-hidden",
+    dimmed && "dimmed",
     landed && "landed",
     selected && "selected",
     menuOpen && "menu-open",

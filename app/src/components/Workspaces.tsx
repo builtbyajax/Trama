@@ -120,7 +120,7 @@ export function WorkspaceButton({
           {
             label: t("Edit workspace…"),
             icon: "rename" as const,
-            separated: true,
+            pinned: true,
             onSelect: () => onEdit(active),
           },
         ]
@@ -128,13 +128,19 @@ export function WorkspaceButton({
     {
       label: t("New workspace…"),
       icon: "plus",
-      separated: !active,
+      pinned: true,
       onSelect: onCreate,
     },
-    { label: t("Open workspace…"), icon: "folder", onSelect: onOpen },
+    {
+      label: t("Open workspace…"),
+      icon: "folder",
+      pinned: true,
+      onSelect: onOpen,
+    },
     {
       label: t("Manage workspaces…"),
       icon: "gear",
+      pinned: true,
       separated: true,
       onSelect: onManage,
     },
@@ -172,7 +178,7 @@ export function WorkspaceButton({
         <span className="workspace-name truncate">{name}</span>
         {!list.pinned && (
           <span className="workspace-chevron" aria-hidden="true">
-            <Icon name="chevronDown" size={12} />
+            <Icon name="chevronUpDown" size={13} />
           </span>
         )}
       </button>

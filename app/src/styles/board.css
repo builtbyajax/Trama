@@ -1,4 +1,4 @@
-/* Board: four lanes separated by hairlines inside the content island; each lane scrolls. */
+/* Board: the lanes as outlined panels side by side inside the content island; each one scrolls. */
 .board-area {
   position: relative;
   flex: 1;
@@ -6,25 +6,122 @@
   display: flex;
   flex-direction: column;
 }
+/* A column per stage: they share the width while they fit, then the board scrolls sideways. */
 .board {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: repeat(4, minmax(210px, 1fr));
-  padding: 0 10px;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(320px, 1fr);
+  gap: 8px;
+  padding: 0 20px 14px var(--page-x);
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
-  container-type: inline-size;
-  --done-width: clamp(200px, 18cqw, 280px);
-}
-/* The done lane at the end sizes itself: a narrow strip, or a column once opened. */
-.board.with-done {
-  grid-template-columns: repeat(4, minmax(210px, 1fr)) auto;
 }
 /* While dragging, the end of each column can scroll above the bar to conclude. */
-.board.dragging:not(.with-done) .column-body {
+.board.dragging .column-body {
   padding-bottom: 86px;
+}
+.board.empty .column-head .count {
+  visibility: hidden;
+}
+/* No task yet: faint blocks in the columns, and the way to begin over them. */
+.card-ghost {
+  flex: none;
+  display: block;
+  height: 58px;
+  border-radius: var(--radius-card);
+  background: rgba(255, 255, 255, 0.018);
+}
+.card-ghost + .card-ghost {
+  opacity: 0.6;
+}
+.board-empty {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(420px, calc(100% - 40px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  text-align: center;
+}
+.board-empty h2 {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 650;
+}
+.board-empty p {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+.board-empty-actions {
+  display: flex;
+  gap: var(--sp-2);
+  margin-top: var(--sp-3);
+}
+.board-empty-actions kbd {
+  margin-left: 2px;
+  color: inherit;
+  opacity: 0.65;
+  font: inherit;
+  font-size: var(--fs-xs);
+}
+/* The statuses at the foot of a board wider than its island. */
+.status-nav {
+  position: absolute;
+  left: 50%;
+  bottom: 18px;
+  z-index: 4;
+  display: flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--field-fill) 95%, transparent);
+  box-shadow: var(--shadow-pop);
+  transform: translateX(-50%);
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 0.15s,
+    visibility 0s 0.15s;
+}
+/* The end of each column can scroll above it. */
+.board-area:has(.status-nav.shown) .column-body {
+  padding-bottom: 48px;
+}
+.status-nav.shown {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity 0.15s;
+}
+.status-nav button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+.status-nav button:hover {
+  color: var(--ink-2);
+}
+.status-nav button.on {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--ink);
 }
 /* The bar to conclude: it rises over the bottom of the board only while a card is dragged. */
 .conclude-zone {
@@ -93,7 +190,7 @@
     transform: translateY(2px) scale(1.08, 0.92);
   }
 }
-:is(.card, .list-row).archive-flight {
+.card.archive-flight {
   position: fixed;
   z-index: 400;
   margin: 0;
@@ -104,15 +201,15 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-left: 1px solid var(--line-subtle);
+  /* Clip, not hidden: a column never scrolls as a whole, not even dragging a text selection. */
+  overflow: clip;
+  border-radius: 14px;
+  background-color: var(--bg-column);
   transition: background-color 0.15s;
-}
-.column:first-child {
-  border-left-color: transparent;
 }
 /* A column under a dragged card lights up in its stage's colour. */
 .column.drop-target {
-  background: linear-gradient(
+  background-image: linear-gradient(
     to bottom,
     color-mix(in srgb, var(--lane, var(--accent)) 14%, transparent),
     transparent 70%
@@ -167,6 +264,31 @@
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
+.column-owner {
+  display: inline-flex;
+  align-items: center;
+}
+/* A stage with something that has sat there for over a day. */
+.column-stalled {
+  display: inline-flex;
+}
+.column-stalled-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--s-review);
+}
+/* The stage's options show only while the column is under the pointer or holds the focus. */
+.column-more {
+  margin: -2px -4px -2px auto;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.column:hover .column-more,
+.column-more:focus-visible,
+.column-more[aria-expanded="true"] {
+  opacity: 1;
+}
 .column-body {
   flex: 1;
   min-height: 0;
@@ -181,16 +303,6 @@
   margin-top: -6px;
   padding: 8px calc(10px - var(--bar)) 10px 10px;
 }
-.column-empty {
-  flex: none;
-  padding: 16px 12px;
-  border: 1px dashed var(--line);
-  border-radius: var(--radius-card);
-  text-align: center;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-}
-
 /* ───── cards ───── */
 .card {
   position: relative;
@@ -215,6 +327,7 @@
   background: var(--card-hover);
 }
 .card:focus-visible {
+  outline-color: var(--lane, var(--focus));
   outline-offset: 1px;
 }
 .card.done {
@@ -228,11 +341,13 @@
 }
 .card.working {
   background: var(--agent-soft);
-  border-color: transparent;
+  border-color: var(--agent-line);
 }
+/* Selected, focused or just landed, a card takes its column's color. */
 .card.selected {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--lane, var(--accent));
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--lane, var(--accent)) 16%, transparent);
 }
 /* The card whose right-click menu is open. */
 .card.menu-open {
@@ -272,7 +387,7 @@
 .card.drag-overlay {
   background: var(--card-hover);
   border-color: transparent;
-  transform: rotate(1.2deg) scale(1.02);
+  transform: scale(1.02);
   box-shadow:
     0 18px 40px rgba(0, 0, 0, 0.6),
     0 0 0 1px color-mix(in srgb, var(--lane, var(--accent)) 55%, transparent);
@@ -290,8 +405,13 @@
 }
 @keyframes card-landed {
   from {
-    border-color: var(--accent-line);
-    box-shadow: 0 0 0 3px var(--accent-soft);
+    border-color: color-mix(
+      in srgb,
+      var(--lane, var(--accent)) 60%,
+      transparent
+    );
+    box-shadow: 0 0 0 3px
+      color-mix(in srgb, var(--lane, var(--accent)) 16%, transparent);
   }
 }
 .drop-slot {
@@ -423,7 +543,7 @@
 }
 /* On the card and in the list a little bigger, without pushing the line: the negative margins
    absorb the extra. */
-:is(.card-meta, .list-who, .recap-who, .project-task) .agent-bot.glyph {
+:is(.card-meta, .list-who, .recap-who) .agent-bot.glyph {
   --size: 18px;
   --margin-y: -4px;
   --margin-x: -2px;
@@ -440,8 +560,7 @@
     .history-task,
     .detail-mark,
     .list-who,
-    .recap-who,
-    .project-task
+    .recap-who
   )
   .agent-bot.glyph {
   --grown: calc(var(--size, 14px) * 2.4);
@@ -462,8 +581,7 @@
     .history-task,
     .detail-mark,
     .list-who,
-    .recap-who,
-    .project-task
+    .recap-who
   )
   .agent-bot.glyph:hover {
   z-index: 2;
@@ -528,6 +646,7 @@
   }
   .card.drag-overlay {
     transform: none;
+    rotate: none;
   }
 }
 
@@ -996,85 +1115,6 @@
   }
 }
 
-/* It widens into the column and narrows back to the strip, clipping what doesn't fit yet. */
-.done-lane {
-  width: 64px;
-  min-height: 0;
-  display: flex;
-  overflow: hidden;
-  border-left: 1px solid var(--line-subtle);
-  transition: width 260ms cubic-bezier(0.4, 0, 0.2, 1);
-}
-/* Narrower than the columns beside it: done work is looked up, not worked on. */
-.done-lane.open {
-  width: var(--done-width);
-}
-/* The column's content fades in as it opens and out first as it closes, so only the lane's edge
-   moves. The strip fades in once the column is gone. */
-.done-lane > .done-column {
-  flex: none;
-  width: var(--done-width);
-  border-left: 0;
-  animation: done-fade-in 200ms ease-out 60ms backwards;
-  transition: opacity 120ms ease-out;
-}
-.done-lane:not(.open) > .done-column {
-  opacity: 0;
-}
-.done-lane > .done-strip {
-  animation: done-fade-in 160ms ease-out;
-}
-@keyframes done-fade-in {
-  from {
-    opacity: 0;
-  }
-}
-.done-strip {
-  flex: none;
-  width: 64px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  padding: 14px 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink-3);
-  font: inherit;
-  font-size: var(--fs-md);
-}
-.done-strip:hover {
-  background: var(--hover);
-  color: var(--ink-2);
-}
-/* While a card is dragged the done lane lights up green under it, fading to the right. */
-.done-lane.dropping .done-strip {
-  background: transparent;
-}
-.done-lane.drop-target .done-strip,
-.done-lane.drop-target .done-column {
-  background: linear-gradient(
-    to right,
-    color-mix(in srgb, var(--s-done) 16%, transparent),
-    transparent
-  );
-}
-.done-lane.drop-target .done-strip,
-.done-lane.drop-target .done-column .column-head .name {
-  color: var(--s-done);
-}
-.done-strip .count {
-  font-variant-numeric: tabular-nums;
-}
-.done-strip-name {
-  writing-mode: vertical-rl;
-  font-weight: 650;
-}
-/* The fold button overflows the header line instead of making it taller than the others, a pixel
-   higher to sit with the text's letters rather than its line box. */
-.done-column .done-close {
-  margin: -7px -6px -5px auto;
-}
 /* A concluded goal with nothing left open: a recap of what it took, in place of the columns. */
 .goal-recap {
   /* The timeline's column of names and the room after it for the last labels. */
@@ -1486,4 +1526,80 @@
   color: var(--accent-text);
   font: inherit;
   font-size: var(--fs-sm);
+}
+
+/* Cards the filters left out stay where they are, faded. */
+.card.dimmed:not(.drag-overlay) {
+  opacity: 0.28;
+}
+.column-head .count[data-filtered] {
+  color: var(--accent-text);
+}
+
+/* ───── Areas: the dot, the heading of a group and the line on a card ───── */
+.area-dot {
+  display: inline-block;
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 2.5px;
+}
+.board-area-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  width: 100%;
+  min-height: var(--h-md);
+  padding: var(--sp-1);
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  text-align: left;
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+}
+button.board-area-heading:hover {
+  color: var(--ink);
+  background: var(--hover);
+}
+.board-area-heading > .icon {
+  flex: none;
+  color: var(--ink-3);
+}
+.board-area-heading .area-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.board-area-heading .count {
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  font-weight: 400;
+}
+.card-area {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
+
+.card-category {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.card-summary {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+.card-meta:empty {
+  display: none;
 }

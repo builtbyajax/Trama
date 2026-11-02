@@ -13,6 +13,7 @@
   display: flex;
   padding: 0 var(--island-gap) var(--island-gap) 0;
 }
+
 .window-body.sidebar-hidden {
   padding-left: var(--island-gap);
 }
@@ -123,6 +124,10 @@
   color: inherit;
   white-space: nowrap;
 }
+/* Sidebar, back and forward match the rounded navigation controls. */
+.topbar .window-button {
+  border-radius: 999px;
+}
 button.crumb:hover {
   background: var(--hover);
   color: var(--ink);
@@ -134,6 +139,14 @@ button.crumb:hover {
 .crumb.current {
   color: var(--ink);
 }
+.goal-crumb-count {
+  color: var(--ink-3);
+  font: 10px/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.goal-crumb .icon {
+  color: var(--ink-3);
+}
 .topbar-spacer {
   flex: 1;
   min-width: 16px;
@@ -144,7 +157,7 @@ button.crumb:hover {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 210px;
+  width: 150px;
   height: 28px;
   margin-right: 4px;
   padding: 0 6px 0 10px;
@@ -179,12 +192,33 @@ button.crumb:hover {
 
 /* ───── sidebar ───── */
 .sidebar {
+  position: relative;
   flex: none;
   width: var(--sidebar-w);
   display: flex;
   flex-direction: column;
   min-height: 0;
   padding: 4px 10px 4px;
+}
+/* The grip on the sidebar's right edge, over the island's own edge: it draws no line of its own,
+   only the resize cursor shows it. It only exists while the sidebar is expanded. */
+.sidebar-resizer {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+/* From the keyboard the island's edge lights up instead. */
+.sidebar:has(.sidebar-resizer:focus-visible) + .island {
+  border-color: var(--line-strong);
+}
+body.resizing-sidebar {
+  cursor: col-resize;
+  user-select: none;
 }
 /* The open workspace, above the navigation: names the file the whole window shows. */
 .workspace-button {
@@ -215,13 +249,10 @@ button.crumb:hover {
   flex: none;
   display: flex;
   color: var(--ink-3);
-  transition: transform 0.18s var(--ease);
-}
-.workspace-button.open .workspace-chevron {
-  transform: rotate(180deg);
 }
 /* The switcher's list: each workspace with its own initial, the open one checked. */
 .workspace-menu {
+  max-height: min(420px, calc(100vh - 140px));
   transform-origin: top left;
   animation: workspace-menu-in 0.16s var(--ease);
 }
@@ -287,7 +318,7 @@ button.crumb:hover {
 .sidebar-group {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 .sidebar-group.grow {
   flex: 1;
@@ -305,12 +336,15 @@ button.crumb:hover {
   justify-content: space-between;
   height: 36px;
   padding: 10px 2px 0 10px;
-  font-size: 11.5px;
-  font-weight: 600;
-  color: var(--ink-3);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-off);
 }
 /* Shown while the pointer is over the section, like the rows of the category list. */
 .sidebar-section .icon-button {
+  border-radius: var(--radius-control);
   opacity: 0;
 }
 .sidebar-section:hover .icon-button,
@@ -318,6 +352,9 @@ button.crumb:hover {
   opacity: 1;
 }
 .nav-item {
+  font-size: var(--fs-md);
+  font-weight: 450;
+  letter-spacing: -0.01em;
   flex: none;
   height: 30px;
   display: flex;
@@ -349,7 +386,9 @@ button.crumb:hover {
   }
 }
 .nav-item.selected {
-  background: var(--accent-soft);
+  font-weight: 600;
+  background: var(--nav-selected);
+  box-shadow: inset 0 0 0 1px var(--nav-selected-edge);
   color: var(--ink);
 }
 .nav-item.menu-open:not(.selected) {
@@ -376,7 +415,7 @@ button.crumb:hover {
   background: var(--s-done);
 }
 .nav-item.selected .nav-leading {
-  color: var(--accent);
+  color: var(--ink);
 }
 .nav-label {
   flex: 1;
@@ -424,6 +463,25 @@ button.crumb:hover {
 /* The sidebar's icon slot is 16px; the mark spills evenly so it stays centered in its row. */
 .nav-leading .project-mark {
   margin: -1px;
+}
+/* Projects stay neutral until opened, without a colored outline. */
+.sidebar .nav-leading .project-mark,
+.preferences .project-mark {
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  box-shadow: none;
+  background: var(--control);
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 600;
+}
+.sidebar .nav-leading .project-mark {
+  margin: -2px;
+}
+.sidebar .nav-item.selected .project-mark {
+  background: color-mix(in srgb, var(--hue) 17%, var(--bg-canvas));
+  color: var(--hue);
 }
 .project-mark .icon {
   stroke-width: 1.5;
@@ -561,8 +619,8 @@ button.crumb:hover {
   flex-direction: column;
   overflow: hidden;
   background: var(--bg-canvas);
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-panel);
+  border: 1px solid var(--line-frame);
+  border-radius: 16px;
   container: page / inline-size;
 }
 .content {
@@ -622,83 +680,125 @@ button.crumb:hover {
   }
 }
 
+/* Project tabs are centered in the window bar, formats and search stay right. */
+.topbar.has-project-pages {
+  position: relative;
+}
+.topbar-project-pages {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+}
+.topbar.has-project-pages .crumbs {
+  max-width: max(80px, calc(50% - 300px));
+  overflow: hidden;
+}
+.topbar .segmented.project-page-tabs,
+.topbar .segmented.board-format-tabs {
+  background: var(--field-fill);
+  border: 0;
+  border-radius: 999px;
+  padding: 3px;
+  height: 30px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.topbar .segmented.project-page-tabs button,
+.topbar .segmented.board-format-tabs button {
+  padding: 0 12px;
+  height: 24px;
+  border-radius: 999px;
+  font-size: var(--fs-sm);
+  font-weight: 450;
+}
+/* A faint hover, and the chosen item keeps the same weight so its label does not grow. */
+.topbar .segmented button:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.topbar .segmented button[aria-checked="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+.topbar .segmented.board-format-tabs button {
+  width: 28px;
+  padding: 0;
+}
+/* An action beside the view's tabs: as tall as the tabs and the search, in the same fill. */
+.topbar .topbar-action {
+  height: 30px;
+  gap: 6px;
+  background: var(--field-fill);
+  font-size: var(--fs-sm);
+}
+.topbar .topbar-action:hover {
+  background: var(--field-fill-hover);
+}
+.topbar .search-pill {
+  border-radius: 999px;
+  background: var(--field-fill);
+  box-shadow: none;
+  height: 30px;
+}
+.topbar .search-pill:hover {
+  background: var(--field-fill-hover);
+}
+.topbar .search-pill kbd {
+  border: 0;
+  padding: 0 4px;
+}
+@media (max-width: 1000px) {
+  .topbar.has-project-pages .crumbs,
+  .topbar.has-project-pages .topbar-divider {
+    display: none;
+  }
+  .topbar-project-pages {
+    position: static;
+    transform: none;
+    margin-left: var(--sp-2);
+  }
+}
+@media (max-width: 700px) {
+  .topbar .segmented.project-page-tabs button {
+    padding: 0 8px;
+  }
+  .topbar.has-project-pages .forward-button {
+    display: none;
+  }
+}
+
+.board-header-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.list-controls-host {
+  margin-left: auto;
+}
+.board-edit-flow {
+  margin-left: auto;
+}
+.board-header-controls .work-tools {
+  margin: 0;
+  padding: 0;
+}
+
 /* ───── project head ───── */
 .page-head {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 18px 20px 10px var(--page-x);
+  gap: 10px;
+  padding: 14px 20px 12px var(--page-x);
 }
 .page-head-row {
   display: flex;
   align-items: center;
   gap: 12px;
   min-width: 0;
-}
-.page-title {
-  flex: 1;
-  min-width: 0;
-}
-.page-title h1 {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.012em;
-  line-height: 1.25;
-}
-.page-title p {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 2px;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-  white-space: nowrap;
-  overflow: hidden;
-}
-/* The project's folder, which opens in Finder: underlined while hovered, drawn from the left. The
-   icon, text and line share the color and its timing. */
-.page-repo {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  transition: color 0.18s var(--ease);
-}
-.page-repo > span {
-  position: relative;
-}
-.page-repo > span::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 1px;
-  background: currentColor;
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.18s var(--ease);
-}
-.page-repo:hover:not(.quiet) {
-  color: var(--ink);
-}
-.page-repo:hover:not(.quiet) > span::after {
-  transform: scaleX(1);
-}
-.filter-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
 }
 /* One line of chips; those that do not fit fold into a "+N" list (see CategoryChips). */
 .chips {
@@ -712,16 +812,6 @@ button.crumb:hover {
   margin: -4px;
   padding: 4px;
 }
-/* Off-screen copy of every chip, measured to decide how many fit. */
-.chips-measure {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  gap: 6px;
-  visibility: hidden;
-  pointer-events: none;
-}
 .chip-button {
   flex: none;
 }
@@ -732,39 +822,30 @@ button.crumb:hover {
   max-width: 220px;
   height: 26px;
   padding: 0 10px;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 999px;
-  background: transparent;
+  background: var(--field-fill);
   color: var(--ink-2);
   font-size: var(--fs-sm);
   white-space: nowrap;
   transition:
     background-color 0.12s,
-    border-color 0.12s,
     color 0.12s;
 }
 .chip-button:hover {
-  background: var(--hover);
+  background: var(--field-fill-hover);
   color: var(--ink);
 }
 .chip-button.on {
   background: var(--accent-soft);
-  border-color: transparent;
   color: var(--ink);
 }
+/* The one that adds: no fill, a dashed line instead. */
 .chip-button.dashed {
-  border-style: dashed;
+  padding: 0 9px;
+  border: 1px dashed var(--line);
+  background: transparent;
   color: var(--ink-3);
-}
-/* The manager as a gear, when every chip fits but its name does not. */
-.chip-button.chip-icon {
-  justify-content: center;
-  width: 26px;
-  padding: 0;
-}
-.chip-count {
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
 }
 .segmented.small {
   height: 26px;
@@ -774,12 +855,11 @@ button.crumb:hover {
   max-width: 200px;
   height: 26px;
   border-radius: 999px;
-  background: transparent;
   color: var(--ink-2);
 }
 .select.branch-filter.on {
+  --edge: transparent;
   background: var(--accent-soft);
-  border-color: transparent;
   color: var(--ink);
 }
 .segmented.small button {
@@ -790,16 +870,6 @@ button.crumb:hover {
   margin-left: 2px;
 }
 
-@container page (max-width: 720px) {
-  .page-repo {
-    display: none;
-  }
-}
-@container page (max-width: 560px) {
-  .filter-row .segmented {
-    display: none;
-  }
-}
 @media (max-width: 1080px) {
   .search-pill {
     width: auto;
@@ -825,261 +895,11 @@ button.crumb:hover {
   display: none;
 }
 
-/* ───── hidden sidebar, shown for a moment over the content ───── */
+/* ───── content beside the fixed sidebar ───── */
 .window-body {
   position: relative;
 }
-/* Only groups the edge and the floating sidebar, to tell the pointer over them from elsewhere. */
-.sidebar-slot {
-  display: contents;
-}
-.sidebar-edge {
-  position: absolute;
-  z-index: 30;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 6px;
-}
-.sidebar-peek {
-  position: absolute;
-  z-index: 40;
-  top: 0;
-  bottom: var(--island-gap);
-  left: var(--island-gap);
-  display: flex;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--bg-menu);
-  box-shadow: var(--shadow-pop);
-  transition:
-    opacity 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-@starting-style {
-  .sidebar-peek {
-    opacity: 0;
-    transform: translateX(-18px);
-  }
-}
-.sidebar-peek.leaving {
-  opacity: 0;
-  transform: translateX(-18px);
-  transition-duration: 100ms, 130ms;
-  transition-timing-function: ease-in;
-}
-/* A menu the floating sidebar opened leaves with it, at the same pace. */
-.context-menu.leaving {
-  opacity: 0;
-  transform: translateX(-18px);
-  pointer-events: none;
-  transition:
-    opacity 100ms ease-in,
-    transform 130ms ease-in;
-}
-.sidebar-peek .sidebar {
-  padding-top: 8px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .sidebar-peek,
-  .context-menu.leaving {
-    transition: none;
-  }
-}
 
-/* ───── goals of the open project, under its row ─────
-   One line each, beside a stripe in the project's color that runs down from under its mark (its
-   center, 18px in). The row fills from the left as its tasks get
-   done: a gray wash, blue while it filters the board, red once its target date passed. */
-.sidebar-goals {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  margin: 2px 0 6px 17px;
-  padding-left: 9px;
-  border-left: 2px solid color-mix(in srgb, var(--goal-stripe) 40%, transparent);
-}
-.goal-item {
-  --goal-fill: color-mix(in srgb, var(--ink) 7%, transparent);
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 28px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background-color: transparent;
-  background-image: linear-gradient(
-    90deg,
-    var(--goal-fill) var(--progress),
-    transparent var(--progress)
-  );
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--fs-sm);
-  text-align: left;
-  transition:
-    background-color 0.12s,
-    color 0.12s;
-}
-.goal-item:hover,
-.goal-item.menu-open {
-  background-color: var(--hover);
-  color: var(--ink);
-}
-.goal-item.selected {
-  --goal-fill: color-mix(in srgb, var(--accent) 28%, transparent);
-  background-color: var(--accent-soft);
-  color: var(--ink);
-}
-.goal-item.late {
-  --goal-fill: color-mix(in srgb, var(--danger) 16%, transparent);
-}
-/* A late goal stays red while it filters the board, instead of the blue of a selected row. */
-.goal-item.late.selected {
-  --goal-fill: color-mix(in srgb, var(--danger) 30%, transparent);
-  background-color: color-mix(in srgb, var(--danger) 10%, transparent);
-}
-.goal-item.dragging {
-  opacity: 0.35;
-}
-/* The copy under the pointer, lifted a little off the list. */
-.goal-item.drag-overlay {
-  background-color: var(--card-hover);
-  box-shadow:
-    0 8px 20px rgba(0, 0, 0, 0.45),
-    0 0 0 1px var(--accent-line);
-  color: var(--ink);
-}
-/* Where the dragged goal will land. */
-.goal-drop {
-  flex: none;
-  height: 2px;
-  margin: 0 8px;
-  border-radius: 1px;
-  background: var(--accent);
-}
-.goal-name {
-  flex: 1;
-  min-width: 0;
-}
-.goal-item.late .goal-name {
-  color: var(--danger);
-}
-.goal-percent {
-  flex: none;
-  color: var(--ink-3);
-  font-size: var(--fs-xs);
-  font-variant-numeric: tabular-nums;
-}
-/* "New goal" and the concluded ones share one quiet line under the goals. */
-.goal-footer {
-  display: flex;
-  align-items: center;
-}
-.goal-new,
-.goal-concluded {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--ink-3);
-  font: inherit;
-  font-size: var(--fs-sm);
-  text-align: left;
-}
-.goal-concluded {
-  margin-left: auto;
-  font-size: var(--fs-xs);
-}
-.goal-new:hover,
-.goal-concluded:hover {
-  background: var(--hover);
-  color: var(--ink-2);
-}
-.goal-concluded.selected {
-  color: var(--ink);
-}
-
-/* ───── the goal the board is filtered by, in the project head ───── */
-.page-crumb {
-  flex: 0 1 auto;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink-3);
-  font: inherit;
-  transition: color 0.12s;
-}
-.page-crumb:hover {
-  color: var(--ink-2);
-}
-.page-title h1 > .icon {
-  flex: none;
-  color: var(--ink-off);
-}
-/* Opens a goal from the project's title, where the goal's name goes once one is open. */
-.page-goal-open {
-  margin-left: -4px;
-}
-.page-goal-open[aria-expanded="true"] {
-  background: var(--hover);
-  color: var(--ink);
-}
-.page-goal-switch {
-  flex: 0 1 auto;
-  min-width: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-}
-.page-goal-switch > .icon {
-  flex: none;
-  color: var(--ink-off);
-  transition: color 0.12s;
-}
-.page-goal-switch:hover > .icon,
-.page-goal-switch[aria-expanded="true"] > .icon {
-  color: var(--ink-2);
-}
-.goal-meta {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  margin-left: 4px;
-  font-size: var(--fs-sm);
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--ink-2);
-}
-.page-goal-description {
-  min-width: 0;
-}
-.goal-progress,
-.goal-day {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.goal-day.late {
-  color: var(--danger);
-}
 /* One dot per task up to 12, then a bar as wide as 12 dots (12 × 7 + 11 × 3). */
 .goal-dots {
   display: inline-flex;
@@ -1100,23 +920,23 @@ button.crumb:hover {
   border-radius: 3.5px;
 }
 :is(.goal-dots, .goal-bar) > .s-done,
-:is(.project-legend, .project-pulse) .dot.s-done {
+.project-pulse .dot.s-done {
   background: var(--s-done);
 }
 :is(.goal-dots, .goal-bar) > .s-review,
-:is(.project-legend, .project-pulse) .dot.s-review {
+.project-pulse .dot.s-review {
   background: var(--s-review);
 }
 :is(.goal-dots, .goal-bar) > .s-inProgress,
-:is(.project-legend, .project-pulse) .dot.s-inProgress {
+.project-pulse .dot.s-inProgress {
   background: var(--s-inProgress);
 }
 :is(.goal-dots, .goal-bar) > .s-todo,
-:is(.project-legend, .project-pulse) .dot.s-todo {
+.project-pulse .dot.s-todo {
   background: var(--ink-off);
 }
 :is(.goal-dots, .goal-bar) > .s-backlog,
-:is(.project-legend, .project-pulse) .dot.s-backlog {
+.project-pulse .dot.s-backlog {
   background: var(--s-backlog);
   opacity: 0.55;
 }
@@ -1265,7 +1085,7 @@ button.crumb:hover {
   gap: 6px;
 }
 .goal-version-chip:focus-within {
-  border-color: var(--accent-line);
+  --edge: var(--accent-line);
 }
 .prop-chip.goal-version-chip input {
   height: auto;
@@ -1438,4 +1258,182 @@ button.crumb:hover {
 .agent-face.more {
   font-size: var(--fs-xs, 11px);
   color: var(--ink-3);
+}
+
+/* Project attention is visible in both the full navigation and its icon rail. */
+.nav-project-signals {
+  margin-left: auto;
+}
+.project-signals {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.project-review-count {
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--s-review) 14%, transparent);
+  color: var(--s-review);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: center;
+}
+.project-agent-dot,
+.project-rail-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--agent);
+}
+.project-agent-dot {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--agent) 22%, transparent);
+  animation: project-working 2s ease-in-out infinite;
+}
+.project-rail-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+}
+.project-rail-dot.review {
+  background: var(--s-review);
+}
+.sidebar.rail .nav-project-signals {
+  display: none;
+}
+@keyframes project-working {
+  50% {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .project-agent-dot {
+    animation: none;
+  }
+}
+
+/* ───── Filter bar: the one button, and a chip for each filter in force ───── */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+/* One pill per filter: its name opens the list, and one in force shows an x that clears it. The
+   whole pill turns red while the x is pointed at, so it is clear what goes. */
+.filter-pick {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 28px;
+  border-radius: 999px;
+  background-color: var(--field-fill);
+  /* Pointing at the x, red sweeps from it to the left end. It is painted as a background, not a
+     layer of its own, so the text keeps its rendering and nothing seems to move. Its leading edge
+     fades out, and that fade ends up past the left end once it is full. */
+  background-image: linear-gradient(
+    to left,
+    #3a2321 calc(100% - 28px),
+    transparent
+  );
+  background-position: right;
+  background-repeat: no-repeat;
+  background-size: 0% 100%;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  transition:
+    background-color 0.26s cubic-bezier(0.4, 0, 0.2, 1),
+    background-size 0.26s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.26s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.filter-pick:hover {
+  background-color: var(--field-fill-hover);
+  color: var(--ink);
+}
+.filter-pick.on {
+  background-color: var(--accent-soft);
+  color: var(--accent-text);
+}
+.filter-pick.on .filter-pick-button .icon,
+.filter-pick.on .filter-clear {
+  color: var(--accent-text);
+}
+.filter-pick.on:has(.filter-pick-button:hover) {
+  background-color: rgba(141, 184, 255, 0.22);
+}
+.filter-pick.open {
+  background-color: var(--control-active);
+  color: var(--ink);
+}
+.filter-pick:has(.filter-clear:hover) {
+  background-size: calc(100% + 28px) 100%;
+  color: var(--danger);
+}
+.filter-pick-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: stretch;
+  padding: 0 10px 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+.filter-pick-button .icon {
+  color: var(--ink-3);
+}
+.filter-pick-button:focus-visible {
+  outline-offset: -2px;
+}
+.filter-pick.on .filter-pick-button {
+  padding-right: 4px;
+}
+.filter-clear {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-3);
+  transition:
+    background-color 0.26s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.26s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.filter-pick:has(.filter-clear:hover) .filter-clear {
+  color: var(--danger);
+}
+
+/* Keep navigation strokes consistent with the sidebar. */
+.nav-leading > .icon,
+.project-page-navigation .segmented .icon {
+  stroke-width: 1.5;
+}
+
+/* Match the workspace menu heading to the sidebar's section labels. */
+.workspace-menu > .menu-heading {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-off);
+}
+
+.project-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
 }

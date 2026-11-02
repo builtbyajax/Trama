@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   copyText,
@@ -48,6 +49,7 @@ export function GitProject({
   revision,
   focus,
   listHidden,
+  listHost,
   diffOpen,
   diffFilesHidden,
   notify,
@@ -62,6 +64,8 @@ export function GitProject({
   focus: GitFocus | null;
   /** The sidebar button hides the list, leaving the selected work across the page. */
   listHidden: boolean;
+  /** Render the timeline in the window sidebar, like the Notes file list. */
+  listHost?: HTMLElement | null;
   /** The diff shows while the app keeps it open: the topbar's Back closes it from there. */
   diffOpen: boolean;
   diffFilesHidden: boolean;
@@ -439,44 +443,50 @@ export function GitProject({
   );
   // The history stays mounted under an open diff, so closing it returns to the same place.
   const reading = diff && diffOpen;
+  const historyNav = (
+    <HistoryNav
+      data={data}
+      fronts={fronts}
+      reach={reach}
+      open={open}
+      commits={commits}
+      branch={branch}
+      query={query}
+      selection={picked}
+      highlight={highlight}
+      taskOf={fronts.taskOf}
+      reveal={reveal}
+      tools={tools}
+      onQuery={setQuery}
+      onBranch={setBranch}
+      onSelect={(key) => select(key)}
+      onCommitMenu={(event, commit) => {
+        event.preventDefault();
+        setMenu({
+          x: event.clientX,
+          y: event.clientY,
+          commit,
+          trigger: event.currentTarget,
+        });
+      }}
+      commitFiles={commitFiles}
+      onExpand={() =>
+        void loadFiles().then(expand, (e) => notify(errorMessage(e), true))
+      }
+    />
+  );
   return (
     <>
+      {listHost !== undefined &&
+        !listHidden &&
+        !reading &&
+        listHost &&
+        createPortal(historyNav, listHost)}
       <div className="git-page" hidden={Boolean(reading)}>
-        <div className={`git-split ${listHidden ? "list-hidden" : ""}`}>
-          {!listHidden && (
-            <HistoryNav
-              data={data}
-              fronts={fronts}
-              reach={reach}
-              open={open}
-              commits={commits}
-              branch={branch}
-              query={query}
-              selection={picked}
-              highlight={highlight}
-              taskOf={fronts.taskOf}
-              reveal={reveal}
-              tools={tools}
-              onQuery={setQuery}
-              onBranch={setBranch}
-              onSelect={(key) => select(key)}
-              onCommitMenu={(event, commit) => {
-                event.preventDefault();
-                setMenu({
-                  x: event.clientX,
-                  y: event.clientY,
-                  commit,
-                  trigger: event.currentTarget,
-                });
-              }}
-              commitFiles={commitFiles}
-              onExpand={() =>
-                void loadFiles().then(expand, (e) =>
-                  notify(errorMessage(e), true),
-                )
-              }
-            />
-          )}
+        <div
+          className={`git-split ${listHidden || listHost !== undefined ? "list-hidden" : ""}`}
+        >
+          {!listHidden && listHost === undefined && historyNav}
           <HistoryDetail
             key={picked}
             selected={selected}

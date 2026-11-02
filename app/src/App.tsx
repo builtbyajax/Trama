@@ -1,19 +1,26 @@
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { AgentProfilesContext } from "./lib/agents";
 import { Board } from "./components/Board";
 import { BrandMark } from "./components/BrandMark";
 import { Icon, StatusIcon } from "./components/Icon";
 import {
+  ProjectPages,
+  BoardViews,
   ProjectHeader,
-  defaultFilter,
-  type BoardFilter,
   type ProjectMode,
 } from "./components/BoardFilters";
+import { defaultFilter, matchesFilter, type BoardFilter } from "./lib/filters";
 import { NotesView } from "./components/notes/NotesView";
 import { ProjectNotesSetup } from "./components/notes/NotesSetup";
 import { Vaults } from "./components/notes/Vaults";
 import { CategoryManager } from "./components/CategoryManager";
-import { Topbar, type Crumb } from "./components/Topbar";
+import { Topbar, type Crumb, type TopbarGoal } from "./components/Topbar";
 import { Preferences, PreferencesNav } from "./components/Preferences";
 import { useAppCommands } from "./hooks/useAppCommands";
 import { useBoardMoves } from "./hooks/useBoardMoves";
@@ -33,21 +40,12 @@ import {
   type ArchiveView,
 } from "./components/ArchivePage";
 import { AgentsPage } from "./components/AgentsPage";
-import { BoardList, listOrder } from "./components/BoardList";
-import {
-  ProjectPage,
-  ProjectPulse,
-  type GoalStageFilter,
-} from "./components/ProjectPage";
+import { BoardList } from "./components/BoardList";
+import { ProjectPage } from "./components/ProjectPage";
+import { overviewGoals, openOverviewGoals } from "./lib/versions";
 import { useStoredState } from "./hooks/useStoredState";
 import { Overview } from "./components/Overview";
-import {
-  Sidebar,
-  projectColor,
-  projectHues,
-  type Destination,
-} from "./components/Sidebar";
-import { SidebarSlot } from "./components/SidebarSlot";
+import { Sidebar, projectHues, type Destination } from "./components/Sidebar";
 import { GitProject } from "./components/git/GitProject";
 import { ProjectComposer, ProjectDelete } from "./components/ProjectComposer";
 import { ProjectSwitcher } from "./components/ProjectSwitcher";
@@ -55,22 +53,28 @@ import { SearchPanel } from "./components/SearchPanel";
 import { ShortcutsSheet } from "./components/ShortcutsSheet";
 import { TaskComposer } from "./components/TaskComposer";
 import { TaskSheet, type SheetMode } from "./components/TaskSheet";
-import { categoryNames } from "./components/TaskFields";
-import { copyText, editTask, errorMessage, openUrl } from "./lib/api";
+import { areaNames, categoryNames } from "./components/TaskFields";
+import {
+  copyText,
+  editTask,
+  errorMessage,
+  moveFlowTask,
+  openUrl,
+} from "./lib/api";
+import { taskStage } from "./lib/flow";
 import { ContextMenu, type MenuItem } from "./components/Sidebar";
+import { StageTools, type StageTool } from "./components/StageTools";
 import { TaskDelete } from "./components/TaskDelete";
 import { UpdateNotices } from "./components/UpdateNotices";
 import { ProjectMove } from "./components/ProjectMove";
 import {
   GoalComplete,
   GoalComposer,
-  GoalActions,
   GoalDelete,
   GoalReopen,
-  GoalSummary,
+  goalChoices,
+  goalSearch,
   orderGoals,
-  RailGoals,
-  SidebarGoals,
 } from "./components/Goals";
 import { GoalRecap } from "./components/GoalRecap";
 import {
@@ -83,12 +87,10 @@ import {
 } from "./components/Workspaces";
 import {
   completeGoal,
-  moveGoal,
   createWorkspace,
   dismissOrganized,
   editWorkspace,
   openWorkspace,
-  revealPath,
 } from "./lib/api";
 import {
   taskMenuItems,
@@ -99,6 +101,7 @@ import { isMac, shortcutLabel, shortcuts } from "./lib/shortcuts";
 import {
   boardStatuses,
   byPosition,
+  goalProgress,
   isAgentWorking,
   statusTitle,
   type BoardView,
@@ -139,7 +142,6 @@ export function App() {
   );
   const [filters, setFilters] = useState<Record<string, BoardFilter>>({});
   // Whether the board's done column is open, per project and goal; unset follows the goal.
-  const [doneOpenFor, setDoneOpenFor] = useState<Record<string, boolean>>({});
   const [selected, setSelected] = useState<{ id: string } | null>(null);
   const [sheetMode, setSheetMode] = useState<SheetMode>("sheet");
   const closeGuard = useRef<(() => boolean) | null>(null);
@@ -160,13 +162,28 @@ export function App() {
   const [taskMenu, setTaskMenu] = useState<MenuRequest | null>(null);
   const [taskDelete, setTaskDelete] = useState<Task | null>(null);
   const [taskGoalMenu, setTaskGoalMenu] = useState<MenuRequest | null>(null);
-  const [boardView, setBoardView] = useStoredState<BoardView>(
-    "trama.boardView",
-    (saved) => (saved === "list" ? "list" : "kanban"),
-    (value) => value,
+  // The view of the project's Board tab, kept for each project.
+  const [boardViews, setBoardViews] = useStoredState<Record<string, BoardView>>(
+    "trama.boardViews",
+    (saved) => {
+      try {
+        const value: unknown = JSON.parse(saved ?? "{}");
+        return value && typeof value === "object" && !Array.isArray(value)
+          ? Object.fromEntries(
+              Object.entries(value).filter(([, view]) =>
+                ["kanban", "list"].includes(view as string),
+              ),
+            )
+          : {};
+      } catch {
+        return {};
+      }
+    },
+    JSON.stringify,
   );
   const [archiveView, setArchiveView] =
     useState<ArchiveView>(defaultArchiveView);
+  const [stageTool, setStageTool] = useState<StageTool | null>(null);
   const [taskStatusMenu, setTaskStatusMenu] = useState<MenuRequest | null>(
     null,
   );
@@ -177,24 +194,6 @@ export function App() {
   const [goalComplete, setGoalComplete] = useState<Goal | null>(null);
   const [goalDelete, setGoalDelete] = useState<Goal | null>(null);
   const [goalReopen, setGoalReopen] = useState<Goal | null>(null);
-  // Which goals each project's page lists, and the projects whose goals keep a dragged order.
-  const [goalStages, setGoalStages] = useState<Record<string, GoalStageFilter>>(
-    {},
-  );
-  const [manualGoals, setManualGoals] = useStoredState<string[]>(
-    "trama.manualGoalOrder",
-    (saved) => {
-      try {
-        const ids: unknown = JSON.parse(saved ?? "[]");
-        return Array.isArray(ids)
-          ? ids.filter((id) => typeof id === "string")
-          : [];
-      } catch {
-        return [];
-      }
-    },
-    (ids) => JSON.stringify(ids),
-  );
   const edited = workspaces.composer?.workspace;
   const [workspaceLeave, setWorkspaceLeave] = useState<{
     workspace: Workspace;
@@ -217,30 +216,59 @@ export function App() {
     destination.kind === "project"
       ? data?.projects.find((p) => p.id === destination.id)
       : undefined;
-  // Notes and the history keep the sidebar as a rail and hide their own list instead.
+  const boardView: BoardView =
+    project && boardViews[project.id] === "list" ? "list" : "kanban";
+  const setBoardView = (view: BoardView | ((view: BoardView) => BoardView)) => {
+    if (!project) return;
+    setBoardViews((all) => ({
+      ...all,
+      [project.id]: typeof view === "function" ? view(boardView) : view,
+    }));
+  };
+  // Notes and History keep independent controls for their internal panels.
   const panel = project && (mode === "notes" || mode === "git") ? mode : null;
-  const rail = panel === "notes";
   // The title of the diff open over the history; the topbar names it and its Back closes it.
   const [diffTitle, setDiffTitle] = useState<string | null>(null);
   const reading = panel === "git" && diffTitle !== null;
   const {
-    sidebarHidden,
+    sidebarExpanded,
+    sidebarWidth,
+    setSidebarWidth,
     notesTreeHidden,
     hideNotesTree,
     historyHidden,
+    hideHistory,
     diffFilesHidden,
+    hideDiffFiles,
     toggleSidebar,
     peek,
     showPeek,
-    showPeekSoon,
-    closePeek,
     hidePeek,
     endPeek,
   } = useSidebarLayout(reading ? "diff" : panel);
-  // Preferences keep their sections in the sidebar, which can't be hidden there.
-  const sidebarFixed = destination.kind === "preferences";
-  const navHidden = sidebarHidden && !panel && !sidebarFixed;
-  const toggleNav = sidebarFixed ? () => {} : toggleSidebar;
+  // Notes uses its file list as the sidebar; collapsing never reveals the old icon rail.
+  const notesAside =
+    project && mode === "notes" && project.documentsFolder ? project : null;
+  const historyAside =
+    project && mode === "git" && project.repositoryPath ? project : null;
+  const sidebarVisible = reading
+    ? false
+    : historyAside
+      ? !historyHidden
+      : notesAside
+        ? !notesTreeHidden
+        : sidebarExpanded;
+  const toggleNav = reading
+    ? () => hideDiffFiles(!diffFilesHidden)
+    : historyAside
+      ? () => hideHistory(!historyHidden)
+      : notesAside
+        ? () => hideNotesTree(!notesTreeHidden)
+        : toggleSidebar;
+  const [listControlsHost, setListControlsHost] =
+    useState<HTMLDivElement | null>(null);
+  const [notesHost, setNotesHost] = useState<HTMLDivElement | null>(null);
+  const [historyHost, setHistoryHost] = useState<HTMLDivElement | null>(null);
   const selectedTask = data?.tasks.find((t) => t.id === selected?.id);
   // Local branches of the open project and, from the Archive, of the open task's project.
   const branches = useBranches(project, revision);
@@ -281,10 +309,15 @@ export function App() {
   function back() {
     if (selectedTask) closeDetails();
     else if (reading) setDiffTitle(null);
+    else if (project && mode === "board") neighboringGoal(-1);
     else nav.back();
   }
   function setProjectMode(next: ProjectMode) {
     if (project) go({ destination: place.destination, mode: next });
+  }
+  /** Leaves the board for the project page, where the goals are. */
+  function showProjectPage() {
+    if (closeDetails()) setProjectMode("project");
   }
   /** Opens a project's Notes tab, on a note and the text searched in it when given. */
   function openNote(
@@ -321,14 +354,6 @@ export function App() {
       // On another tab of a project, show the board that just changed.
       if (project && mode !== "board") setProjectMode("board");
     },
-    toggleDone: () => {
-      if (!project) return;
-      // From another tab of the project, it brings the board with Done open.
-      if (mode !== "board") {
-        setProjectMode("board");
-        setDoneOpen(true);
-      } else setDoneOpen(!doneOpen);
-    },
     openShortcuts: () => setShortcutsOpen(true),
     openSearch: () => setSearch(true),
     openSwitcher: () => {
@@ -337,7 +362,8 @@ export function App() {
     toggleSidebar: toggleNav,
     reload: () => void refresh(),
     back,
-    forward: nav.forward,
+    forward: () =>
+      project && mode === "board" ? neighboringGoal(1) : nav.forward(),
     toggleFullPage: () => {
       if (selectedTask) setSheetMode((v) => (v === "page" ? "sheet" : "page"));
     },
@@ -462,6 +488,64 @@ export function App() {
       onDelete: () => setTaskDelete(task),
     });
   }
+  useEffect(() => {
+    if (!data || !project || (mode !== "board" && mode !== "project")) return;
+    const key = (event: KeyboardEvent) => {
+      if (
+        event.target instanceof Element &&
+        event.target.closest(
+          "input,textarea,[contenteditable=true],dialog[open]",
+        )
+      )
+        return;
+      if (document.querySelector('dialog[open],[role="menu"]') || selectedTask)
+        return;
+      const mod = isMac ? event.metaKey : event.ctrlKey;
+      const out =
+        mod &&
+        (event.code === "Minus" ||
+          event.code === "NumpadSubtract" ||
+          event.key === "-");
+      const into =
+        mod && (event.code === "Equal" || event.code === "NumpadAdd");
+      if ((out && mode === "board") || (into && mode === "project")) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        if (out) showProjectPage();
+        else
+          enterGoal(
+            storedFilter.goal === "*"
+              ? (overviewGoals(projectGoals).find(
+                  (goal) => goal.completedAt === null,
+                )?.id ?? "")
+              : storedFilter.goal,
+          );
+      }
+    };
+    const wheel = (event: WheelEvent) => {
+      // Option/Alt + scroll down leaves the board for the project page. Nothing else does:
+      // plain scroll keeps scrolling the board, and Command/Control + scroll is left alone.
+      if (
+        mode !== "board" ||
+        !event.altKey ||
+        event.deltaY <= 0 ||
+        selectedTask ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      event.preventDefault();
+      showProjectPage();
+    };
+    window.addEventListener("keydown", key, true);
+    const content = document.querySelector(".content");
+    content?.addEventListener("wheel", wheel as EventListener, {
+      passive: false,
+    });
+    return () => {
+      window.removeEventListener("keydown", key, true);
+      content?.removeEventListener("wheel", wheel as EventListener);
+    };
+  });
   if (!data)
     return (
       // The window has no top bar here, so the whole screen moves it.
@@ -491,20 +575,17 @@ export function App() {
   const storedFilter = project
     ? { ...defaultFilter, ...filters[project.id] }
     : defaultFilter;
-  const manualOrder = !!project && manualGoals.includes(project.id);
   const projectGoals = project
     ? orderGoals(
         data.goals.filter((g) => g.projectId === project.id),
         data.tasks,
-        manualOrder,
       )
     : [];
   // Done tasks leave the board for the Archive.
   const projectTasks = boardTasks.filter((t) => t.status !== "done");
   // A deleted goal no longer filters anything.
   const activeGoal = projectGoals.find((g) => g.id === storedFilter.goal);
-  // The tasks the filters offer: the project's open ones or, with a goal open, only that goal's,
-  // its done ones once it is concluded, as its recap shows them.
+  // The filters offer the selected goal's tasks, including done ones when it is concluded.
   const filterTasks = activeGoal
     ? boardTasks.filter(
         (t) =>
@@ -512,58 +593,32 @@ export function App() {
           (t.status === "done") === (activeGoal.completedAt != null),
       )
     : projectTasks;
-  // A category, branch or profile none of those tasks has doesn't filter anything there. It is
-  // kept, and filters again back where a task has it.
+  const projectStages = project
+    ? (data.flowStages ?? []).filter((stage) => stage.projectId === project.id)
+    : [];
   const filter = {
     ...storedFilter,
-    category:
-      storedFilter.category === "*" ||
-      filterTasks.some((t) => t.category === storedFilter.category)
-        ? storedFilter.category
-        : "*",
-    branch:
-      storedFilter.branch === "*" ||
-      filterTasks.some(
-        (t) => (t.repositoryBranch ?? "") === storedFilter.branch,
-      )
-        ? storedFilter.branch
-        : "*",
-    goal: activeGoal ? storedFilter.goal : "*",
+    goal: activeGoal || storedFilter.goal === "" ? storedFilter.goal : "*",
   };
-  if (
-    filter.agent !== "*" &&
-    filter.agent !== "" &&
-    !filterTasks.some((t) => t.agentProfileId === filter.agent)
-  )
-    filter.agent = "*";
+  const inScope = (t: Task) =>
+    filter.goal === "*" || (t.goalId ?? "") === filter.goal;
+  /** What the filter bar keeps; the board dims the rest, the list leaves it out. */
   const matches = (t: Task) =>
-    (filter.assignee === "all" || t.assignee === filter.assignee) &&
-    (filter.assignee !== "agent" ||
-      filter.agent === "*" ||
-      (t.assignee === "agent" && (t.agentProfileId ?? "") === filter.agent)) &&
-    (filter.category === "*" || t.category === filter.category) &&
-    (filter.branch === "*" || (t.repositoryBranch ?? "") === filter.branch) &&
-    (filter.goal === "*" || (t.goalId ?? "") === filter.goal);
-  const visibleTasks = projectTasks.filter(matches);
+    matchesFilter(t, filter, projectStages, profiles);
+  const scopeTasks = projectTasks.filter(inScope);
+  const visibleTasks = scopeTasks.filter(matches);
   const concludedTasks = boardTasks
-    .filter((t) => t.status === "done" && matches(t))
+    .filter((t) => t.status === "done" && inScope(t) && matches(t))
     .sort(
       (a, b) => (b.archivedAt ?? b.updatedAt) - (a.archivedAt ?? a.updatedAt),
     );
-  // A concluded goal has only done tasks, so its board opens on them.
-  const doneKey = `${project?.id}:${filter.goal}`;
-  const doneOpen = doneOpenFor[doneKey] ?? Boolean(activeGoal?.completedAt);
   // A concluded goal with nothing left open shows its recap instead of empty columns. It is
   // judged on the whole goal, so narrowing the filters narrows the recap, not swaps it out.
   const inGoal = (t: Task) => t.goalId === activeGoal?.id;
   const recapGoal =
-    activeGoal?.completedAt != null &&
-    !projectTasks.some(inGoal) &&
-    boardTasks.some(inGoal)
+    activeGoal?.completedAt != null && !projectTasks.some(inGoal)
       ? { ...activeGoal, completedAt: activeGoal.completedAt }
       : null;
-  const setDoneOpen = (open: boolean) =>
-    setDoneOpenFor((v) => ({ ...v, [doneKey]: open }));
   /** Reopens a goal, asking first what happens to its done tasks when it has any. */
   const reopenGoal = (goal: Goal) => {
     if (data.tasks.some((t) => t.goalId === goal.id && t.status === "done"))
@@ -573,40 +628,9 @@ export function App() {
       .then(() => notify(t("Goal “{0}” reopened.", [goal.name])))
       .catch((e) => notify(errorMessage(e), true));
   };
-  /** The project's page, listing only its concluded goals. */
+  /** The project page, where concluded goals stay in their place among the versions. */
   const showConcluded = () => {
-    if (!project) return;
-    setGoalStages((v) => ({ ...v, [project.id]: "concluded" }));
-    setProjectMode("project");
-  };
-  /** The project's tasks in the Archive, the latest first. */
-  const openProjectArchive = (projectId: string) => {
-    setArchiveView({ query: "", projectId, group: "month" });
-    navigate({ kind: "archive" });
-  };
-  /**
-   * Saves a dragged goal's new place. The first drag keeps the order on screen, by progress,
-   * and from then on the project's goals stay where they are dragged.
-   */
-  const placeGoal = async (goal: Goal, afterId: string | null) => {
-    if (!project) return;
-    try {
-      if (manualOrder) await moveGoal(goal, afterId);
-      else {
-        const rest = projectGoals.filter(
-          (g) => g.completedAt === null && g.id !== goal.id,
-        );
-        const at = afterId ? rest.findIndex((g) => g.id === afterId) + 1 : 0;
-        const next = [...rest.slice(0, at), goal, ...rest.slice(at)];
-        for (const [index, g] of next.entries())
-          await moveGoal(g, index === 0 ? null : next[index - 1].id);
-        setManualGoals((ids) => [...ids, project.id]);
-      }
-    } catch (e) {
-      notify(errorMessage(e), true);
-    } finally {
-      void refresh();
-    }
+    if (project) showProjectPage();
   };
   /** Another goal closes the open task first, and keeps it when it has unsaved edits. */
   const changeFilter = (patch: Partial<BoardFilter>) => {
@@ -619,10 +643,131 @@ export function App() {
       return;
     setFilters((v) => ({ ...v, [project.id]: { ...filter, ...patch } }));
   };
+  /** Opens the board filtered by one stage of the flow. */
+  function openStage(stageId: string) {
+    if (!project || !closeDetails()) return;
+    setFilters((value) => ({
+      ...value,
+      [project.id]: { ...defaultFilter, stages: [stageId] },
+    }));
+    setProjectMode("board");
+  }
+  function enterGoal(id: string) {
+    if (!project || !closeDetails()) return;
+    setFilters((value) => ({
+      ...value,
+      [project.id]: { ...filter, goal: id },
+    }));
+    setProjectMode("board");
+  }
+  const topbarGoal: TopbarGoal | undefined =
+    project && mode === "board" && activeGoal
+      ? (() => {
+          const progress = goalProgress(activeGoal, data.tasks);
+          const items: MenuItem[] = [
+            ...goalChoices(
+              projectGoals,
+              activeGoal.id,
+              (id) => changeFilter({ goal: id }),
+              {
+                recent: 3,
+                onShowAll: showConcluded,
+                onNew: () => setGoalComposer({ projectId: project.id }),
+              },
+            ),
+            {
+              label: t("Edit goal…"),
+              icon: "pencil" as const,
+              separated: true,
+              pinned: true,
+              onSelect: () =>
+                setGoalComposer({ projectId: project.id, goal: activeGoal }),
+            },
+            {
+              label: t("Show every task"),
+              icon: "board" as const,
+              pinned: true,
+              onSelect: () => changeFilter({ goal: "*" }),
+            },
+            ...(activeGoal.completedAt !== null
+              ? [
+                  {
+                    label: t("Reopen goal"),
+                    icon: "arrowUp" as const,
+                    pinned: true,
+                    onSelect: () => reopenGoal(activeGoal),
+                  },
+                ]
+              : progress.total > 0 && progress.done === progress.total
+                ? [
+                    {
+                      label: t("Conclude goal…"),
+                      icon: "check" as const,
+                      pinned: true,
+                      onSelect: () => setGoalComplete(activeGoal),
+                    },
+                  ]
+                : []),
+            {
+              label: t("Delete goal…"),
+              icon: "trash" as const,
+              danger: true,
+              separated: true,
+              pinned: true,
+              onSelect: () => setGoalDelete(activeGoal),
+            },
+          ];
+          return {
+            name: activeGoal.name,
+            version: activeGoal.version,
+            done: progress.done,
+            total: progress.total,
+            items,
+            search: goalSearch(projectGoals),
+          };
+        })()
+      : undefined;
+  async function moveBoardTask(
+    id: string,
+    status: TaskStatus,
+    afterId: string | null,
+    stageId?: string,
+  ) {
+    if (!project) return;
+    const task = data!.tasks.find((item) => item.id === id);
+    try {
+      if (task && stageId && taskStage(task, projectStages)?.id !== stageId) {
+        // A stage takes the task after a neighbour of its own goal and stage, or at the top.
+        const neighbour = data!.tasks.find((item) => item.id === afterId);
+        const fits =
+          neighbour &&
+          neighbour.goalId === task.goalId &&
+          taskStage(neighbour, projectStages)?.id === stageId;
+        await moveFlowTask(task, stageId, fits ? afterId : null);
+        setLandedId(id);
+        await refresh();
+        return;
+      }
+      await move(id, status, afterId);
+    } catch (error) {
+      notify(errorMessage(error), true);
+    }
+  }
+  function neighboringGoal(offset: number) {
+    const ordered = openOverviewGoals(projectGoals);
+    const index = ordered.findIndex((goal) => goal.id === storedFilter.goal);
+    const next = ordered[index + offset];
+    if (next) enterGoal(next.id);
+  }
   // Order the sheet steps through: the visible board, column by column, or the Archive.
   const sequence = project
-    ? (boardView === "list" ? listOrder : boardStatuses).flatMap((status) =>
-        visibleTasks.filter((t) => t.status === status).sort(byPosition),
+    ? (boardView === "list"
+        ? (["review", "inProgress", "todo", "backlog"] as const)
+        : boardStatuses
+      ).flatMap((status) =>
+        [...visibleTasks]
+          .sort(byPosition)
+          .filter((task) => task.status === status),
       )
     : destination.kind === "archive"
       ? archiveSections(data.tasks, data.goals, archiveView).flatMap(
@@ -647,19 +792,23 @@ export function App() {
           project,
           onClick: () => go({ destination, mode: "project" }),
         },
-        {
-          label:
-            mode === "project"
-              ? t("Project")
-              : mode === "git"
-                ? t("History")
-                : mode === "notes"
-                  ? t("Notes")
-                  : t("Board"),
-          onClick: () => {
-            if (closeDetails()) setDiffTitle(null);
-          },
-        },
+        ...(topbarGoal
+          ? []
+          : [
+              {
+                label:
+                  mode === "project"
+                    ? t("Home|project")
+                    : mode === "git"
+                      ? t("History")
+                      : mode === "notes"
+                        ? t("Notes")
+                        : t("Board"),
+                onClick: () => {
+                  if (closeDetails()) setDiffTitle(null);
+                },
+              },
+            ]),
       ]
     : [
         {
@@ -679,32 +828,15 @@ export function App() {
   if (reading) crumbs.push({ label: diffTitle });
   if (selectedTask && sheetMode === "page")
     crumbs.push({ label: selectedTask.title });
-  return (
+  const content = (
     <AgentProfilesContext.Provider value={profiles}>
       <div className="window">
         <Topbar
-          sidebarHidden={
-            rail
-              ? notesTreeHidden
-              : reading
-                ? diffFilesHidden
-                : panel
-                  ? historyHidden
-                  : navHidden
-          }
-          sidebarFixed={sidebarFixed}
-          sidebarName={
-            rail
-              ? t("notes list")
-              : reading
-                ? t("file list")
-                : panel
-                  ? t("history list")
-                  : t("sidebar")
-          }
+          sidebarExpanded={reading ? !diffFilesHidden : sidebarVisible}
           canBack={Boolean(selectedTask) || reading || canBack}
           canForward={canForward}
           crumbs={crumbs}
+          goal={topbarGoal}
           menu={[
             {
               label: t("New project…"),
@@ -728,108 +860,107 @@ export function App() {
             },
           ]}
           onToggleSidebar={toggleNav}
-          onSidebarHover={sidebarFixed ? () => {} : showPeek}
-          onSidebarLeave={hidePeek}
           onBack={back}
           onForward={nav.forward}
           onSearch={() => setSearch(true)}
           onNewTask={() => newTask()}
+          pages={
+            project && !reading ? (
+              <ProjectPages value={mode} onChange={setProjectMode} />
+            ) : undefined
+          }
+          views={
+            project && !reading ? (
+              mode === "board" ? (
+                <BoardViews value={boardView} onChange={setBoardView} />
+              ) : mode === "project" ? (
+                <button
+                  type="button"
+                  className="button topbar-action"
+                  onClick={() => setGoalComposer({ projectId: project.id })}
+                >
+                  <Icon name="plus" size={14} />
+                  {t("New goal")}
+                </button>
+              ) : undefined
+            ) : undefined
+          }
         />
-        <div className={`window-body ${navHidden ? "sidebar-hidden" : ""}`}>
-          <SidebarSlot
-            hidden={navHidden}
-            peek={peek}
-            onShow={showPeek}
-            onHide={hidePeek}
-            onClose={closePeek}
-            onEnd={endPeek}
-          >
-            {destination.kind === "preferences" ? (
-              <PreferencesNav
-                section={destination.section ?? "general"}
-                updateAvailable={Boolean(updater.availableUpdate)}
-                // Sections replace each other in place, so the topbar's Back leaves Preferences.
-                onSection={(section) =>
-                  setPlace({
-                    ...place,
-                    destination: { kind: "preferences", section },
-                  })
-                }
-              />
-            ) : (
-              <Sidebar
-                projects={data.projects}
-                openCounts={openCounts}
-                workingCount={data.tasks.filter(isAgentWorking).length}
-                updateAvailable={updater.updateNoticeDismissed}
-                destination={destination}
-                onNavigate={navigate}
-                onAddProject={() => setProjectComposer({})}
-                onEditProject={(project) => setProjectComposer({ project })}
-                onDeleteProject={setProjectDelete}
-                onMoveProject={setProjectMove}
-                projectExtra={
-                  project &&
-                  (panel ? (
-                    <RailGoals
-                      goals={projectGoals}
-                      activeId={activeGoal?.id ?? null}
-                      onSelect={(goalId) => {
-                        setProjectMode("board");
-                        changeFilter({ goal: goalId });
-                      }}
-                      onNew={() => setGoalComposer({ projectId: project.id })}
-                      onShowConcluded={showConcluded}
-                    />
-                  ) : (
-                    <SidebarGoals
-                      key={project.id}
-                      goals={projectGoals}
-                      tasks={data.tasks}
-                      color={projectColor(project)}
-                      activeId={activeGoal?.id ?? null}
-                      onSelect={(goalId) => {
-                        if (mode !== "board") setProjectMode("board");
-                        changeFilter({ goal: goalId ?? "*" });
-                      }}
-                      onNew={() => setGoalComposer({ projectId: project.id })}
-                      onEdit={(goal) =>
-                        setGoalComposer({ projectId: project.id, goal })
-                      }
-                      onComplete={setGoalComplete}
-                      onReopen={reopenGoal}
-                      onDelete={setGoalDelete}
-                      onMove={(goal, afterId) => void placeGoal(goal, afterId)}
-                      onShowConcluded={() => {
-                        // The floating sidebar would cover the page it opens.
-                        closePeek();
-                        showConcluded();
-                      }}
-                    />
-                  ))
-                }
-                workspace={
-                  workspaces.list && (
-                    <WorkspaceButton
-                      list={workspaces.list}
-                      rail={Boolean(panel)}
-                      onSwitch={workspaces.switchTo}
-                      onEdit={(workspace) =>
-                        workspaces.setComposer({ workspace })
-                      }
-                      onCreate={() => workspaces.setComposer({})}
-                      onOpen={workspaces.open}
-                      onManage={() => navigate({ kind: "preferences" })}
-                    />
-                  )
-                }
-                onShortcuts={() => setShortcutsOpen(true)}
-                rail={Boolean(panel)}
-                onPeek={rail && notesTreeHidden ? showPeekSoon : undefined}
-                onPeekLeave={rail && notesTreeHidden ? hidePeek : undefined}
-              />
-            )}
-          </SidebarSlot>
+        <div
+          className={`window-body ${destination.kind !== "preferences" && !sidebarVisible ? "sidebar-hidden" : ""}`}
+        >
+          {destination.kind === "preferences" ? (
+            <PreferencesNav
+              section={destination.section ?? "general"}
+              updateAvailable={Boolean(updater.availableUpdate)}
+              // Sections replace each other in place, so the topbar's Back leaves Preferences.
+              onSection={(section) =>
+                setPlace({
+                  ...place,
+                  destination: { kind: "preferences", section },
+                })
+              }
+            />
+          ) : sidebarVisible ? (
+            <Sidebar
+              projects={data.projects}
+              reviewCounts={Object.fromEntries(
+                data.projects.map((project) => [
+                  project.id,
+                  data.tasks.filter(
+                    (task) =>
+                      task.projectId === project.id && task.status === "review",
+                  ).length,
+                ]),
+              )}
+              agentCounts={Object.fromEntries(
+                data.projects.map((project) => [
+                  project.id,
+                  data.tasks.filter(
+                    (task) =>
+                      task.projectId === project.id && isAgentWorking(task),
+                  ).length,
+                ]),
+              )}
+              workingCount={data.tasks.filter(isAgentWorking).length}
+              updateAvailable={updater.updateNoticeDismissed}
+              destination={destination}
+              onNavigate={navigate}
+              onAddProject={() => setProjectComposer({})}
+              onEditProject={(project) => setProjectComposer({ project })}
+              onDeleteProject={setProjectDelete}
+              onMoveProject={setProjectMove}
+              workspace={
+                workspaces.list && (
+                  <WorkspaceButton
+                    list={workspaces.list}
+                    rail={false}
+                    onSwitch={workspaces.switchTo}
+                    onEdit={(workspace) =>
+                      workspaces.setComposer({ workspace })
+                    }
+                    onCreate={() => workspaces.setComposer({})}
+                    onOpen={workspaces.open}
+                    onManage={() => navigate({ kind: "preferences" })}
+                  />
+                )
+              }
+              onShortcuts={() => setShortcutsOpen(true)}
+              rail={false}
+              historyHost={historyAside ? setHistoryHost : undefined}
+              width={sidebarWidth}
+              onWidth={setSidebarWidth}
+              notes={
+                notesAside
+                  ? {
+                      project: notesAside,
+                      host: setNotesHost,
+                      onBack: () => setProjectMode("project"),
+                    }
+                  : undefined
+              }
+            />
+          ) : null}
           <main className="island">
             <UpdateNotices
               availableVersion={
@@ -867,273 +998,230 @@ export function App() {
                 </button>
               </div>
             )}
-            {project && !reading && (
-              <ProjectHeader
-                project={project}
-                color={projectColor(project)}
-                tasks={filterTasks}
-                allTasks={boardTasks}
-                goals={projectGoals}
-                goal={
-                  mode === "board" && activeGoal
-                    ? {
-                        id: activeGoal.id,
-                        name: activeGoal.name,
-                        version: activeGoal.version,
-                        description: activeGoal.description,
-                        onEdit: () =>
-                          setGoalComposer({
-                            projectId: project.id,
-                            goal: activeGoal,
-                          }),
-                        onDelete: () => setGoalDelete(activeGoal),
-                        onClear: () => changeFilter({ goal: "*" }),
-                        summary: (
-                          <GoalSummary goal={activeGoal} tasks={data.tasks} />
-                        ),
-                        actions: (
-                          <GoalActions
-                            goal={activeGoal}
-                            tasks={data.tasks}
-                            onComplete={() => setGoalComplete(activeGoal)}
-                            onReopen={() => reopenGoal(activeGoal)}
-                          />
-                        ),
-                      }
-                    : undefined
-                }
-                mode={mode}
-                filter={filter}
-                onMode={setProjectMode}
-                onFilter={changeFilter}
-                onShowConcluded={showConcluded}
-                onNewGoal={() => setGoalComposer({ projectId: project.id })}
-                pulse={
-                  mode === "project" ? (
-                    <ProjectPulse
-                      tasks={boardTasks}
-                      onReview={() => {
-                        setProjectMode("board");
-                        changeFilter({ goal: "*" });
-                      }}
-                      onOpenTask={openTask}
-                      onWorking={() => {
-                        setProjectMode("board");
-                        changeFilter({ goal: "*" });
-                      }}
-                      onDone={() => openProjectArchive(project.id)}
-                    />
-                  ) : undefined
-                }
-                onManageCategories={() => setCategoriesOpen(true)}
-                onReveal={(path) =>
-                  void revealPath(path).catch((e) =>
-                    notify(errorMessage(e), true),
-                  )
-                }
-              />
-            )}
-            <div className="content">
-              {project && mode === "notes" ? (
-                project.documentsFolder ? (
-                  <NotesView
-                    key={`${project.id}:${project.documentsFolder}`}
-                    projectId={project.id}
-                    root={project.documentsFolder}
-                    documents={data.documents.filter((d) =>
-                      data.tasks.some(
-                        (t) => t.id === d.taskId && t.projectId === project.id,
-                      ),
-                    )}
-                    tasks={data.tasks}
-                    revision={revision}
-                    openRequest={noteRequest}
-                    treeHidden={notesTreeHidden}
-                    onTreeHidden={hideNotesTree}
-                    treePeek={peek}
-                    onTreeHover={showPeek}
-                    onTreeLeave={hidePeek}
-                    onTreePeekEnd={endPeek}
-                    onOpenTask={openTask}
-                    onChanged={() => void refresh()}
-                    notify={notify}
-                  />
-                ) : (
-                  <ProjectNotesSetup
-                    project={project}
-                    onSaved={() => void refresh()}
-                  />
-                )
-              ) : project ? (
-                mode === "project" ? (
-                  <ProjectPage
-                    key={project.id}
-                    tasks={boardTasks}
-                    goals={projectGoals}
-                    stage={goalStages[project.id] ?? "all"}
-                    manual={manualOrder}
-                    onStage={(stage) =>
-                      setGoalStages((v) => ({ ...v, [project.id]: stage }))
-                    }
-                    onAutoOrder={() =>
-                      setManualGoals((ids) =>
-                        ids.filter((id) => id !== project.id),
-                      )
-                    }
-                    onOpenTask={openTask}
-                    onOpenGoal={(goalId) => {
-                      setProjectMode("board");
-                      changeFilter({ goal: goalId });
-                    }}
-                    onEditGoal={(goal) =>
-                      setGoalComposer({ projectId: project.id, goal })
-                    }
-                    onCompleteGoal={setGoalComplete}
-                    onReopenGoal={reopenGoal}
-                    onDeleteGoal={setGoalDelete}
-                    onArchive={() => openProjectArchive(project.id)}
-                  />
-                ) : mode === "git" ? (
-                  <GitProject
-                    key={project.id}
-                    project={project}
-                    tasks={data.tasks}
-                    revision={revision}
-                    focus={gitFocus}
-                    listHidden={historyHidden}
-                    diffOpen={diffTitle !== null}
-                    diffFilesHidden={diffFilesHidden}
-                    onDiff={setDiffTitle}
-                    notify={notify}
-                    onEditProject={() => setProjectComposer({ project })}
-                    onOpenTask={openTask}
-                    onRefresh={() => void refresh()}
-                  />
-                ) : recapGoal ? (
-                  <GoalRecap
-                    goal={recapGoal}
-                    tasks={concludedTasks}
-                    filter={filter}
-                    onOpen={openTask}
-                    onArchive={() => navigate({ kind: "archive" })}
-                    onFilter={changeFilter}
-                  />
-                ) : boardView === "list" ? (
-                  <BoardList
-                    tasks={visibleTasks}
-                    goals={projectGoals}
-                    landedId={landedId}
-                    onMove={(id, status, afterId) =>
-                      void move(id, status, afterId)
-                    }
-                    selectedId={selectedTask?.id}
-                    menuId={taskMenu?.task.id}
-                    onMenu={setTaskMenu}
-                    onOpen={openTask}
-                    concluded={concludedTasks}
-                    doneOpen={doneOpen}
-                    onDoneOpen={setDoneOpen}
-                    onArchive={() => navigate({ kind: "archive" })}
-                  />
-                ) : (
-                  <Board
-                    tasks={visibleTasks}
-                    branches={branches}
-                    goals={activeGoal ? [] : projectGoals}
-                    landedId={landedId}
-                    selectedId={selectedTask?.id}
-                    menuId={taskMenu?.task.id}
-                    onMenu={setTaskMenu}
-                    onMove={(id, status, afterId) =>
-                      void move(id, status, afterId)
-                    }
-                    onOpen={openTask}
-                    concluded={concludedTasks}
-                    doneOpen={doneOpen}
-                    onDoneOpen={setDoneOpen}
-                    onArchive={() => navigate({ kind: "archive" })}
-                  />
-                )
-              ) : destination.kind === "archive" ? (
-                <ArchivePage
-                  tasks={data.tasks}
-                  goals={data.goals}
-                  projects={data.projects}
-                  view={archiveView}
-                  onView={(patch) =>
-                    setArchiveView((v) => ({ ...v, ...patch }))
-                  }
-                  selectedId={selectedTask?.id}
-                  menuId={taskMenu?.task.id}
-                  onMenu={setTaskMenu}
-                  onOpen={openTask}
-                />
-              ) : destination.kind === "agents" ? (
-                <AgentsPage
-                  profiles={data.agentProfiles}
-                  tasks={data.tasks}
-                  projects={data.projects}
-                  highlight={destination.id}
-                  onOpen={openTask}
-                  onChanged={() => void refresh()}
-                  onSetup={() =>
-                    navigate({ kind: "preferences", section: "agent" })
-                  }
-                  onPick={(id) =>
-                    setPlace({ destination: { kind: "agents", id }, mode })
-                  }
-                  notify={notify}
-                />
-              ) : destination.kind === "notes" ? (
-                <Vaults
-                  projects={data.projects}
-                  tasks={data.tasks}
-                  documents={data.documents}
-                  revision={revision}
-                  onOpen={openNote}
-                />
-              ) : destination.kind === "preferences" ? (
-                <Preferences
-                  section={destination.section ?? "general"}
-                  data={data}
-                  workspaces={workspaces.list}
-                  onEditWorkspace={(workspace) =>
-                    workspaces.setComposer({ workspace })
-                  }
-                  onLeaveWorkspace={(workspace, mode) =>
-                    setWorkspaceLeave({ workspace, mode })
-                  }
-                  notify={notify}
+            <div className="project-body">
+              {project && !reading && (
+                <ProjectHeader
+                  onEditFlow={() => setStageTool({ kind: "flow" })}
                   boardView={boardView}
-                  onBoardView={setBoardView}
-                  onEdit={(project) => setProjectComposer({ project })}
-                  onAddProject={() => setProjectComposer({})}
-                  updater={updater}
-                />
-              ) : data.projects.length === 0 ? (
-                <div className="empty-state">
-                  <BrandMark size={44} />
-                  <strong>{t("No projects yet")}</strong>
-                  <p>
-                    {t(
-                      "Each project has its own task queue and, if you want, a Git repository to look into.",
-                    )}
-                  </p>
-                  <button
-                    className="button primary"
-                    onClick={() => setProjectComposer({})}
-                  >
-                    {t("Add project")}
-                  </button>
-                </div>
-              ) : (
-                <Overview
-                  projects={data.projects}
-                  tasks={data.tasks}
-                  onOpenProject={(id) => navigate({ kind: "project", id })}
-                  onOpenTask={openTask}
+                  onListControlsHost={setListControlsHost}
+                  stages={projectStages}
+                  tasks={filterTasks}
+                  mode={mode}
+                  filter={filter}
+                  onFilter={changeFilter}
+                  onManageCategories={() => setCategoriesOpen(true)}
                 />
               )}
+              <div className="content">
+                {project && mode === "notes" ? (
+                  project.documentsFolder ? (
+                    <NotesView
+                      key={`${project.id}:${project.documentsFolder}`}
+                      projectId={project.id}
+                      root={project.documentsFolder}
+                      documents={data.documents.filter((d) =>
+                        data.tasks.some(
+                          (t) =>
+                            t.id === d.taskId && t.projectId === project.id,
+                        ),
+                      )}
+                      tasks={data.tasks}
+                      revision={revision}
+                      openRequest={noteRequest}
+                      listHost={notesAside ? notesHost : undefined}
+                      treeHidden={notesTreeHidden}
+                      onTreeHidden={hideNotesTree}
+                      treePeek={peek}
+                      onTreeHover={showPeek}
+                      onTreeLeave={hidePeek}
+                      onTreePeekEnd={endPeek}
+                      onOpenTask={openTask}
+                      onChanged={() => void refresh()}
+                      notify={notify}
+                    />
+                  ) : (
+                    <ProjectNotesSetup
+                      project={project}
+                      onSaved={() => void refresh()}
+                    />
+                  )
+                ) : project ? (
+                  mode === "project" ? (
+                    <ProjectPage
+                      tasks={boardTasks}
+                      goals={projectGoals}
+                      stages={projectStages}
+                      boardView={boardView}
+                      names={boardTasks.flatMap((task) => task.area ?? [])}
+                      onOpenTask={openTask}
+                      onOpenGoal={enterGoal}
+                      onOpenStage={openStage}
+                      onEditGoal={(goal) =>
+                        setGoalComposer({ projectId: project.id, goal })
+                      }
+                      onCompleteGoal={setGoalComplete}
+                      onReopenGoal={reopenGoal}
+                      onDeleteGoal={setGoalDelete}
+                      onArchive={() => navigate({ kind: "archive" })}
+                    />
+                  ) : mode === "board" ? (
+                    recapGoal ? (
+                      <GoalRecap
+                        goal={recapGoal}
+                        tasks={concludedTasks}
+                        filter={filter}
+                        onOpen={openTask}
+                        onArchive={() => navigate({ kind: "archive" })}
+                        onFilter={changeFilter}
+                      />
+                    ) : boardView === "list" ? (
+                      <BoardList
+                        controlsHost={listControlsHost}
+                        key={project.id}
+                        projectId={project.id}
+                        stages={projectStages}
+                        activeGoal={activeGoal ?? undefined}
+                        allAreaNames={boardTasks.flatMap(
+                          (task) => task.area ?? [],
+                        )}
+                        tasks={visibleTasks}
+                        goals={projectGoals}
+                        landedId={landedId}
+                        selectedId={selectedTask?.id}
+                        menuId={taskMenu?.task.id}
+                        onMenu={setTaskMenu}
+                        onOpen={openTask}
+                      />
+                    ) : (
+                      <Board
+                        key={project.id}
+                        allAreaNames={boardTasks.flatMap(
+                          (task) => task.area ?? [],
+                        )}
+                        matches={matches}
+                        projectId={project.id}
+                        tasks={scopeTasks}
+                        stages={projectStages}
+                        branches={branches}
+                        goals={activeGoal ? [] : projectGoals}
+                        landedId={landedId}
+                        selectedId={selectedTask?.id}
+                        menuId={taskMenu?.task.id}
+                        onMenu={setTaskMenu}
+                        onMove={moveBoardTask}
+                        onOpen={openTask}
+                        concluded={concludedTasks}
+                        onArchive={() => navigate({ kind: "archive" })}
+                        onColumnMenu={(stage, trigger) =>
+                          setStageTool({ kind: "menu", stage, trigger })
+                        }
+                        columnMenuId={
+                          stageTool?.kind === "menu" ||
+                          stageTool?.kind === "status"
+                            ? stageTool.stage.id
+                            : null
+                        }
+                        onNewTask={() => newTask()}
+                        onEditFlow={() => setStageTool({ kind: "flow" })}
+                      />
+                    )
+                  ) : mode === "git" ? (
+                    <GitProject
+                      key={project.id}
+                      project={project}
+                      tasks={data.tasks}
+                      revision={revision}
+                      focus={gitFocus}
+                      listHost={historyAside ? historyHost : undefined}
+                      listHidden={historyHidden}
+                      diffOpen={diffTitle !== null}
+                      diffFilesHidden={diffFilesHidden}
+                      onDiff={setDiffTitle}
+                      notify={notify}
+                      onEditProject={() => setProjectComposer({ project })}
+                      onOpenTask={openTask}
+                      onRefresh={() => void refresh()}
+                    />
+                  ) : null
+                ) : destination.kind === "archive" ? (
+                  <ArchivePage
+                    tasks={data.tasks}
+                    goals={data.goals}
+                    projects={data.projects}
+                    view={archiveView}
+                    onView={(patch) =>
+                      setArchiveView((v) => ({ ...v, ...patch }))
+                    }
+                    selectedId={selectedTask?.id}
+                    menuId={taskMenu?.task.id}
+                    onMenu={setTaskMenu}
+                    onOpen={openTask}
+                  />
+                ) : destination.kind === "agents" ? (
+                  <AgentsPage
+                    profiles={data.agentProfiles}
+                    tasks={data.tasks}
+                    projects={data.projects}
+                    highlight={destination.id}
+                    onOpen={openTask}
+                    onChanged={() => void refresh()}
+                    onSetup={() =>
+                      navigate({ kind: "preferences", section: "agent" })
+                    }
+                    onPick={(id) =>
+                      setPlace({ destination: { kind: "agents", id }, mode })
+                    }
+                    notify={notify}
+                  />
+                ) : destination.kind === "notes" ? (
+                  <Vaults
+                    projects={data.projects}
+                    tasks={data.tasks}
+                    documents={data.documents}
+                    revision={revision}
+                    onOpen={openNote}
+                  />
+                ) : destination.kind === "preferences" ? (
+                  <Preferences
+                    section={destination.section ?? "general"}
+                    data={data}
+                    workspaces={workspaces.list}
+                    onEditWorkspace={(workspace) =>
+                      workspaces.setComposer({ workspace })
+                    }
+                    onLeaveWorkspace={(workspace, mode) =>
+                      setWorkspaceLeave({ workspace, mode })
+                    }
+                    notify={notify}
+                    onEdit={(project) => setProjectComposer({ project })}
+                    onAddProject={() => setProjectComposer({})}
+                    updater={updater}
+                  />
+                ) : data.projects.length === 0 ? (
+                  <div className="empty-state">
+                    <BrandMark size={44} />
+                    <strong>{t("No projects yet")}</strong>
+                    <p>
+                      {t(
+                        "Each project has its own task queue and, if you want, a Git repository to look into.",
+                      )}
+                    </p>
+                    <button
+                      className="button primary"
+                      onClick={() => setProjectComposer({})}
+                    >
+                      {t("Add project")}
+                    </button>
+                  </div>
+                ) : (
+                  <Overview
+                    projects={data.projects}
+                    tasks={data.tasks}
+                    onOpenProject={(id) => navigate({ kind: "project", id })}
+                    onOpenTask={openTask}
+                  />
+                )}
+              </div>
             </div>
             {selectedTask && (
               <TaskSheet
@@ -1146,6 +1234,7 @@ export function App() {
                   data.categories,
                   selectedTask.projectId,
                 )}
+                areas={areaNames(data.areas, selectedTask.projectId)}
                 branches={sheetBranches}
                 goals={data.goals.filter(
                   (g) => g.projectId === selectedTask.projectId,
@@ -1242,11 +1331,6 @@ export function App() {
         {composer && (
           <TaskComposer
             {...composer}
-            branch={
-              project?.id === composer.projectId && filter.branch !== "*"
-                ? filter.branch || null
-                : null
-            }
             goalId={
               project?.id === composer.projectId && activeGoal
                 ? activeGoal.id
@@ -1258,6 +1342,13 @@ export function App() {
             onClose={() => setComposer(null)}
             onSaved={(task) => {
               setComposer(null);
+              setFilters((state) => ({
+                ...state,
+                [task.projectId]: {
+                  ...(state[task.projectId] ?? defaultFilter),
+                  goal: task.goalId ?? "",
+                },
+              }));
               go({
                 destination: { kind: "project", id: task.projectId },
                 mode: "board",
@@ -1322,6 +1413,17 @@ export function App() {
               notify(t("“{0}” was deleted.", [deleted.title]));
               void refresh();
             }}
+          />
+        )}
+        {stageTool && project && (
+          <StageTools
+            tool={stageTool}
+            projectId={project.id}
+            stages={projectStages}
+            tasks={data.tasks.filter((task) => task.projectId === project.id)}
+            onTool={setStageTool}
+            onChanged={refresh}
+            notify={notify}
           />
         )}
         {taskStatusMenu && (
@@ -1582,4 +1684,5 @@ export function App() {
       </div>
     </AgentProfilesContext.Provider>
   );
+  return content;
 }

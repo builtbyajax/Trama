@@ -258,6 +258,7 @@ const data: Snapshot = {
   projects: [],
   tasks: [],
   categories: [],
+  areas: [],
   documents: [],
   goals: [],
   agentProfiles: [],
@@ -278,8 +279,6 @@ function General({
       notify={vi.fn()}
       onEdit={vi.fn()}
       onAddProject={vi.fn()}
-      boardView="kanban"
-      onBoardView={vi.fn()}
       updater={useAppUpdater()}
       section="general"
     />

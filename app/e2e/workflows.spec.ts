@@ -55,11 +55,27 @@ async function selectWorkspaceAction(
 }
 
 // A project opens on its Project tab; the board is one tab over.
-const openBoard = (page: Page) =>
+const boardTab = (page: Page) =>
   page
     .getByLabel("Project view", { exact: true })
-    .locator("button", { hasText: /^Board/ })
+    .getByRole("radio", { name: /^Board/ })
     .click();
+async function openBoard(page: Page) {
+  await boardTab(page);
+  const tile = page.locator("[data-goal-thumbnail]").first();
+  if (await tile.isVisible()) await tile.click();
+  await expect(page.locator(".goal-board-flight")).toHaveCount(0);
+}
+async function showGoals(page: Page) {
+  await boardTab(page);
+  if (!(await page.locator(".goal-overview").isVisible()))
+    await page.keyboard.press("Meta+-");
+  await expect(
+    page
+      .getByLabel("Project view", { exact: true })
+      .getByRole("radio", { name: /^Board/ }),
+  ).toHaveAttribute("aria-checked", "true");
+}
 test("workspace, board, goals, transfer and note conflicts persist through the real backend", async ({
   page,
   request,
@@ -67,7 +83,7 @@ test("workspace, board, goals, transfer and note conflicts persist through the r
   const { home } = JSON.parse(
     await readFile("../.trama-local/e2e-state.json", "utf8"),
   );
-  const run = `${info.project.name}-${info.repeatEachIndex}`;
+  const run = `${info.project.name}-${info.repeatEachIndex}-${Date.now()}`;
   const name = `Flow ${run}`;
   await page.goto("/");
   await page.getByRole("button", { name: /^Workspace:/ }).click();
@@ -100,6 +116,10 @@ test("workspace, board, goals, transfer and note conflicts persist through the r
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Create project", exact: true })
+    .click();
+  await page
+    .getByLabel("Project view", { exact: true })
+    .getByRole("radio", { name: /^Project/ })
     .click();
   await page.getByRole("button", { name: "New goal", exact: true }).click();
   await page
@@ -226,7 +246,7 @@ test("workspace, board, goals, transfer and note conflicts persist through the r
   await expect(editor).toHaveValue("# External change\n");
   await editor.fill("# Saved edit\n");
   await expect.poll(() => readFile(note, "utf8")).toBe("# Saved edit\n");
-  await page.getByRole("radio", { name: "Board", exact: true }).click();
+  await openBoard(page);
   for (const title of ["First task", "Second task"]) {
     await page
       .locator(".card[data-task-id]")
@@ -239,8 +259,9 @@ test("workspace, board, goals, transfer and note conflicts persist through the r
       .last()
       .click();
   }
+  await showGoals(page);
   await page
-    .getByRole("button", { name: "Release test, 2 of 2 done", exact: true })
+    .locator(`[data-goal-thumbnail="${data.goals[0].id}"]`)
     .click({ button: "right" });
   await page
     .getByRole("menuitem", { name: "Conclude goal…", exact: true })
@@ -248,28 +269,19 @@ test("workspace, board, goals, transfer and note conflicts persist through the r
   await page
     .getByRole("button", { name: "Conclude goal", exact: true })
     .click();
-  await expect(
-    page.getByRole("button", { name: "1 concluded", exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "1 concluded", exact: true }).click();
-  const concludedGoal = page.locator(".project-goal.concluded").filter({
-    hasText: "Release test",
-  });
+  await expect(page.locator(".goal-section-toggle")).toContainText("1");
+  await page.locator(".goal-section-toggle").click();
+  const concludedGoal = page
+    .locator(".goal-concluded-row")
+    .filter({ hasText: "Release test" });
   await expect(concludedGoal).toBeVisible();
-  await concludedGoal
-    .getByRole("button", { name: "Release test", exact: true })
-    .click();
+  await concludedGoal.click();
   await page.getByRole("button", { name: "Reopen goal", exact: true }).click();
   await page
     .getByRole("dialog", { name: "Reopen goal?", exact: true })
     .getByRole("button", { name: "Just reopen", exact: true })
     .click();
-  await expect(
-    page.getByRole("button", {
-      name: "Release test, 2 of 2 done",
-      exact: true,
-    }),
-  ).toBeVisible();
+  await expect(page.locator(".goal-crumb")).toContainText("Release test");
   data = await command<Snapshot>(request, "load_snapshot");
   expect(data.goals[0].completedAt).toBeNull();
   expect(data.tasks.every((task) => task.status === "done")).toBe(true);
@@ -428,7 +440,7 @@ test("concluding from the board and the list, and reopening from the Archive", a
   page,
   request,
 }, info) => {
-  const run = `${info.project.name}-${info.repeatEachIndex}`;
+  const run = `${info.project.name}-${info.repeatEachIndex}-${Date.now()}`;
   await command(request, "create_workspace", { name: `Archive ${run}` });
   const project = await command<{ id: string }>(request, "save_project", {
     projectId: null,
@@ -471,7 +483,9 @@ test("concluding from the board and the list, and reopening from the Archive", a
   // Kanban: drop a card on the done column, then conclude another from its menu.
   const card = (title: string) =>
     page.locator(".card[data-task-id]").filter({ hasText: title });
-  const zone = await page.locator(".done-lane").boundingBox();
+  const zone = await page
+    .locator(".goal-board-layer .done-column")
+    .boundingBox();
   await drag(page, (await card("Alpha").boundingBox())!, {
     x: zone!.x + zone!.width / 2,
     y: zone!.y + zone!.height / 2,
@@ -481,9 +495,6 @@ test("concluding from the board and the list, and reopening from the Archive", a
   await card("Beta").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Conclude", exact: true }).click();
   await expect.poll(() => status("Beta")).toBe("done");
-  await page
-    .getByRole("button", { name: "Done tasks, 2", exact: true })
-    .click();
   const doneColumn = page.getByRole("region", {
     name: "Done tasks",
     exact: true,
@@ -542,4 +553,504 @@ test("concluding from the board and the list, and reopening from the Archive", a
     .click();
   await expect.poll(() => status("Alpha")).toBe("todo");
   await expect(archived).toHaveCount(1);
+});
+
+test("area groups, scaled goal overview and project attention use the real workspace", async ({
+  page,
+  request,
+}, info) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await command(request, "create_workspace", {
+    name: `Atlas ${info.project.name}`,
+  });
+  const project = await command<{ id: string }>(request, "save_project", {
+    name: "Atlas verification",
+    color: 0,
+    repositoryPath: null,
+    documentsFolder: null,
+  });
+  const category = (
+    await command<Snapshot>(request, "load_snapshot")
+  ).categories.find((category) => category.projectId === project.id)!.name;
+  const goals: { id: string; name: string; version: string }[] = [];
+  for (let index = 0; index < 25; index++) {
+    const goal = await command<{ id: string; name: string; version: string }>(
+      request,
+      "save_goal",
+      {
+        projectId: project.id,
+        name: `Release ${String(index + 1).padStart(2, "0")}`,
+        description: "Verify the complete project navigation",
+        version: `0.${4 + Math.floor(index / 5)}.${index % 5}`,
+        targetDate: index === 0 ? "2026-11-12" : null,
+      },
+    );
+    goals.push(goal);
+    const concluded = index >= 10;
+    const waiting = index === 8 || index === 9;
+    const entries = concluded
+      ? [{ title: "Delivered", status: "done", area: "Sidebar" }]
+      : [
+          { title: "Favorites", status: "todo", area: "Sidebar" },
+          { title: "Navigation", status: "todo", area: "Sidebar" },
+          {
+            title: "Session activity",
+            status: waiting ? "todo" : "inProgress",
+            area: "Agents",
+          },
+          {
+            title: "Dependencies",
+            status: waiting ? "todo" : "review",
+            area: "Board",
+          },
+          {
+            title: "Keyboard navigation",
+            status: waiting ? "todo" : "backlog",
+            area: "Board",
+          },
+          { title: "Independent task", status: "todo", area: null },
+        ];
+    for (const entry of entries)
+      await command(request, "save_task", {
+        taskId: null,
+        input: {
+          projectId: project.id,
+          goalId: goal.id,
+          title: `${entry.title} ${index + 1}`,
+          details: "",
+          category,
+          assignee:
+            index === 0 && entry.title === "Session activity"
+              ? "agent"
+              : "user",
+          status: entry.status,
+          area: entry.area,
+          agentSummary: null,
+          repositoryBranch: null,
+          commitHash: null,
+          pullRequestUrl: null,
+          pullRequestNumber: null,
+        },
+      });
+    if (concluded)
+      await command(request, "complete_goal", {
+        projectId: project.id,
+        goalId: goal.id,
+        completed: true,
+      });
+  }
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("/");
+  await expect(page.locator(".project-page")).toBeVisible();
+  await expect(page.locator("[data-goal-thumbnail]")).toHaveCount(0);
+  await showGoals(page);
+  await expect(page.locator("[data-goal-thumbnail]")).toHaveCount(10);
+  await expect(page.locator(".goal-concluded-row")).toHaveCount(0);
+  await expect(page.locator(".goal-series-toggle")).toHaveCount(2);
+  const projectTabs = await page
+    .getByLabel("Project view", { exact: true })
+    .boundingBox();
+  expect(projectTabs!.width).toBeLessThan(320);
+  await page.screenshot({ path: info.outputPath("overview-25-goals.png") });
+  await expect(
+    page.getByRole("searchbox", { name: "Search goals" }),
+  ).toHaveCount(0);
+  await expect(page.locator(".goal-overview-top")).toHaveCount(0);
+  await page.locator(".goal-section-toggle").click();
+  await expect(page.locator(".goal-concluded-row")).toHaveCount(10);
+  await page.locator(".goal-concluded-list").evaluate((element) => {
+    const scroller = element.closest<HTMLElement>(".goal-overview")!;
+    scroller.scrollTop +=
+      element.getBoundingClientRect().top -
+      scroller.getBoundingClientRect().top -
+      60;
+  });
+  await page.screenshot({ path: info.outputPath("overview-25-concluded.png") });
+  await expect(
+    page.getByRole("button", { name: "See all in the Archive", exact: true }),
+  ).toBeVisible();
+  await page.locator(".goal-concluded-row").first().click();
+  await expect(page.locator(".goal-board-layer")).toHaveAttribute(
+    "aria-hidden",
+    "false",
+  );
+  await expect(page.locator(".goal-board-layer .goal-recap")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("concluded-goal.png") });
+  await page.keyboard.press("Meta+-");
+  await expect(page.locator(".goal-overview-layer")).toHaveAttribute(
+    "aria-hidden",
+    "false",
+  );
+  await page.locator(`[data-goal-thumbnail="${goals[0].id}"]`).click();
+  await page.waitForFunction(() =>
+    Boolean(document.querySelector(".goal-board-flight")),
+  );
+  await page.evaluate(() =>
+    document
+      .getAnimations()
+      .filter(
+        (animation) =>
+          (animation.effect as KeyframeEffect)?.target instanceof HTMLElement &&
+          (
+            (animation.effect as KeyframeEffect).target as HTMLElement
+          ).classList.contains("goal-board-flight"),
+      )
+      .forEach((animation) => {
+        animation.pause();
+        animation.currentTime = 80;
+      }),
+  );
+  const scale = await page
+    .locator(".goal-board-flight")
+    .evaluate((element) => new DOMMatrix(getComputedStyle(element).transform));
+  expect(Math.abs(scale.a - scale.d)).toBeLessThan(0.001);
+  await page.screenshot({ path: info.outputPath("zoom-mid-transition.png") });
+  await page.evaluate(() =>
+    document
+      .getAnimations()
+      .filter(
+        (animation) =>
+          (animation.effect as KeyframeEffect)?.target instanceof HTMLElement &&
+          (
+            (animation.effect as KeyframeEffect).target as HTMLElement
+          ).classList.contains("goal-board-flight"),
+      )
+      .forEach((animation) => animation.finish()),
+  );
+  await page.waitForTimeout(50);
+  const board = page.locator(".goal-board-layer");
+  // A column per stage of the default flow, and the concluded tasks last.
+  await expect(board.locator(".column")).toHaveCount(4);
+  await expect(
+    page.getByRole("combobox", { name: "Assignee", exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(board.locator(".done-column")).toHaveCount(1);
+  await page.screenshot({ path: info.outputPath("board-grouped.png") });
+  const beforeExit = (await board.locator(".board-area").boundingBox())!;
+  await page.keyboard.press("Meta+-");
+  await page.waitForFunction(() =>
+    Boolean(document.querySelector(".goal-board-flight")),
+  );
+  await page.evaluate(() =>
+    document
+      .getAnimations()
+      .filter(
+        (animation) =>
+          (animation.effect as KeyframeEffect)?.target instanceof HTMLElement &&
+          (
+            (animation.effect as KeyframeEffect).target as HTMLElement
+          ).classList.contains("goal-board-flight"),
+      )
+      .forEach((animation) => {
+        animation.pause();
+        animation.currentTime = 0;
+      }),
+  );
+  const exitStart = (await page.locator(".goal-board-flight").boundingBox())!;
+  expect(exitStart.y).toBeCloseTo(beforeExit.y, 1);
+  expect(exitStart.height).toBeCloseTo(beforeExit.height, 1);
+  await page.evaluate(() =>
+    document
+      .getAnimations()
+      .filter(
+        (animation) =>
+          (animation.effect as KeyframeEffect)?.target instanceof HTMLElement &&
+          (
+            (animation.effect as KeyframeEffect).target as HTMLElement
+          ).classList.contains("goal-board-flight"),
+      )
+      .forEach((animation) => animation.finish()),
+  );
+  await page.locator(`[data-goal-thumbnail="${goals[0].id}"]`).click();
+  await expect(page.locator(".goal-board-flight")).toHaveCount(0);
+  await page.waitForTimeout(500);
+
+  const from = board.locator(".card").filter({ hasText: "Favorites 1" });
+  const review = board.locator(".column").filter({
+    has: page.getByRole("heading", { name: "In review", exact: true }),
+  });
+  const target = review.locator(".column-body");
+  async function drag(
+    source: ReturnType<Page["locator"]>,
+    destination: ReturnType<Page["locator"]>,
+  ) {
+    await source.scrollIntoViewIfNeeded();
+    await destination.scrollIntoViewIfNeeded();
+    const a = (await source.boundingBox())!,
+      z = (await destination.boundingBox())!;
+    await page.mouse.move(a.x + 30, a.y + 20);
+    await page.mouse.down();
+    await page.mouse.move(a.x + 45, a.y + 23, { steps: 5 });
+    await page.mouse.move(z.x + 50, z.y + 10, { steps: 20 });
+    await page.waitForTimeout(120);
+    for (let retry = 0; retry < 3; retry++) {
+      const current = (await destination.boundingBox())!;
+      await page.mouse.move(current.x + 50, current.y + 10, { steps: 5 });
+      await page.waitForTimeout(80);
+    }
+    await page.mouse.up();
+  }
+  await drag(from, target);
+  await expect
+    .poll(
+      async () =>
+        (await command<Snapshot>(request, "load_snapshot")).tasks.find(
+          (task) => task.goalId === goals[0].id && task.title === "Favorites 1",
+        )?.area,
+    )
+    .toBe("Sidebar");
+  await expect
+    .poll(
+      async () =>
+        (await command<Snapshot>(request, "load_snapshot")).tasks.find(
+          (task) => task.goalId === goals[0].id && task.title === "Favorites 1",
+        )?.status,
+    )
+    .toBe("review");
+  // The area is a field of every card and row, not a grouping mode.
+  await expect(board.locator(".board-area-heading")).toHaveCount(0);
+  await expect(board.locator(".card-area").first()).toBeVisible();
+  await page.screenshot({ path: info.outputPath("board-areas.png") });
+
+  await page.keyboard.press("Meta+Shift+l");
+  await expect(board.locator(".list-table-head")).toBeVisible();
+  await expect(board.locator(".list-table-head")).toContainText("Area");
+  await expect(board.locator(".list-area").first()).toBeVisible();
+  await page.screenshot({ path: info.outputPath("list-areas.png") });
+
+  const listWorking = board.locator('.list-group[aria-label="Working"]');
+  const workingToggle = listWorking.locator(".list-stage-toggle");
+  await workingToggle.click();
+  await expect(workingToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(listWorking.locator(".rows")).toBeHidden();
+  await page.screenshot({ path: info.outputPath("list-collapsed.png") });
+  await workingToggle.click();
+  await expect(workingToggle).toHaveAttribute("aria-expanded", "true");
+
+  const keyboardRow = board
+    .locator(".list-row")
+    .filter({ hasText: "Favorites 1" })
+    .locator(".row-button");
+  await keyboardRow.focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  await expect
+    .poll(
+      async () =>
+        (await command<Snapshot>(request, "load_snapshot")).tasks.find(
+          (task) => task.goalId === goals[0].id && task.title === "Favorites 1",
+        )?.area,
+    )
+    .toBe("Sidebar");
+
+  await page.waitForTimeout(500);
+  await drag(
+    board
+      .locator(".list-row")
+      .filter({ hasText: "Keyboard navigation 1" })
+      .locator(".row-button"),
+    listWorking.locator(".list-row").first().locator(".row-button"),
+  );
+  await expect
+    .poll(
+      async () =>
+        (await command<Snapshot>(request, "load_snapshot")).tasks.find(
+          (task) =>
+            task.goalId === goals[0].id &&
+            task.title === "Keyboard navigation 1",
+        )?.area,
+    )
+    .toBe("Board");
+  await expect
+    .poll(
+      async () =>
+        (await command<Snapshot>(request, "load_snapshot")).tasks.find(
+          (task) =>
+            task.goalId === goals[0].id &&
+            task.title === "Keyboard navigation 1",
+        )?.status,
+    )
+    .toBe("inProgress");
+  await page.keyboard.press("Meta+-");
+  await expect(page.locator(".goal-overview-layer")).toHaveAttribute(
+    "aria-hidden",
+    "false",
+  );
+  await expect(
+    page.locator(`[data-goal-thumbnail="${goals[0].id}"] .list-table`),
+  ).toHaveCount(1);
+  await page.screenshot({ path: info.outputPath("overview-list.png") });
+  await page.waitForTimeout(500);
+  await page
+    .locator(`[data-goal-thumbnail="${goals[0].id}"]`)
+    .dispatchEvent("wheel", { deltaY: -90, altKey: true });
+  await expect(board).toHaveAttribute("aria-hidden", "false");
+  await expect(board.locator(".board-list")).toBeVisible();
+  await page.keyboard.press("Meta+]");
+  await expect(page.locator(".goal-crumb")).toContainText(goals[1].name);
+  await page.keyboard.press("Meta+[");
+  await expect(page.locator(".goal-crumb")).toContainText(goals[0].name);
+  await page.keyboard.press("Meta+Shift+l");
+  const boardKeyboardRow = board.getByRole("button", {
+    name: /^Navigation 1,/,
+  });
+  await boardKeyboardRow.focus();
+  await page.keyboard.press("Space");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Space");
+  await expect
+    .poll(
+      async () =>
+        (await command<Snapshot>(request, "load_snapshot")).tasks.find(
+          (task) =>
+            task.goalId === goals[0].id && task.title === "Navigation 1",
+        )?.area,
+    )
+    .toBe("Sidebar");
+  const navigation = page.getByRole("navigation", {
+    name: "Navigation",
+    exact: true,
+  });
+  const reviewCount = (
+    await command<Snapshot>(request, "load_snapshot")
+  ).tasks.filter(
+    (task) => task.projectId === project.id && task.status === "review",
+  ).length;
+  await expect(navigation.locator(".project-review-count")).toHaveText(
+    String(reviewCount),
+  );
+  await expect(navigation.locator(".project-agent-dot")).toHaveCount(1);
+  await expect(navigation.getByRole("button", { name: /Release/ })).toHaveCount(
+    0,
+  );
+  const railWidth = (await navigation.boundingBox())!.width;
+  await expect(navigation).toHaveClass(/rail/);
+  await page.screenshot({ path: info.outputPath("sidebar-collapsed.png") });
+  // The navigation sidebar is a fixed rail; its button expands it instead of hiding it.
+  const expand = page.locator(".sidebar-button");
+  await expect(expand).toHaveAttribute("aria-label", "Expand sidebar");
+  await expand.click();
+  await page.waitForTimeout(250);
+  await expect(navigation).not.toHaveClass(/rail/);
+  expect((await navigation.boundingBox())!.width).toBeGreaterThan(railWidth);
+  await expect(expand).toHaveAttribute("aria-label", "Collapse sidebar");
+  await expect(page.locator(".sidebar-peek")).toHaveCount(0);
+  await expect(page.locator(".sidebar-resizer")).toHaveCount(1);
+  const expandedWidth = (await navigation.boundingBox())!.width;
+  const grip = (await page.locator(".sidebar-resizer").boundingBox())!;
+  await page.mouse.move(grip.x + 2, grip.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(grip.x + 62, grip.y + 200, { steps: 10 });
+  await page.mouse.up();
+  await page.waitForTimeout(250);
+  const resizedWidth = (await navigation.boundingBox())!.width;
+  expect(resizedWidth).toBeGreaterThan(expandedWidth);
+  await page.screenshot({ path: info.outputPath("sidebar-resized.png") });
+  const view = page.getByLabel("Project view", { exact: true });
+  // Notes keeps the navigation in its rail even with the expanded preference on.
+  await view.locator("button", { hasText: /^Notes/ }).click();
+  await expect(navigation).toHaveClass(/rail/);
+  expect((await navigation.boundingBox())!.width).toBeCloseTo(railWidth, 2);
+  await expect(page.locator(".sidebar-button")).toHaveCount(0);
+  await expect(page.locator(".sidebar-resizer")).toHaveCount(0);
+  await expect(page.locator(".project-rail-dot.review")).toHaveCount(1);
+  await page.screenshot({ path: info.outputPath("sidebar-notes-rail.png") });
+  // Back on the board, the expanded preference and its width return.
+  await view.locator("button", { hasText: /^Board/ }).click();
+  await expect(navigation).not.toHaveClass(/rail/);
+  expect((await navigation.boundingBox())!.width).toBeCloseTo(resizedWidth, 2);
+  await expect(page.locator(".sidebar-button")).toBeVisible();
+  await page.keyboard.press("Meta+b");
+  await page.waitForTimeout(250);
+  await expect(navigation).toHaveClass(/rail/);
+  const few = await command<{ id: string }>(request, "save_project", {
+    name: "Few goals preview",
+    color: 1,
+    repositoryPath: null,
+    documentsFolder: null,
+  });
+  const fewCategory = (
+    await command<Snapshot>(request, "load_snapshot")
+  ).categories.find((category) => category.projectId === few.id)!.name;
+  for (let index = 0; index < 3; index++) {
+    const goal = await command<{ id: string }>(request, "save_goal", {
+      projectId: few.id,
+      name: ["Sidebar and navigation", "Agent presence", "Board by areas"][
+        index
+      ],
+      version: `0.4.${index}`,
+      description: "",
+      targetDate: null,
+    });
+    for (let taskIndex = 0; taskIndex < 6; taskIndex++)
+      await command(request, "save_task", {
+        input: {
+          projectId: few.id,
+          goalId: goal.id,
+          title: [
+            "Navigate between releases",
+            "Pin recent areas",
+            "Show active agents",
+            "Retain session context",
+            "Keyboard shortcuts",
+            "Read without distractions",
+          ][taskIndex],
+          details: "",
+          category: fewCategory,
+          assignee: "user",
+          status:
+            index === 2
+              ? "todo"
+              : ["todo", "todo", "inProgress", "review", "backlog", "done"][
+                  taskIndex
+                ],
+          area: ["Sidebar", "Sidebar", "Agents", "Agents", "Board", null][
+            taskIndex
+          ],
+        },
+      });
+  }
+  await page
+    .getByRole("navigation", { name: "Navigation", exact: true })
+    .getByRole("button", { name: /^Few goals preview/ })
+    .click();
+  await showGoals(page);
+  await expect(page.locator("[data-goal-thumbnail]")).toHaveCount(3);
+  await page.screenshot({ path: info.outputPath("overview-few-goals.png") });
+  const firstFew = page.locator("[data-goal-thumbnail]").first();
+  await firstFew.focus();
+  await page.keyboard.press("Shift+F10");
+  await expect(
+    page.getByRole("menuitem", { name: "Edit goal…", exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("menuitem", { name: "Edit goal…", exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator(".goal-overview-layer")).toHaveAttribute(
+    "aria-hidden",
+    "false",
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await firstFew.click();
+  await expect(page.locator(".goal-board-layer")).toHaveAttribute(
+    "aria-hidden",
+    "false",
+  );
+  await expect(page.locator(".goal-board-flight")).toHaveCount(0);
+  await page.keyboard.press("Meta+-");
+  await page
+    .locator("[data-goal-thumbnail]")
+    .filter({ hasText: "Board by areas" })
+    .click();
+  await expect(
+    board.locator('.column[data-status="inProgress"] .card'),
+  ).toHaveCount(0);
+  await expect(board.locator(".card-area").first()).toBeVisible();
+  await expect(page.locator(".goal-board-flight")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("board-empty-lanes.png") });
+
+  expect(errors).toEqual([]);
 });

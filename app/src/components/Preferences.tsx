@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   agentPath,
   copyText,
@@ -6,19 +6,13 @@ import {
   revealLabel,
   revealPath,
 } from "../lib/api";
-import type {
-  BoardView,
-  Project,
-  Snapshot,
-  Workspace,
-  Workspaces,
-} from "../lib/types";
+import type { Project, Snapshot, Workspace, Workspaces } from "../lib/types";
 import { KeepAwakeRow } from "./AgentProfiles";
 import { CopyIcon, Icon, type IconName } from "./Icon";
 import { ContextMenu, NavItem, type MenuItem } from "./Sidebar";
 import { workspaceName } from "./Workspaces";
 import { ProjectMark } from "./ProjectMark";
-import { radioKeyDown, Segmented } from "./Segmented";
+import { Segmented } from "./Segmented";
 import { language, languages, setLanguage, t } from "../lib/i18n";
 import { keycaps, shortcuts } from "../lib/shortcuts";
 import type { AppUpdater } from "../hooks/useAppUpdater";
@@ -85,8 +79,6 @@ export function Preferences({
   onEditWorkspace,
   onLeaveWorkspace,
   notify,
-  boardView,
-  onBoardView,
   onEdit,
   onAddProject,
   updater,
@@ -98,8 +90,6 @@ export function Preferences({
   /** Asks before the workspace leaves the list or is deleted, the open one included. */
   onLeaveWorkspace: (workspace: Workspace, mode: "remove" | "delete") => void;
   notify: (message: string, error?: boolean) => void;
-  boardView: BoardView;
-  onBoardView: (view: BoardView) => void;
   onEdit: (project: Project) => void;
   onAddProject: () => void;
   updater: AppUpdater;
@@ -144,7 +134,15 @@ export function Preferences({
       <div className="page-inner narrow preferences">
         <header className="page-hero">
           <h1>{sectionTitle(section)}</h1>
-          <p>{lead}</p>
+          <div className="preferences-lead-row">
+            <p>{lead}</p>
+            {section === "projects" && (
+              <button type="button" className="button" onClick={onAddProject}>
+                <Icon name="plus" size={14} />
+                {t("Add project")}
+              </button>
+            )}
+          </div>
         </header>
         {section === "general" ? (
           <>
@@ -181,15 +179,6 @@ export function Preferences({
           </>
         ) : section === "board" ? (
           <>
-            <section className="settings-group">
-              <h2 id="board-view-title">{t("Board view")}</h2>
-              <p className="muted">
-                {t(
-                  "How tasks show in the Board tab. Stages and order are the same in both.",
-                )}
-              </p>
-              <BoardViewCards value={boardView} onChange={onBoardView} />
-            </section>
             <section className="settings-group">
               <div className="settings-row">
                 <div className="settings-text">
@@ -243,12 +232,6 @@ export function Preferences({
                 </li>
               )}
             </ul>
-            <div className="settings-actions">
-              <button type="button" className="button" onClick={onAddProject}>
-                <Icon name="plus" size={14} />
-                {t("Add project")}
-              </button>
-            </div>
           </section>
         ) : section === "agent" ? (
           <>
@@ -402,97 +385,6 @@ function WorkspacesGroup({
         />
       )}
     </section>
-  );
-}
-
-const views: BoardView[] = ["kanban", "list"];
-
-/** Kanban and List as cards with a miniature of each, so the choice shows what it changes. */
-function BoardViewCards({
-  value,
-  onChange,
-}: {
-  value: BoardView;
-  onChange: (view: BoardView) => void;
-}) {
-  const group = useRef<HTMLDivElement>(null);
-  const choose = (index: number) => {
-    group.current
-      ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
-      [index]?.focus();
-    onChange(views[index]);
-  };
-  return (
-    <div
-      ref={group}
-      className="option-cards"
-      role="radiogroup"
-      aria-labelledby="board-view-title"
-    >
-      {views.map((view, index) => (
-        <button
-          key={view}
-          type="button"
-          role="radio"
-          className="option-card"
-          aria-checked={value === view}
-          tabIndex={value === view ? 0 : -1}
-          onClick={() => onChange(view)}
-          onKeyDown={(event) =>
-            radioKeyDown(event, views.length, index, choose)
-          }
-        >
-          {view === "kanban" ? <KanbanPreview /> : <ListPreview />}
-          <span className="option-name">
-            <span className="option-radio" aria-hidden="true" />
-            {view === "kanban" ? t("Kanban") : t("List")}
-          </span>
-          <span className="option-note">
-            {view === "kanban"
-              ? t(
-                  "One column per stage. Drag a card to move it or conclude it.",
-                )
-              : t(
-                  "One row per task, grouped by stage, with category, goal and who has it.",
-                )}
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-const previewStages = ["backlog", "todo", "inProgress", "review"] as const;
-
-function KanbanPreview() {
-  const cards = [3, 2, 2, 1];
-  return (
-    <span className="option-preview kanban" aria-hidden="true">
-      {previewStages.map((stage, index) => (
-        <span key={stage} className="preview-column">
-          <span className={`preview-head s-${stage}`} />
-          {Array.from({ length: cards[index] }, (_, card) => (
-            <span key={card} className="preview-card" />
-          ))}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-function ListPreview() {
-  const rows = [1, 2, 1, 1];
-  return (
-    <span className="option-preview list" aria-hidden="true">
-      {[...previewStages].reverse().map((stage, index) => (
-        <span key={stage} className="preview-group">
-          <span className={`preview-head s-${stage}`} />
-          {Array.from({ length: rows[index] }, (_, row) => (
-            <span key={row} className="preview-row" />
-          ))}
-        </span>
-      ))}
-    </span>
   );
 }
 

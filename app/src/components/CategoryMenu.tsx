@@ -11,19 +11,42 @@ import { searchKey, usePopover } from "../hooks/usePopover";
 import { Icon } from "./Icon";
 import { t } from "../lib/i18n";
 
+const text = {
+  category: {
+    key: () => t("Category"),
+    chip: (value: string) => t("Category: {0}", [value]),
+    search: () => t("Search or create a category"),
+    list: () => t("Categories"),
+    create: (name: string) => t("Create category “{0}”", [name]),
+    empty: () => t("No categories."),
+  },
+  area: {
+    key: () => t("Area"),
+    chip: (value: string) => t("Area: {0}", [value]),
+    search: () => t("Search or create an area"),
+    list: () => t("Areas"),
+    create: (name: string) => t("Create area “{0}”", [name]),
+    empty: () => t("No areas."),
+  },
+};
+
 /**
- * The task's category as a chip. It opens a search over the project's categories (accent
- * insensitive) and offers to create the typed name when it does not exist yet.
+ * The task's category, or its area, as a chip. It opens a search over the project's names
+ * (accent insensitive) and offers to create the typed name when it does not exist yet. An area
+ * can also be none.
  */
 export function CategoryMenu({
+  kind = "category",
   value,
   categories,
   onChange,
 }: {
-  value: string;
+  kind?: "category" | "area";
+  value: string | null;
   categories: string[];
-  onChange: (value: string) => void;
+  onChange: (value: string | null) => void;
 }) {
+  const words = text[kind];
   const listId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
@@ -40,7 +63,9 @@ export function CategoryMenu({
     query.trim() && !categories.some((name) => searchKey(name) === key)
       ? query.trim()
       : null;
-  const options = [
+  const none = kind === "area" && !key;
+  const options: { name: string | null; create: boolean }[] = [
+    ...(none ? [{ name: null, create: false }] : []),
     ...matches.map((name) => ({ name, create: false })),
     ...(create ? [{ name: create, create: true }] : []),
   ];
@@ -76,20 +101,21 @@ export function CategoryMenu({
       <button
         ref={trigger}
         type="button"
-        className={`prop-chip ${open ? "open" : ""}`}
+        className={`prop-chip ${open ? "open" : ""} ${value === null ? "empty" : ""}`}
         aria-haspopup="listbox"
         aria-expanded={open}
-        aria-label={t("Category: {0}", [value])}
+        aria-label={words.chip(value ?? t("No area"))}
         onClick={() => {
           trigger.current?.focus();
           if (open) return setOpen(false);
           setQuery("");
-          setActive(Math.max(0, categories.indexOf(value)));
+          const index = value === null ? -1 : categories.indexOf(value);
+          setActive(Math.max(0, index + (kind === "area" ? 1 : 0)));
           setOpen(true);
         }}
       >
-        <span className="prop-chip-key">{t("Category")}</span>
-        {value}
+        <span className="prop-chip-key">{words.key()}</span>
+        {value ?? t("No area")}
         <Icon name="chevronDown" size={12} />
       </button>
       {open &&
@@ -99,7 +125,7 @@ export function CategoryMenu({
             <input
               autoFocus
               role="combobox"
-              aria-label={t("Search or create a category")}
+              aria-label={words.search()}
               aria-expanded
               aria-controls={listId}
               aria-activedescendant={
@@ -119,13 +145,13 @@ export function CategoryMenu({
             <div
               id={listId}
               role="listbox"
-              aria-label={t("Categories")}
+              aria-label={words.list()}
               className="scroll"
               onMouseDown={(event) => event.preventDefault()}
             >
               {options.map((option, index) => (
                 <div
-                  key={`${option.create}-${option.name}`}
+                  key={`${option.create}-${option.name ?? ""}`}
                   id={`${listId}-o${index}`}
                   data-index={index}
                   role="option"
@@ -137,8 +163,8 @@ export function CategoryMenu({
                   {option.create && <Icon name="plus" size={13} />}
                   <span className="popover-label">
                     {option.create
-                      ? t("Create category “{0}”", [option.name])
-                      : option.name}
+                      ? words.create(option.name!)
+                      : (option.name ?? t("No area"))}
                   </span>
                   {!option.create && option.name === value && (
                     <Icon name="check" size={13} />
@@ -146,7 +172,7 @@ export function CategoryMenu({
                 </div>
               ))}
               {options.length === 0 && (
-                <p className="popover-empty">{t("No categories.")}</p>
+                <p className="popover-empty">{words.empty()}</p>
               )}
             </div>
           </div>,

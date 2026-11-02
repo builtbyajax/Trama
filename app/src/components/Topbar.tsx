@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import { usePopover } from "../hooks/usePopover";
@@ -18,6 +19,7 @@ import { Icon } from "./Icon";
 import type { Project } from "../lib/types";
 import { KeyHint } from "./KeyHint";
 import { ProjectMark } from "./ProjectMark";
+import { ContextMenu, type MenuItem } from "./Sidebar";
 import { t } from "../lib/i18n";
 
 export interface Crumb {
@@ -33,72 +35,83 @@ export interface MenuEntry {
   onSelect: () => void;
 }
 
+/** The goal the board is open on, shown after the project and with its menu. */
+export interface TopbarGoal {
+  name: string;
+  version: string | null;
+  done: number;
+  total: number;
+  items: MenuItem[];
+  search?: { label: string; empty: (query: string) => string };
+}
+
 /**
  * The thin bar across the whole window: traffic lights (drawn by macOS over the overlay title
  * bar), sidebar and history buttons, where you are, and the global actions, then the window
  * buttons on Windows, which has no system title bar here. Empty space drags the window.
  */
 export function Topbar({
-  sidebarHidden,
-  sidebarName = t("sidebar"),
+  sidebarExpanded,
   sidebarFixed = false,
   canBack,
   canForward,
   crumbs,
+  goal,
   menu,
   onToggleSidebar,
-  onSidebarHover,
-  onSidebarLeave,
   onBack,
   onForward,
   onSearch,
   onNewTask,
+  views,
+  pages,
+  hideSearch = false,
 }: {
-  sidebarHidden: boolean;
-  /** What the sidebar button hides: the sidebar, or the notes list beside the icon rail. */
-  sidebarName?: string;
-  /** The sidebar can't be hidden here, as in Preferences. */
+  sidebarExpanded: boolean;
+  /** The sidebar stays in its rail here, so there is no expand button. */
   sidebarFixed?: boolean;
   canBack: boolean;
   canForward: boolean;
   crumbs: Crumb[];
+  goal?: TopbarGoal;
   menu: MenuEntry[];
   onToggleSidebar: () => void;
-  /** The pointer resting on the sidebar button, which shows a hidden sidebar for a moment. */
-  onSidebarHover: () => void;
-  onSidebarLeave: () => void;
   onBack: () => void;
   onForward: () => void;
   onSearch: () => void;
   onNewTask: () => void;
+  /** The open project's pages, before the search. */
+  views?: ReactNode;
+  pages?: ReactNode;
+  hideSearch?: boolean;
 }) {
-  const sidebarLabel = `${sidebarHidden ? t("Show") : t("Hide")} ${sidebarName}`;
+  const sidebarLabel = t(
+    sidebarExpanded ? "Collapse sidebar" : "Expand sidebar",
+  );
   return (
-    <header className="topbar" data-tauri-drag-region>
+    <header
+      className={`topbar ${pages ? "has-project-pages" : ""}`}
+      data-tauri-drag-region
+    >
       <span className="traffic-space" data-tauri-drag-region />
+      {!sidebarFixed && (
+        <button
+          type="button"
+          className="icon-button window-button sidebar-button"
+          onClick={onToggleSidebar}
+          aria-label={sidebarLabel}
+          aria-pressed={sidebarExpanded}
+          aria-keyshortcuts={ariaKeys(shortcuts.sidebar)}
+          data-tooltip={`${sidebarLabel}  ${shortcutLabel(shortcuts.sidebar)}`}
+        >
+          <Icon name="sidebar" size={16} />
+          <KeyHint keys={shortcuts.sidebar} />
+        </button>
+      )}
+
       <button
         type="button"
-        className="icon-button sidebar-button"
-        onClick={onToggleSidebar}
-        disabled={sidebarFixed}
-        onMouseEnter={onSidebarHover}
-        onMouseLeave={onSidebarLeave}
-        aria-label={sidebarLabel}
-        aria-pressed={!sidebarHidden}
-        aria-keyshortcuts={ariaKeys(shortcuts.sidebar)}
-        // Hidden, the sidebar itself slides out on hover, so a tooltip would only cover it.
-        data-tooltip={
-          sidebarHidden
-            ? undefined
-            : `${sidebarLabel}  ${shortcutLabel(shortcuts.sidebar)}`
-        }
-      >
-        <Icon name="sidebar" size={16} />
-        <KeyHint keys={shortcuts.sidebar} />
-      </button>
-      <button
-        type="button"
-        className="icon-button"
+        className="icon-button window-button"
         onClick={onBack}
         disabled={!canBack}
         aria-label={t("Back")}
@@ -110,7 +123,7 @@ export function Topbar({
       </button>
       <button
         type="button"
-        className="icon-button forward-button"
+        className="icon-button window-button forward-button"
         onClick={onForward}
         disabled={!canForward}
         aria-label={t("Forward")}
@@ -156,19 +169,12 @@ export function Topbar({
             </span>
           );
         })}
+        {goal && <GoalCrumb goal={goal} />}
       </nav>
+      {pages && <div className="topbar-project-pages">{pages}</div>}
       <div className="topbar-spacer" data-tauri-drag-region />
-      <button
-        type="button"
-        className="search-pill"
-        onClick={onSearch}
-        aria-label={t("Search")}
-        aria-keyshortcuts={ariaKeys(shortcuts.search)}
-      >
-        <Icon name="search" size={14} />
-        <span className="search-pill-label">{t("Search")}</span>
-        <kbd>{shortcutLabel(shortcuts.search)}</kbd>
-      </button>
+      {views}
+      {!hideSearch && <TopbarSearch onSearch={onSearch} />}
       <button
         type="button"
         className="icon-button"
@@ -178,7 +184,7 @@ export function Topbar({
         data-tooltip-align="end"
         onClick={onNewTask}
       >
-        <Icon name="compose" size={16} />
+        <Icon name="plus" size={16} />
         <KeyHint keys={shortcuts.newTask} />
       </button>
       <MoreMenu entries={menu} />
@@ -189,6 +195,70 @@ export function Topbar({
         </>
       )}
     </header>
+  );
+}
+
+export function TopbarSearch({ onSearch }: { onSearch: () => void }) {
+  return (
+    <button
+      type="button"
+      className="search-pill"
+      onClick={onSearch}
+      aria-label={t("Search")}
+      aria-keyshortcuts={ariaKeys(shortcuts.search)}
+    >
+      <Icon name="search" size={14} />
+      <span className="search-pill-label">{t("Search")}</span>
+      <kbd>{shortcutLabel(shortcuts.search)}</kbd>
+    </button>
+  );
+}
+
+function GoalCrumb({ goal }: { goal: TopbarGoal }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  return (
+    <span className="crumb-item topbar-goal-item">
+      <span className="crumb-sep" aria-hidden="true">
+        /
+      </span>
+      <button
+        ref={trigger}
+        type="button"
+        className="crumb current goal-crumb"
+        aria-haspopup="menu"
+        aria-expanded={!!menu}
+        aria-label={`${t("Goal")}: ${goal.name}`}
+        onClick={() => {
+          if (menu) return setMenu(null);
+          const rect = trigger.current!.getBoundingClientRect();
+          setMenu({ x: rect.left, y: rect.bottom + 6 });
+        }}
+      >
+        <span className="truncate">{goal.name}</span>
+        {goal.version && <span className="version-tag">{goal.version}</span>}
+        {goal.total > 0 && (
+          <span className="goal-crumb-count">
+            {goal.done}/{goal.total}
+          </span>
+        )}
+        <Icon name="chevronUpDown" size={13} />
+      </button>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          anchor={trigger}
+          label={t("Goal")}
+          search={goal.search}
+          items={goal.items}
+          onClose={(restoreFocus) => {
+            if (restoreFocus) trigger.current?.focus();
+            setMenu(null);
+          }}
+        />
+      )}
+    </span>
   );
 }
 

@@ -95,6 +95,20 @@ const agentChange = (
       ) : (
         t("Removed the goal")
       );
+    case "flowStage":
+      return (
+        <>
+          {t("Stage:")} {named(e.value)}
+        </>
+      );
+    case "area":
+      return e.value ? (
+        <>
+          {t("Area:")} {named(e.value)}
+        </>
+      ) : (
+        t("Removed the area")
+      );
     case "agentProfile":
       return t("Took the task as {0}", [holder(e, profiles)]);
   }
@@ -145,6 +159,14 @@ const personChange = (
         </>
       ) : (
         t("Goal removed")
+      );
+    case "area":
+      return e.value ? (
+        <>
+          {t("Area changed to")} {named(e.value)}
+        </>
+      ) : (
+        t("Area removed")
       );
     case "agentProfile":
       return t("Handed to {0}", [holder(e, profiles)]);

@@ -173,6 +173,7 @@
   flex: 1;
   min-width: 0;
   border: 0;
+  box-shadow: none;
   outline: none;
   background: transparent;
   color: var(--ink);

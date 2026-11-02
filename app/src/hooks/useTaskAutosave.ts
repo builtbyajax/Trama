@@ -12,6 +12,7 @@ type Edit = Pick<
   | "status"
   | "repositoryBranch"
   | "goalId"
+  | "area"
 >;
 type Key = keyof Edit;
 export type SaveState =
@@ -126,6 +127,7 @@ export function useTaskAutosave(task: Task, onSaved: () => void) {
     status: task.status,
     repositoryBranch: task.repositoryBranch,
     goalId: task.goalId,
+    area: task.area,
     ...draft,
   };
   return {

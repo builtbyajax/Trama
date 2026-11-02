@@ -94,6 +94,7 @@ export function TaskSheet({
   task,
   project,
   categories,
+  areas,
   branches,
   goals,
   onOpenNote,
@@ -112,6 +113,8 @@ export function TaskSheet({
   task: Task;
   project?: Project;
   categories: string[];
+  /** The project's areas, alphabetically. */
+  areas: string[];
   /** The project's local branches; null while unknown. */
   branches: string[] | null;
   /** The project's goals. */
@@ -353,7 +356,15 @@ export function TaskSheet({
                 <CategoryMenu
                   value={value.category}
                   categories={categories}
-                  onChange={(category) => save.change({ category }, 0)}
+                  onChange={(category) =>
+                    category && save.change({ category }, 0)
+                  }
+                />
+                <CategoryMenu
+                  kind="area"
+                  value={value.area ?? null}
+                  categories={areas}
+                  onChange={(area) => save.change({ area }, 0)}
                 />
                 {(goals.length > 0 || value.goalId) && (
                   <Select

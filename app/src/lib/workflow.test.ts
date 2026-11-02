@@ -1,13 +1,18 @@
+import { areaColor, areaGroups } from "./areas";
 import { describe, it, expect } from "vitest";
 import { task, project, commit, pr, snapshot } from "../test/fixtures";
 import { isSettled, SETTLE_AFTER } from "./settled";
-import { nextBoardStatus } from "./boardKeyboard";
 import { goalProgress, type Goal, type TaskEvent } from "./types";
 import { weave, holding, rank, DAY, weekDays, rhythm } from "./handoffs";
 import { pairLines, changedRange, splitPath, totals } from "./diff";
 import { matchesCommit, matchesPullRequest } from "./delivery";
 import { commitGraph } from "./graph";
 import { reach, buildFronts } from "./fronts";
+import { overviewGoals, openOverviewGoals } from "./versions";
+import { orderAreas } from "./areas";
+import { defaultFilter, matchesFilter, activeFilters } from "./filters";
+import { laneSections, isStalled, STALLED } from "./lanes";
+import type { FlowStage } from "./types";
 
 describe("board lifecycle", () => {
   it("settles only eligible done tasks and waits for known branch state", () => {
@@ -24,12 +29,7 @@ describe("board lifecycle", () => {
       isSettled(branched, project({ repositoryPath: null }), null, now),
     ).toBe(true);
   });
-  it("clamps keyboard moves and counts the backlog but not unrelated goals in progress", () => {
-    expect(nextBoardStatus("backlog", -1)).toBe("backlog");
-    expect(nextBoardStatus("todo", -1)).toBe("backlog");
-    expect(nextBoardStatus("review", 1)).toBe("review");
-    expect(nextBoardStatus("todo", 1)).toBe("inProgress");
-    expect(nextBoardStatus("review", -1)).toBe("inProgress");
+  it("counts the backlog but not unrelated goals in progress", () => {
     const goal: Goal = {
       id: "goal",
       projectId: "project",
@@ -40,6 +40,7 @@ describe("board lifecycle", () => {
       position: 0,
       completedAt: null,
       createdAt: 1,
+      areaOrder: [],
     };
     expect(
       goalProgress(goal, [
@@ -194,5 +195,169 @@ describe("Git presentation", () => {
     expect(linked?.commits.map((c) => c.id)).toEqual(["feature"]);
     expect(linked?.pr?.number).toBe(1);
     expect(fronts.taskOf.get("feature")?.id).toBe("task");
+  });
+});
+
+describe("version and area ordering", () => {
+  const goal = (
+    id: string,
+    version: string | null,
+    patch: Partial<Goal> = {},
+  ): Goal => ({
+    id,
+    projectId: "p",
+    name: id,
+    description: "",
+    targetDate: null,
+    version,
+    position: 0,
+    completedAt: null,
+    createdAt: 0,
+    areaOrder: [],
+    ...patch,
+  });
+
+  it("orders goals by numeric version and keeps unversioned goals last", () => {
+    expect(
+      overviewGoals([
+        goal("site", null),
+        goal("b", "0.4.1"),
+        goal("a", "0.3.0"),
+        goal("c", "0.4.0"),
+      ]).map((goal) => goal.id),
+    ).toEqual(["a", "c", "b", "site"]);
+    expect(
+      openOverviewGoals([
+        goal("done", "0.2", { completedAt: 1 }),
+        goal("open", "0.1"),
+      ]).map((goal) => goal.id),
+    ).toEqual(["open"]);
+  });
+
+  it("puts the person's area order first, the rest by size, and tasks without an area last", () => {
+    const g = goal("g", "1.0", { areaOrder: ["sidebar"] });
+    const tasks = [
+      task({ id: "1", goalId: "g", area: "Board" }),
+      task({ id: "2", goalId: "g", area: "board" }),
+      task({ id: "3", goalId: "g", area: null }),
+      task({ id: "4", goalId: "g", area: "Sidebar" }),
+      task({ id: "5", goalId: "g", area: "Agents" }),
+    ];
+    expect(orderAreas(g, tasks).map((a) => [a.name, a.tasks.length])).toEqual([
+      ["Sidebar", 1],
+      ["Board", 2],
+      ["Agents", 1],
+      [null, 1],
+    ]);
+  });
+});
+
+describe("board area groups", () => {
+  it("orders project areas alphabetically with unassigned tasks last and preserves manual card order", () => {
+    const groups = areaGroups([
+      task({ id: "b", area: "Sidebar", position: 2 }),
+      task({ id: "a", area: "Agents", position: 1 }),
+      task({ id: "c", area: null }),
+      task({ id: "d", area: "Sidebar", position: 0 }),
+    ]);
+    expect(groups.map((group) => group.name)).toEqual([
+      "Agents",
+      "Sidebar",
+      null,
+    ]);
+    expect(groups[1].tasks.map((task) => task.id)).toEqual(["d", "b"]);
+  });
+  it("keeps area colors stable across input order and case", () => {
+    expect(areaColor("Sidebar", ["Sidebar", "Agents"])).toBe(
+      areaColor("SIDEBAR", ["agents", "sidebar", "Sidebar"]),
+    );
+    expect(areaColor(null, ["Sidebar"])).toBe("var(--ink-off)");
+  });
+});
+
+describe("filter bar and board lanes", () => {
+  const stage = (
+    key: string,
+    status: FlowStage["status"],
+    position: number,
+  ) => ({
+    id: `project:${key}`,
+    projectId: "project",
+    name: key,
+    status,
+    position,
+  });
+  const stages = [
+    stage("define", "backlog", 0),
+    stage("ready", "todo", 1),
+    stage("implement", "inProgress", 2),
+    stage("test", "inProgress", 3),
+  ];
+  it("keeps a task only when every filled list matches one of its values", () => {
+    const sidebar = task({
+      area: "Sidebar",
+      assignee: "user",
+      category: "Bug",
+    });
+    const none = new Map();
+    expect(matchesFilter(sidebar, defaultFilter, stages, none)).toBe(true);
+    const by = (patch: Partial<typeof defaultFilter>) => ({
+      ...defaultFilter,
+      ...patch,
+    });
+    expect(
+      matchesFilter(sidebar, by({ areas: ["sidebar"] }), stages, none),
+    ).toBe(true);
+    expect(
+      matchesFilter(sidebar, by({ areas: ["Agents"] }), stages, none),
+    ).toBe(false);
+    expect(matchesFilter(sidebar, by({ who: ["agent:*"] }), stages, none)).toBe(
+      false,
+    );
+    expect(
+      matchesFilter(sidebar, by({ who: ["agent:*", "user"] }), stages, none),
+    ).toBe(true);
+    expect(
+      matchesFilter(sidebar, by({ stages: ["project:ready"] }), stages, none),
+    ).toBe(true);
+    expect(
+      matchesFilter(sidebar, by({ stages: ["project:test"] }), stages, none),
+    ).toBe(false);
+    expect(
+      matchesFilter(task({ area: null }), by({ areas: [""] }), stages, none),
+    ).toBe(true);
+    expect(activeFilters(by({ areas: ["a", "b"], who: ["user"] }))).toBe(3);
+  });
+  it("cuts a lane into its stages in manual order and flags a day without a move", () => {
+    const early = task({
+      id: "a",
+      status: "inProgress",
+      flowStageId: "project:test",
+      position: 2,
+    });
+    const late = task({
+      id: "b",
+      status: "inProgress",
+      flowStageId: "project:implement",
+      position: 1,
+    });
+    const loose = task({ id: "c", status: "inProgress", position: 0 });
+    const sections = laneSections(["inProgress"], stages, [early, late, loose]);
+    expect(sections.map((s) => [s.id, s.tasks.map((x) => x.id)])).toEqual([
+      ["project:implement", ["c", "b"]],
+      ["project:test", ["a"]],
+    ]);
+    // A status without stages shows only while it holds tasks.
+    expect(laneSections(["review"], stages, [])).toEqual([]);
+    expect(
+      laneSections(["review"], stages, [
+        task({ id: "d", status: "review" }),
+      ]).map((s) => [s.id, s.tasks.map((x) => x.id)]),
+    ).toEqual([["status:review", ["d"]]]);
+    expect(isStalled(task({ updatedAt: 0 }), STALLED + 1)).toBe(true);
+    expect(isStalled(task({ updatedAt: 0 }), STALLED)).toBe(false);
+    expect(isStalled(task({ status: "done", updatedAt: 0 }), STALLED * 9)).toBe(
+      false,
+    );
   });
 });
