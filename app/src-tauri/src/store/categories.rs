@@ -1,6 +1,12 @@
 //! The categories each project offers for its tasks.
 use super::*;
 
+pub(super) fn is_default_category(name: &str) -> bool {
+    DEFAULT_CATEGORIES
+        .iter()
+        .any(|category| category.eq_ignore_ascii_case(name.trim()))
+}
+
 impl Store {
     pub(super) fn remember_category(&self, project_id: &str, name: &str) -> Result<()> {
         let name = name.trim();
@@ -12,21 +18,10 @@ impl Store {
         }
         Ok(())
     }
-    /// The category a task gets when none is given: "Feature", or "Funcionalidade" in projects
-    /// created while the default categories were in Portuguese.
+    /// New tasks default to Bug, regardless of the project's other categories.
     pub fn default_category(&self, project_id: &str) -> Result<String> {
-        let names: Vec<String> = self
-            .categories()?
-            .into_iter()
-            .filter(|c| c.project_id == project_id)
-            .map(|c| c.name)
-            .collect();
-        let has = |name: &str| names.iter().any(|n| n.eq_ignore_ascii_case(name));
-        Ok(if !has("Feature") && has("Funcionalidade") {
-            "Funcionalidade".into()
-        } else {
-            DEFAULT_CATEGORIES[0].into()
-        })
+        self.project(project_id)?;
+        Ok("Bug".into())
     }
     /// Known categories of every project with how many tasks use each one.
     pub fn categories(&self) -> Result<Vec<Category>> {
@@ -84,6 +79,9 @@ impl Store {
         actor: &str,
     ) -> Result<CategoryDeletion> {
         validate_actor(actor)?;
+        if is_default_category(name) {
+            return Err("Default categories cannot be deleted.".into());
+        }
         let project = self.project(project_id)?;
         let tx = sql(Transaction::new_unchecked(
             &self.db,

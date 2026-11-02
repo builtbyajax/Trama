@@ -127,6 +127,27 @@ pub fn execute(command: &str, args: Value) -> store::Result<Value> {
             }
             encoded(store.edit_task(task()?, patch))
         }
+        "save_flow_stage" => encoded(store.save_flow_stage(
+            project()?,
+            args["stageId"].as_str(),
+            text(&args, "name")?,
+            text(&args, "status")?,
+        )),
+        "move_flow_stage" => encoded(store.move_flow_stage(
+            project()?,
+            text(&args, "stageId")?,
+            args["afterId"].as_str(),
+        )),
+        "delete_flow_stage" => {
+            encoded(store.delete_flow_stage(project()?, text(&args, "stageId")?))
+        }
+        "move_flow_task" => encoded(store.move_flow_task(
+            task()?,
+            project()?,
+            text(&args, "stageId")?,
+            args["afterId"].as_str(),
+            "user",
+        )),
         "move_task" => encoded(store.move_task(
             task()?,
             project()?,

@@ -2,10 +2,16 @@
 use super::*;
 
 /// Every table that holds a project's data, parents first, with the rows that belong to it.
-const PROJECT_TABLES: [(&str, &str); 9] = [
+const PROJECT_TABLES: [(&str, &str); 12] = [
     ("projects", "id=?1"),
     ("task_categories", "project_id=?1"),
+    ("task_areas", "project_id=?1"),
     ("goals", "project_id=?1"),
+    (
+        "goal_areas",
+        "goal_id IN(SELECT id FROM main.goals WHERE project_id=?1)",
+    ),
+    ("flow_stages", "project_id=?1"),
     ("tasks", "project_id=?1"),
     (
         "task_messages",
@@ -30,7 +36,7 @@ const PROJECT_TABLES: [(&str, &str); 9] = [
 ];
 
 impl Store {
-    /// Moves a project, with its tasks, activity, checklist, private notes, categories and
+    /// Moves a project, with its tasks, activity, checklist, private notes, categories, areas and
     /// attachments, into the workspace at `target`. Both files are written in one transaction, so
     /// the project ends up in exactly one of them.
     pub fn move_project_to(&self, project_id: &str, target: &Path) -> Result<()> {

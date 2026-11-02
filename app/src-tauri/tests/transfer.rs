@@ -31,10 +31,14 @@ fn seeded(store: &Store, folder: &Path) -> (String, String) {
             &t.id,
             TaskPatch {
                 project_id: p.id.clone(),
-                goal_id: Some(Some(goal.id)),
+                goal_id: Some(Some(goal.id.clone())),
+                area: Some(Some("Sidebar".into())),
                 ..Default::default()
             },
         )
+        .unwrap();
+    store
+        .set_area_order(&goal.id, &p.id, &["Sidebar".into()])
         .unwrap();
     store
         .add_note(&t.id, &p.id, "Private synthetic note")
@@ -67,6 +71,7 @@ fn project_transfer_preserves_all_related_data_and_removes_the_source() {
         before
     );
     assert_eq!(target.goals(Some(&p)).unwrap()[0].name, "Synthetic goal");
+    assert_eq!(target.goals(Some(&p)).unwrap()[0].area_order, ["Sidebar"]);
     assert!(target
         .categories()
         .unwrap()

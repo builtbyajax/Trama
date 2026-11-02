@@ -284,12 +284,90 @@ fn goals_keep_a_version_and_the_order_the_person_gives_them() {
 }
 
 #[test]
+fn areas_join_the_project_list_and_follow_renames_and_deletes() {
+    let s = memory();
+    let p = project(&s, "Areas");
+    let goal = s
+        .save_goal(None, &p.id, "0.4.2", "", None, Some("0.4.2"))
+        .unwrap();
+    let a = task(&s, &p.id, "A", "todo");
+    let b = task(&s, &p.id, "B", "todo");
+    let patch = |area: Option<&str>| TaskPatch {
+        project_id: p.id.clone(),
+        area: Some(area.map(String::from)),
+        ..Default::default()
+    };
+    assert_eq!(
+        s.edit_task(&a.id, patch(Some(" Sidebar ")))
+            .unwrap()
+            .area
+            .as_deref(),
+        Some("Sidebar")
+    );
+    // The name already in the list keeps its case, and a blank one means no area.
+    assert_eq!(
+        s.edit_task(&b.id, patch(Some("sidebar")))
+            .unwrap()
+            .area
+            .as_deref(),
+        Some("Sidebar")
+    );
+    assert!(s.edit_task(&b.id, patch(Some(&"x".repeat(81)))).is_err());
+    let areas = s.areas().unwrap();
+    assert_eq!(areas.len(), 1);
+    assert_eq!(areas[0].task_count, 2);
+    s.create_area(&p.id, "Agents").unwrap();
+    assert!(s.create_area(&p.id, "agents").is_err());
+    let names = |v: Vec<&str>| v.into_iter().map(String::from).collect::<Vec<_>>();
+    let ordered = s
+        .set_area_order(
+            &goal.id,
+            &p.id,
+            &names(vec!["Agents", "unknown", "sidebar", "Agents"]),
+        )
+        .unwrap();
+    assert_eq!(ordered.area_order, ["Agents", "Sidebar"]);
+    assert!(s.rename_area(&p.id, "Sidebar", "agents", "user").is_err());
+    s.rename_area(&p.id, "sidebar", "Navigation", "agent")
+        .unwrap();
+    assert_eq!(
+        s.task(&a.id, &p.id).unwrap().area.as_deref(),
+        Some("Navigation")
+    );
+    assert_eq!(
+        s.goal(&goal.id, &p.id).unwrap().area_order,
+        ["Agents", "Navigation"]
+    );
+    let last = s.events(&a.id, &p.id).unwrap().pop().unwrap();
+    assert_eq!(
+        (last.kind.as_str(), last.value.as_deref()),
+        ("area", Some("Navigation"))
+    );
+    assert_eq!(s.delete_area(&p.id, "Navigation", "user").unwrap(), 2);
+    assert!(s.task(&b.id, &p.id).unwrap().area.is_none());
+    assert_eq!(s.goal(&goal.id, &p.id).unwrap().area_order, ["Agents"]);
+    assert_eq!(s.edit_task(&a.id, patch(Some("  "))).unwrap().area, None);
+}
+
+#[test]
 fn category_changes_are_atomic_and_preserve_tasks() {
     let s = memory();
     let p = project(&s, "Categories");
     let a = task(&s, &p.id, "A", "todo");
     let b = task(&s, &p.id, "B", "todo");
-    s.rename_category(&p.id, "Feature", "Functionality", "agent")
+    s.create_category(&p.id, "Custom").unwrap();
+    for t in [&a, &b] {
+        s.edit_task(
+            &t.id,
+            TaskPatch {
+                project_id: p.id.clone(),
+                category: Some("Custom".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    }
+    s.rename_category(&p.id, "Custom", "Functionality", "agent")
         .unwrap();
     assert_eq!(s.task(&a.id, &p.id).unwrap().category, "Functionality");
     assert_eq!(s.task(&b.id, &p.id).unwrap().category, "Functionality");
@@ -303,9 +381,9 @@ fn category_changes_are_atomic_and_preserve_tasks() {
     );
     assert_eq!(s.task(&a.id, &p.id).unwrap().title, "A");
     assert_eq!(s.task(&a.id, &p.id).unwrap().category, "Fix");
-    assert_eq!(s.default_category(&p.id).unwrap(), "Feature");
+    assert_eq!(s.default_category(&p.id).unwrap(), "Bug");
     s.create_category(&p.id, "Funcionalidade").unwrap();
-    assert_eq!(s.default_category(&p.id).unwrap(), "Funcionalidade");
+    assert_eq!(s.default_category(&p.id).unwrap(), "Bug");
     assert!(s.create_category(&p.id, "fix").is_err());
 }
 
@@ -356,4 +434,24 @@ fn desktop_search_finds_private_annotations_and_backlog_without_crossing_public_
     assert!(s.search("   ").unwrap().is_empty());
     assert!(s.search("not present").unwrap().is_empty());
     assert!(s.search_public(&p.id, "PREVENCAO").unwrap().is_empty());
+}
+
+#[test]
+fn default_categories_cannot_be_deleted_or_renamed_by_either_client() {
+    let s = memory();
+    let p = project(&s, "Fixed categories");
+    let t = task(&s, &p.id, "Keep task", "todo");
+    let before = s.categories().unwrap().len();
+    for name in trama_lib::store::DEFAULT_CATEGORIES {
+        assert!(s.delete_category(&p.id, name, Some("Custom")).is_err());
+        assert!(s
+            .delete_category_as(&p.id, &name.to_lowercase(), None, "agent")
+            .is_err());
+        assert!(s.rename_category(&p.id, name, "Changed", "agent").is_err());
+    }
+    assert_eq!(s.categories().unwrap().len(), before);
+    assert_eq!(s.task(&t.id, &p.id).unwrap().category, "Feature");
+    assert!(!s.categories().unwrap().iter().any(|c| c.name == "Custom"));
+    s.create_category(&p.id, "Disposable").unwrap();
+    s.delete_category(&p.id, "Disposable", None).unwrap();
 }

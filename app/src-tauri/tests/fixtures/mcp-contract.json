@@ -104,10 +104,19 @@
         "kind": "status",
         "task_id": "<uuid-2>",
         "value": "review"
+      },
+      {
+        "actor": "agent",
+        "agent_profile_id": "<uuid-3>",
+        "created_at": "<timestamp>",
+        "id": "<uuid-15>",
+        "kind": "flowStage",
+        "task_id": "<uuid-2>",
+        "value": "In review"
       }
     ],
     "next_offset": null,
-    "total": 10
+    "total": 11
   },
   "attach-document": {
     "actor": "agent",
@@ -118,19 +127,21 @@
   "backlog-to-todo": {
     "agent_profile_id": null,
     "agent_summary": null,
+    "area": null,
     "assignee": "agent",
-    "category": "Feature",
+    "category": "Bug",
     "checks_done": 0,
     "checks_total": 0,
     "commit_hash": null,
     "created_at": "<timestamp>",
     "details": "",
     "document_count": 0,
+    "flow_stage_id": null,
     "goal_id": null,
-    "id": "<uuid-15>",
+    "id": "<uuid-16>",
     "message_count": 0,
     "position": 0,
-    "project_id": "<uuid-16>",
+    "project_id": "<uuid-17>",
     "pull_request_number": null,
     "pull_request_url": null,
     "repository_branch": null,
@@ -141,19 +152,21 @@
   "clear-delivery": {
     "agent_profile_id": "<uuid-3>",
     "agent_summary": null,
+    "area": null,
     "assignee": "agent",
-    "category": "Feature",
+    "category": "Bug",
     "checks_done": 0,
     "checks_total": 0,
     "commit_hash": null,
     "created_at": "<timestamp>",
     "details": "",
     "document_count": 0,
-    "goal_id": "<uuid-17>",
+    "flow_stage_id": "<uuid-17>:approve",
+    "goal_id": "<uuid-18>",
     "id": "<uuid-2>",
     "message_count": 0,
     "position": 0,
-    "project_id": "<uuid-16>",
+    "project_id": "<uuid-17>",
     "pull_request_number": null,
     "pull_request_url": null,
     "repository_branch": null,
@@ -163,16 +176,16 @@
   },
   "create-category": {
     "name": "Synthetic",
-    "project_id": "<uuid-16>",
+    "project_id": "<uuid-17>",
     "task_count": 0
   },
   "create-goal": {
     "completed_at": null,
     "created_at": "<timestamp>",
     "description": "Synthetic",
-    "id": "<uuid-17>",
+    "id": "<uuid-18>",
     "name": "Outcome",
-    "project_id": "<uuid-16>",
+    "project_id": "<uuid-17>",
     "target_date": "2026-12-01",
     "tasks_done": 0,
     "tasks_total": 0,
@@ -180,7 +193,7 @@
   },
   "create-project": {
     "created_at": "<timestamp>",
-    "id": "<uuid-18>",
+    "id": "<uuid-19>",
     "name": "Disposable",
     "notes_folder": null,
     "repository_path": null
@@ -188,19 +201,21 @@
   "create-task": {
     "agent_profile_id": null,
     "agent_summary": null,
+    "area": null,
     "assignee": "agent",
-    "category": "Feature",
+    "category": "Bug",
     "checks_done": 0,
     "checks_total": 0,
     "commit_hash": null,
     "created_at": "<timestamp>",
     "details": "",
     "document_count": 0,
-    "goal_id": "<uuid-17>",
+    "flow_stage_id": null,
+    "goal_id": "<uuid-18>",
     "id": "<uuid-2>",
     "message_count": 0,
     "position": -1,
-    "project_id": "<uuid-16>",
+    "project_id": "<uuid-17>",
     "pull_request_number": null,
     "pull_request_url": null,
     "repository_branch": null,
@@ -226,19 +241,21 @@
   "deliver-task": {
     "agent_profile_id": "<uuid-3>",
     "agent_summary": "Delivered",
+    "area": null,
     "assignee": "agent",
-    "category": "Feature",
+    "category": "Bug",
     "checks_done": 0,
     "checks_total": 0,
     "commit_hash": "<commit>",
     "created_at": "<timestamp>",
     "details": "",
     "document_count": 0,
-    "goal_id": "<uuid-17>",
+    "flow_stage_id": null,
+    "goal_id": "<uuid-18>",
     "id": "<uuid-2>",
     "message_count": 0,
     "position": 0,
-    "project_id": "<uuid-16>",
+    "project_id": "<uuid-17>",
     "pull_request_number": 1,
     "pull_request_url": "https://github.com/example/repository/pull/1",
     "repository_branch": "test/contract",
@@ -283,6 +300,7 @@
       {
         "agent_profile_id": null,
         "agent_summary": null,
+        "area": null,
         "assignee": "agent",
         "category": "Feature",
         "checks_done": 0,
@@ -291,11 +309,12 @@
         "created_at": "<timestamp>",
         "details": "Public briefing",
         "document_count": 0,
+        "flow_stage_id": null,
         "goal_id": null,
-        "id": "<uuid-19>",
+        "id": "<uuid-20>",
         "message_count": 0,
         "position": 0,
-        "project_id": "<uuid-16>",
+        "project_id": "<uuid-17>",
         "pull_request_number": null,
         "pull_request_url": null,
         "repository_branch": null,
@@ -433,19 +452,21 @@
       {
         "agent_profile_id": "<uuid-3>",
         "agent_summary": "Delivered",
+        "area": null,
         "assignee": "agent",
-        "category": "Feature",
+        "category": "Bug",
         "checks_done": 0,
         "checks_total": 0,
         "commit_hash": "<commit>",
         "created_at": "<timestamp>",
         "details": "",
         "document_count": 0,
-        "goal_id": "<uuid-17>",
+        "flow_stage_id": "<uuid-17>:approve",
+        "goal_id": "<uuid-18>",
         "id": "<uuid-2>",
         "message_count": 0,
         "position": 0,
-        "project_id": "<uuid-16>",
+        "project_id": "<uuid-17>",
         "pull_request_number": 1,
         "pull_request_url": "https://github.com/example/repository/pull/1",
         "repository_branch": "test/contract",
@@ -481,6 +502,31 @@
         "path": "note.md"
       }
     ]
+  },
+  "move-flow-task": {
+    "agent_profile_id": "<uuid-3>",
+    "agent_summary": "Delivered",
+    "area": null,
+    "assignee": "agent",
+    "category": "Bug",
+    "checks_done": 0,
+    "checks_total": 0,
+    "commit_hash": "<commit>",
+    "created_at": "<timestamp>",
+    "details": "",
+    "document_count": 0,
+    "flow_stage_id": "<uuid-17>:approve",
+    "goal_id": "<uuid-18>",
+    "id": "<uuid-2>",
+    "message_count": 0,
+    "position": 0,
+    "project_id": "<uuid-17>",
+    "pull_request_number": 1,
+    "pull_request_url": "https://github.com/example/repository/pull/1",
+    "repository_branch": "test/contract",
+    "status": "review",
+    "title": "Lifecycle",
+    "updated_at": "<timestamp>"
   },
   "ping": {
     "id": "<request-id>",
@@ -722,6 +768,9 @@
                 "format": "uuid",
                 "type": "string"
               },
+              "area": {
+                "type": "string"
+              },
               "assignee": {
                 "enum": [
                   "user",
@@ -937,11 +986,18 @@
             "openWorldHint": false,
             "readOnlyHint": false
           },
-          "description": "Creates a task with optional context and delivery; by default assignee agent, status todo, category Feature. An idea that isn't ready goes in backlog.",
+          "description": "Creates a task with optional context and delivery; by default assignee agent, status todo, category Bug. An idea that isn't ready goes in backlog.",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
               "agent_summary": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "area": {
+                "description": "The part of the project the task is about, such as Sidebar or Agents, up to 80 characters. Reuse one of the areas in get_context; a new name joins the project's list. null removes it.",
                 "type": [
                   "string",
                   "null"
@@ -1032,6 +1088,13 @@
                   "null"
                 ]
               },
+              "area": {
+                "description": "The part of the project the task is about, such as Sidebar or Agents, up to 80 characters. Reuse one of the areas in get_context; a new name joins the project's list. null removes it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "assignee": {
                 "enum": [
                   "user",
@@ -1104,6 +1167,39 @@
             "type": "object"
           },
           "name": "update_task"
+        },
+        {
+          "annotations": {
+            "destructiveHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          },
+          "description": "Moves a task into a development stage from get_context.flow_stages. Also updates its board status. after_id must be in the same goal and stage. Execution remains external. Never move to a done stage unless asked.",
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "after_id": {
+                "format": "uuid",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "stage_id": {
+                "type": "string"
+              },
+              "task_id": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "task_id",
+              "stage_id"
+            ],
+            "type": "object"
+          },
+          "name": "move_flow_task"
         },
         {
           "annotations": {
@@ -1577,7 +1673,7 @@
     "result": {
       "content": [
         {
-          "text": "{\"agent_execution\":\"external\",\"agent_profiles\":\"assignee=agent with agent_profile_id null is for any agent; starting it (inProgress) gives it to your profile\",\"assignees\":[\"user\",\"agent\"],\"briefing_field\":\"details\",\"categories\":[{\"name\":\"Documentation\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Feature\",\"project_id\":\"<uuid-16>\",\"task_count\":2},{\"name\":\"Fix\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Infrastructure\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Interface\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Investigation\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Migration\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Performance\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Refactoring\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Security\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Tests\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Validation\",\"project_id\":\"<uuid-16>\",\"task_count\":0}],\"private_notes_accessible\":false,\"project\":{\"created_at\":\"<timestamp>\",\"id\":\"<uuid-16>\",\"name\":\"Contract\",\"notes_folder\":\"<temp>/notes\",\"repository_path\":\"<temp>/repo\"},\"schema_version\":14,\"scope\":\"workspace\",\"session_profile\":{\"client\":\"\",\"color\":3,\"edited_by_person\":false,\"eyes\":\"dots\",\"name\":\"Contract agent\",\"presence\":\"active\",\"profile_id\":\"<uuid-3>\",\"shape\":\"blob\"},\"statuses\":[\"backlog\",\"todo\",\"inProgress\",\"review\",\"done\"],\"working_indicator\":\"assignee=agent and status=inProgress\"}",
+          "text": "{\"agent_execution\":\"external\",\"agent_profiles\":\"assignee=agent with agent_profile_id null is for any agent; starting it (inProgress) gives it to your profile\",\"areas\":[],\"assignees\":[\"user\",\"agent\"],\"briefing_field\":\"details\",\"categories\":[{\"name\":\"Bug\",\"project_id\":\"<uuid-17>\",\"task_count\":1},{\"name\":\"Documentation\",\"project_id\":\"<uuid-17>\",\"task_count\":0},{\"name\":\"Feature\",\"project_id\":\"<uuid-17>\",\"task_count\":1},{\"name\":\"Infrastructure\",\"project_id\":\"<uuid-17>\",\"task_count\":0},{\"name\":\"Interface\",\"project_id\":\"<uuid-17>\",\"task_count\":0},{\"name\":\"Investigation\",\"project_id\":\"<uuid-17>\",\"task_count\":0},{\"name\":\"Migration\",\"project_id\":\"<uuid-17>\",\"task_count\":0},{\"name\":\"Performance\",\"project_id\":\"<uuid-17>\",\"task_count\":0},{\"name\":\"Refactoring\",\"project_id\":\"<uuid-17>\",\"task_count\":0},{\"name\":\"Security\",\"project_id\":\"<uuid-17>\",\"task_count\":0},{\"name\":\"Tests\",\"project_id\":\"<uuid-17>\",\"task_count\":0},{\"name\":\"Validation\",\"project_id\":\"<uuid-17>\",\"task_count\":0}],\"flow_stages\":[{\"id\":\"<uuid-17>:ready\",\"name\":\"To do\",\"position\":0,\"projectId\":\"<uuid-17>\",\"status\":\"todo\"},{\"id\":\"<uuid-17>:implement\",\"name\":\"Working\",\"position\":1,\"projectId\":\"<uuid-17>\",\"status\":\"inProgress\"},{\"id\":\"<uuid-17>:approve\",\"name\":\"In review\",\"position\":2,\"projectId\":\"<uuid-17>\",\"status\":\"review\"},{\"id\":\"<uuid-17>:done\",\"name\":\"Delivered\",\"position\":3,\"projectId\":\"<uuid-17>\",\"status\":\"done\"}],\"private_notes_accessible\":false,\"project\":{\"created_at\":\"<timestamp>\",\"id\":\"<uuid-17>\",\"name\":\"Contract\",\"notes_folder\":\"<temp>/notes\",\"repository_path\":\"<temp>/repo\"},\"schema_version\":15,\"scope\":\"workspace\",\"session_profile\":{\"client\":\"\",\"color\":3,\"edited_by_person\":false,\"eyes\":\"dots\",\"name\":\"Contract agent\",\"presence\":\"active\",\"profile_id\":\"<uuid-3>\",\"shape\":\"blob\"},\"statuses\":[\"backlog\",\"todo\",\"inProgress\",\"review\",\"done\"],\"working_indicator\":\"assignee=agent and status=inProgress\"}",
           "type": "text"
         }
       ],
@@ -1585,6 +1681,7 @@
       "structuredContent": {
         "agent_execution": "external",
         "agent_profiles": "assignee=agent with agent_profile_id null is for any agent; starting it (inProgress) gives it to your profile",
+        "areas": [],
         "assignees": [
           "user",
           "agent"
@@ -1592,75 +1689,105 @@
         "briefing_field": "details",
         "categories": [
           {
+            "name": "Bug",
+            "project_id": "<uuid-17>",
+            "task_count": 1
+          },
+          {
             "name": "Documentation",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           },
           {
             "name": "Feature",
-            "project_id": "<uuid-16>",
-            "task_count": 2
-          },
-          {
-            "name": "Fix",
-            "project_id": "<uuid-16>",
-            "task_count": 0
+            "project_id": "<uuid-17>",
+            "task_count": 1
           },
           {
             "name": "Infrastructure",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           },
           {
             "name": "Interface",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           },
           {
             "name": "Investigation",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           },
           {
             "name": "Migration",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           },
           {
             "name": "Performance",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           },
           {
             "name": "Refactoring",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           },
           {
             "name": "Security",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           },
           {
             "name": "Tests",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           },
           {
             "name": "Validation",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
+          }
+        ],
+        "flow_stages": [
+          {
+            "id": "<uuid-17>:ready",
+            "name": "To do",
+            "position": 0,
+            "projectId": "<uuid-17>",
+            "status": "todo"
+          },
+          {
+            "id": "<uuid-17>:implement",
+            "name": "Working",
+            "position": 1,
+            "projectId": "<uuid-17>",
+            "status": "inProgress"
+          },
+          {
+            "id": "<uuid-17>:approve",
+            "name": "In review",
+            "position": 2,
+            "projectId": "<uuid-17>",
+            "status": "review"
+          },
+          {
+            "id": "<uuid-17>:done",
+            "name": "Delivered",
+            "position": 3,
+            "projectId": "<uuid-17>",
+            "status": "done"
           }
         ],
         "private_notes_accessible": false,
         "project": {
           "created_at": "<timestamp>",
-          "id": "<uuid-16>",
+          "id": "<uuid-17>",
           "name": "Contract",
           "notes_folder": "<temp>/notes",
           "repository_path": "<temp>/repo"
         },
-        "schema_version": 14,
+        "schema_version": 15,
         "scope": "workspace",
         "session_profile": {
           "client": "",
@@ -1689,7 +1816,7 @@
     "result": {
       "content": [
         {
-          "text": "{\"agent_profile_id\":null,\"agent_summary\":null,\"assignee\":\"agent\",\"category\":\"Feature\",\"checks_done\":0,\"checks_total\":0,\"commit_hash\":null,\"created_at\":\"<timestamp>\",\"details\":\"Public briefing\",\"document_count\":0,\"goal_id\":null,\"id\":\"<uuid-19>\",\"message_count\":0,\"position\":0,\"project_id\":\"<uuid-16>\",\"pull_request_number\":null,\"pull_request_url\":null,\"repository_branch\":null,\"status\":\"todo\",\"title\":\"Public task\",\"updated_at\":\"<timestamp>\"}",
+          "text": "{\"agent_profile_id\":null,\"agent_summary\":null,\"area\":null,\"assignee\":\"agent\",\"category\":\"Feature\",\"checks_done\":0,\"checks_total\":0,\"commit_hash\":null,\"created_at\":\"<timestamp>\",\"details\":\"Public briefing\",\"document_count\":0,\"flow_stage_id\":null,\"goal_id\":null,\"id\":\"<uuid-20>\",\"message_count\":0,\"position\":0,\"project_id\":\"<uuid-17>\",\"pull_request_number\":null,\"pull_request_url\":null,\"repository_branch\":null,\"status\":\"todo\",\"title\":\"Public task\",\"updated_at\":\"<timestamp>\"}",
           "type": "text"
         }
       ],
@@ -1697,6 +1824,7 @@
       "structuredContent": {
         "agent_profile_id": null,
         "agent_summary": null,
+        "area": null,
         "assignee": "agent",
         "category": "Feature",
         "checks_done": 0,
@@ -1705,11 +1833,12 @@
         "created_at": "<timestamp>",
         "details": "Public briefing",
         "document_count": 0,
+        "flow_stage_id": null,
         "goal_id": null,
-        "id": "<uuid-19>",
+        "id": "<uuid-20>",
         "message_count": 0,
         "position": 0,
-        "project_id": "<uuid-16>",
+        "project_id": "<uuid-17>",
         "pull_request_number": null,
         "pull_request_url": null,
         "repository_branch": null,
@@ -1725,7 +1854,7 @@
     "result": {
       "content": [
         {
-          "text": "{\"checks\":[],\"documents\":[],\"events\":[{\"actor\":\"user\",\"agent_profile_id\":null,\"created_at\":\"<timestamp>\",\"id\":\"<uuid-20>\",\"kind\":\"created\",\"task_id\":\"<uuid-19>\",\"value\":null}],\"messages\":[],\"task\":{\"agent_profile_id\":null,\"agent_summary\":null,\"assignee\":\"agent\",\"category\":\"Feature\",\"checks_done\":0,\"checks_total\":0,\"commit_hash\":null,\"created_at\":\"<timestamp>\",\"details\":\"Public briefing\",\"document_count\":0,\"goal_id\":null,\"id\":\"<uuid-19>\",\"message_count\":0,\"position\":0,\"project_id\":\"<uuid-16>\",\"pull_request_number\":null,\"pull_request_url\":null,\"repository_branch\":null,\"status\":\"todo\",\"title\":\"Public task\",\"updated_at\":\"<timestamp>\"}}",
+          "text": "{\"checks\":[],\"documents\":[],\"events\":[{\"actor\":\"user\",\"agent_profile_id\":null,\"created_at\":\"<timestamp>\",\"id\":\"<uuid-21>\",\"kind\":\"created\",\"task_id\":\"<uuid-20>\",\"value\":null}],\"messages\":[],\"task\":{\"agent_profile_id\":null,\"agent_summary\":null,\"area\":null,\"assignee\":\"agent\",\"category\":\"Feature\",\"checks_done\":0,\"checks_total\":0,\"commit_hash\":null,\"created_at\":\"<timestamp>\",\"details\":\"Public briefing\",\"document_count\":0,\"flow_stage_id\":null,\"goal_id\":null,\"id\":\"<uuid-20>\",\"message_count\":0,\"position\":0,\"project_id\":\"<uuid-17>\",\"pull_request_number\":null,\"pull_request_url\":null,\"repository_branch\":null,\"status\":\"todo\",\"title\":\"Public task\",\"updated_at\":\"<timestamp>\"}}",
           "type": "text"
         }
       ],
@@ -1738,9 +1867,9 @@
             "actor": "user",
             "agent_profile_id": null,
             "created_at": "<timestamp>",
-            "id": "<uuid-20>",
+            "id": "<uuid-21>",
             "kind": "created",
-            "task_id": "<uuid-19>",
+            "task_id": "<uuid-20>",
             "value": null
           }
         ],
@@ -1748,6 +1877,7 @@
         "task": {
           "agent_profile_id": null,
           "agent_summary": null,
+          "area": null,
           "assignee": "agent",
           "category": "Feature",
           "checks_done": 0,
@@ -1756,11 +1886,12 @@
           "created_at": "<timestamp>",
           "details": "Public briefing",
           "document_count": 0,
+          "flow_stage_id": null,
           "goal_id": null,
-          "id": "<uuid-19>",
+          "id": "<uuid-20>",
           "message_count": 0,
           "position": 0,
-          "project_id": "<uuid-16>",
+          "project_id": "<uuid-17>",
           "pull_request_number": null,
           "pull_request_url": null,
           "repository_branch": null,
@@ -1888,7 +2019,7 @@
     "result": {
       "content": [
         {
-          "text": "{\"categories\":[{\"name\":\"Documentation\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Feature\",\"project_id\":\"<uuid-16>\",\"task_count\":2},{\"name\":\"Fix\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Infrastructure\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Interface\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Investigation\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Migration\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Performance\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Refactoring\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Security\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Tests\",\"project_id\":\"<uuid-16>\",\"task_count\":0},{\"name\":\"Validation\",\"project_id\":\"<uuid-16>\",\"task_count\":0}]}",
+          "text": "{\"categories\":[{\"name\":\"Bug\",\"project_id\":\"<uuid-17>\",\"task_count\":1},{\"name\":\"Documentation\",\"project_id\":\"<uuid-17>\",\"task_count\":0},{\"name\":\"Feature\",\"project_id\":\"<uuid-17>\",\"task_count\":1},{\"name\":\"Infrastructure\",\"project_id\":\"<uuid-17>\",\"task_count\":0},{\"name\":\"Interface\",\"project_id\":\"<uuid-17>\",\"task_count\":0},{\"name\":\"Investigation\",\"project_id\":\"<uuid-17>\",\"task_count\":0},{\"name\":\"Migration\",\"project_id\":\"<uuid-17>\",\"task_count\":0},{\"name\":\"Performance\",\"project_id\":\"<uuid-17>\",\"task_count\":0},{\"name\":\"Refactoring\",\"project_id\":\"<uuid-17>\",\"task_count\":0},{\"name\":\"Security\",\"project_id\":\"<uuid-17>\",\"task_count\":0},{\"name\":\"Tests\",\"project_id\":\"<uuid-17>\",\"task_count\":0},{\"name\":\"Validation\",\"project_id\":\"<uuid-17>\",\"task_count\":0}]}",
           "type": "text"
         }
       ],
@@ -1896,63 +2027,63 @@
       "structuredContent": {
         "categories": [
           {
+            "name": "Bug",
+            "project_id": "<uuid-17>",
+            "task_count": 1
+          },
+          {
             "name": "Documentation",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           },
           {
             "name": "Feature",
-            "project_id": "<uuid-16>",
-            "task_count": 2
-          },
-          {
-            "name": "Fix",
-            "project_id": "<uuid-16>",
-            "task_count": 0
+            "project_id": "<uuid-17>",
+            "task_count": 1
           },
           {
             "name": "Infrastructure",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           },
           {
             "name": "Interface",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           },
           {
             "name": "Investigation",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           },
           {
             "name": "Migration",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           },
           {
             "name": "Performance",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           },
           {
             "name": "Refactoring",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           },
           {
             "name": "Security",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           },
           {
             "name": "Tests",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           },
           {
             "name": "Validation",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "task_count": 0
           }
         ]
@@ -1965,7 +2096,7 @@
     "result": {
       "content": [
         {
-          "text": "{\"goals\":[{\"completed_at\":null,\"created_at\":\"<timestamp>\",\"description\":\"Synthetic\",\"id\":\"<uuid-17>\",\"name\":\"Renamed outcome\",\"project_id\":\"<uuid-16>\",\"target_date\":null,\"tasks_done\":0,\"tasks_total\":1,\"version\":null}]}",
+          "text": "{\"goals\":[{\"completed_at\":null,\"created_at\":\"<timestamp>\",\"description\":\"Synthetic\",\"id\":\"<uuid-18>\",\"name\":\"Renamed outcome\",\"project_id\":\"<uuid-17>\",\"target_date\":null,\"tasks_done\":0,\"tasks_total\":1,\"version\":null}]}",
           "type": "text"
         }
       ],
@@ -1976,9 +2107,9 @@
             "completed_at": null,
             "created_at": "<timestamp>",
             "description": "Synthetic",
-            "id": "<uuid-17>",
+            "id": "<uuid-18>",
             "name": "Renamed outcome",
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "target_date": null,
             "tasks_done": 0,
             "tasks_total": 1,
@@ -1994,7 +2125,7 @@
     "result": {
       "content": [
         {
-          "text": "{\"projects\":[{\"created_at\":\"<timestamp>\",\"id\":\"<uuid-16>\",\"name\":\"Contract\",\"notes_folder\":\"<temp>/notes\",\"repository_path\":\"<temp>/repo\"},{\"created_at\":\"<timestamp>\",\"id\":\"<uuid-21>\",\"name\":\"Other\",\"notes_folder\":null,\"repository_path\":null}]}",
+          "text": "{\"projects\":[{\"created_at\":\"<timestamp>\",\"id\":\"<uuid-17>\",\"name\":\"Contract\",\"notes_folder\":\"<temp>/notes\",\"repository_path\":\"<temp>/repo\"},{\"created_at\":\"<timestamp>\",\"id\":\"<uuid-22>\",\"name\":\"Other\",\"notes_folder\":null,\"repository_path\":null}]}",
           "type": "text"
         }
       ],
@@ -2003,14 +2134,14 @@
         "projects": [
           {
             "created_at": "<timestamp>",
-            "id": "<uuid-16>",
+            "id": "<uuid-17>",
             "name": "Contract",
             "notes_folder": "<temp>/notes",
             "repository_path": "<temp>/repo"
           },
           {
             "created_at": "<timestamp>",
-            "id": "<uuid-21>",
+            "id": "<uuid-22>",
             "name": "Other",
             "notes_folder": null,
             "repository_path": null
@@ -2074,7 +2205,7 @@
     "result": {
       "content": [
         {
-          "text": "{\"next_offset\":null,\"tasks\":[{\"agent_profile_id\":null,\"agent_summary\":null,\"assignee\":\"agent\",\"category\":\"Feature\",\"checks_done\":0,\"checks_total\":0,\"commit_hash\":null,\"created_at\":\"<timestamp>\",\"details\":\"Public briefing\",\"document_count\":0,\"goal_id\":null,\"id\":\"<uuid-19>\",\"message_count\":0,\"position\":0,\"project_id\":\"<uuid-16>\",\"pull_request_number\":null,\"pull_request_url\":null,\"repository_branch\":null,\"status\":\"todo\",\"title\":\"Public task\",\"updated_at\":\"<timestamp>\"},{\"agent_profile_id\":\"<uuid-3>\",\"agent_summary\":\"Delivered\",\"assignee\":\"agent\",\"category\":\"Feature\",\"checks_done\":0,\"checks_total\":0,\"commit_hash\":\"<commit>\",\"created_at\":\"<timestamp>\",\"details\":\"\",\"document_count\":0,\"goal_id\":\"<uuid-17>\",\"id\":\"<uuid-2>\",\"message_count\":0,\"position\":0,\"project_id\":\"<uuid-16>\",\"pull_request_number\":1,\"pull_request_url\":\"https://github.com/example/repository/pull/1\",\"repository_branch\":\"test/contract\",\"status\":\"review\",\"title\":\"Lifecycle\",\"updated_at\":\"<timestamp>\"}],\"total\":2}",
+          "text": "{\"next_offset\":null,\"tasks\":[{\"agent_profile_id\":null,\"agent_summary\":null,\"area\":null,\"assignee\":\"agent\",\"category\":\"Feature\",\"checks_done\":0,\"checks_total\":0,\"commit_hash\":null,\"created_at\":\"<timestamp>\",\"details\":\"Public briefing\",\"document_count\":0,\"flow_stage_id\":null,\"goal_id\":null,\"id\":\"<uuid-20>\",\"message_count\":0,\"position\":0,\"project_id\":\"<uuid-17>\",\"pull_request_number\":null,\"pull_request_url\":null,\"repository_branch\":null,\"status\":\"todo\",\"title\":\"Public task\",\"updated_at\":\"<timestamp>\"},{\"agent_profile_id\":\"<uuid-3>\",\"agent_summary\":\"Delivered\",\"area\":null,\"assignee\":\"agent\",\"category\":\"Bug\",\"checks_done\":0,\"checks_total\":0,\"commit_hash\":\"<commit>\",\"created_at\":\"<timestamp>\",\"details\":\"\",\"document_count\":0,\"flow_stage_id\":\"<uuid-17>:approve\",\"goal_id\":\"<uuid-18>\",\"id\":\"<uuid-2>\",\"message_count\":0,\"position\":0,\"project_id\":\"<uuid-17>\",\"pull_request_number\":1,\"pull_request_url\":\"https://github.com/example/repository/pull/1\",\"repository_branch\":\"test/contract\",\"status\":\"review\",\"title\":\"Lifecycle\",\"updated_at\":\"<timestamp>\"}],\"total\":2}",
           "type": "text"
         }
       ],
@@ -2085,6 +2216,7 @@
           {
             "agent_profile_id": null,
             "agent_summary": null,
+            "area": null,
             "assignee": "agent",
             "category": "Feature",
             "checks_done": 0,
@@ -2093,11 +2225,12 @@
             "created_at": "<timestamp>",
             "details": "Public briefing",
             "document_count": 0,
+            "flow_stage_id": null,
             "goal_id": null,
-            "id": "<uuid-19>",
+            "id": "<uuid-20>",
             "message_count": 0,
             "position": 0,
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "pull_request_number": null,
             "pull_request_url": null,
             "repository_branch": null,
@@ -2108,19 +2241,21 @@
           {
             "agent_profile_id": "<uuid-3>",
             "agent_summary": "Delivered",
+            "area": null,
             "assignee": "agent",
-            "category": "Feature",
+            "category": "Bug",
             "checks_done": 0,
             "checks_total": 0,
             "commit_hash": "<commit>",
             "created_at": "<timestamp>",
             "details": "",
             "document_count": 0,
-            "goal_id": "<uuid-17>",
+            "flow_stage_id": "<uuid-17>:approve",
+            "goal_id": "<uuid-18>",
             "id": "<uuid-2>",
             "message_count": 0,
             "position": 0,
-            "project_id": "<uuid-16>",
+            "project_id": "<uuid-17>",
             "pull_request_number": 1,
             "pull_request_url": "https://github.com/example/repository/pull/1",
             "repository_branch": "test/contract",
@@ -2139,7 +2274,7 @@
     "result": {
       "content": [
         {
-          "text": "{\"events\":[{\"actor\":\"user\",\"agent_profile_id\":null,\"created_at\":\"<timestamp>\",\"id\":\"<uuid-20>\",\"kind\":\"created\",\"task_id\":\"<uuid-19>\",\"value\":null}],\"next_offset\":null,\"total\":1}",
+          "text": "{\"events\":[{\"actor\":\"user\",\"agent_profile_id\":null,\"created_at\":\"<timestamp>\",\"id\":\"<uuid-21>\",\"kind\":\"created\",\"task_id\":\"<uuid-20>\",\"value\":null}],\"next_offset\":null,\"total\":1}",
           "type": "text"
         }
       ],
@@ -2150,9 +2285,9 @@
             "actor": "user",
             "agent_profile_id": null,
             "created_at": "<timestamp>",
-            "id": "<uuid-20>",
+            "id": "<uuid-21>",
             "kind": "created",
-            "task_id": "<uuid-19>",
+            "task_id": "<uuid-20>",
             "value": null
           }
         ],
@@ -2199,7 +2334,7 @@
   },
   "rename-category": {
     "name": "Renamed",
-    "project_id": "<uuid-16>",
+    "project_id": "<uuid-17>",
     "task_count": 0
   },
   "retired-status": {
@@ -2218,19 +2353,21 @@
   "review-task": {
     "agent_profile_id": "<uuid-3>",
     "agent_summary": "Delivered",
+    "area": null,
     "assignee": "agent",
-    "category": "Feature",
+    "category": "Bug",
     "checks_done": 0,
     "checks_total": 0,
     "commit_hash": "<commit>",
     "created_at": "<timestamp>",
     "details": "",
     "document_count": 0,
-    "goal_id": "<uuid-17>",
+    "flow_stage_id": null,
+    "goal_id": "<uuid-18>",
     "id": "<uuid-2>",
     "message_count": 0,
     "position": 0,
-    "project_id": "<uuid-16>",
+    "project_id": "<uuid-17>",
     "pull_request_number": 1,
     "pull_request_url": "https://github.com/example/repository/pull/1",
     "repository_branch": "test/contract",
@@ -2264,19 +2401,21 @@
   "start-task": {
     "agent_profile_id": "<uuid-3>",
     "agent_summary": null,
+    "area": null,
     "assignee": "agent",
-    "category": "Feature",
+    "category": "Bug",
     "checks_done": 0,
     "checks_total": 0,
     "commit_hash": null,
     "created_at": "<timestamp>",
     "details": "",
     "document_count": 0,
-    "goal_id": "<uuid-17>",
+    "flow_stage_id": null,
+    "goal_id": "<uuid-18>",
     "id": "<uuid-2>",
     "message_count": 0,
     "position": 0,
-    "project_id": "<uuid-16>",
+    "project_id": "<uuid-17>",
     "pull_request_number": null,
     "pull_request_url": null,
     "repository_branch": null,
@@ -2302,9 +2441,9 @@
     "completed_at": null,
     "created_at": "<timestamp>",
     "description": "Synthetic",
-    "id": "<uuid-17>",
+    "id": "<uuid-18>",
     "name": "Renamed outcome",
-    "project_id": "<uuid-16>",
+    "project_id": "<uuid-17>",
     "target_date": null,
     "tasks_done": 0,
     "tasks_total": 0,
@@ -2320,7 +2459,7 @@
   },
   "update-project": {
     "created_at": "<timestamp>",
-    "id": "<uuid-18>",
+    "id": "<uuid-19>",
     "name": "Updated disposable",
     "notes_folder": null,
     "repository_path": null
@@ -2631,6 +2770,9 @@
                 "format": "uuid",
                 "type": "string"
               },
+              "area": {
+                "type": "string"
+              },
               "assignee": {
                 "enum": [
                   "user",
@@ -2884,11 +3026,18 @@
             "openWorldHint": false,
             "readOnlyHint": false
           },
-          "description": "Creates a task with optional context and delivery; by default assignee agent, status todo, category Feature. An idea that isn't ready goes in backlog.",
+          "description": "Creates a task with optional context and delivery; by default assignee agent, status todo, category Bug. An idea that isn't ready goes in backlog.",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
               "agent_summary": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "area": {
+                "description": "The part of the project the task is about, such as Sidebar or Agents, up to 80 characters. Reuse one of the areas in get_context; a new name joins the project's list. null removes it.",
                 "type": [
                   "string",
                   "null"
@@ -2984,6 +3133,13 @@
                   "null"
                 ]
               },
+              "area": {
+                "description": "The part of the project the task is about, such as Sidebar or Agents, up to 80 characters. Reuse one of the areas in get_context; a new name joins the project's list. null removes it.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "assignee": {
                 "enum": [
                   "user",
@@ -3061,6 +3217,44 @@
             "type": "object"
           },
           "name": "update_task"
+        },
+        {
+          "annotations": {
+            "destructiveHint": false,
+            "openWorldHint": false,
+            "readOnlyHint": false
+          },
+          "description": "Moves a task into a development stage from get_context.flow_stages. Also updates its board status. after_id must be in the same goal and stage. Execution remains external. Never move to a done stage unless asked.",
+          "inputSchema": {
+            "additionalProperties": false,
+            "properties": {
+              "after_id": {
+                "format": "uuid",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "project_id": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "stage_id": {
+                "type": "string"
+              },
+              "task_id": {
+                "format": "uuid",
+                "type": "string"
+              }
+            },
+            "required": [
+              "task_id",
+              "stage_id",
+              "project_id"
+            ],
+            "type": "object"
+          },
+          "name": "move_flow_task"
         },
         {
           "annotations": {

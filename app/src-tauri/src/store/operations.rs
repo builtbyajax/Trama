@@ -50,6 +50,9 @@ impl Store {
         actor: &str,
     ) -> Result<Category> {
         validate_actor(actor)?;
+        if categories::is_default_category(name) {
+            return Err("Default categories cannot be renamed.".into());
+        }
         let new_name = new_name.trim();
         if new_name.is_empty() || new_name.chars().count() > 80 {
             return Err("The category needs between 1 and 80 characters.".into());

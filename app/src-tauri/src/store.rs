@@ -1,9 +1,12 @@
 //! Shared SQLite core for the desktop app and the project-bound MCP process.
 mod agents;
+mod areas;
 pub mod backups;
 mod categories;
 mod conversation;
+mod flow;
 mod goals;
+pub use flow::FlowStage;
 mod migrations;
 mod operations;
 mod search;
@@ -23,10 +26,10 @@ use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
 pub type Result<T> = std::result::Result<T, String>;
 /// Latest database schema supported by this build, also advertised through MCP.
-pub const SCHEMA_VERSION: i64 = 14;
+pub const SCHEMA_VERSION: i64 = 15;
 /// In board order: Pendências, To do, Working, In review, then the Archive.
 pub const STATUSES: [&str; 5] = ["backlog", "todo", "inProgress", "review", "done"];
-const TASK_COLUMNS: &str = "t.id,t.project_id,t.title,t.details,t.category,t.assignee,t.status,t.position,t.agent_summary,t.repository_branch,t.commit_hash,t.pull_request_url,t.pull_request_number,t.created_at,t.updated_at,(SELECT COUNT(*) FROM task_checks c WHERE c.task_id=t.id),(SELECT COUNT(*) FROM task_checks c WHERE c.task_id=t.id AND c.is_complete=1),(SELECT COUNT(*) FROM task_messages m WHERE m.task_id=t.id),(SELECT COUNT(*) FROM task_documents d WHERE d.task_id=t.id),t.archived_at,t.goal_id,t.agent_profile_id";
+const TASK_COLUMNS: &str = "t.id,t.project_id,t.title,t.details,t.category,t.assignee,t.status,t.position,t.agent_summary,t.repository_branch,t.commit_hash,t.pull_request_url,t.pull_request_number,t.created_at,t.updated_at,(SELECT COUNT(*) FROM task_checks c WHERE c.task_id=t.id),(SELECT COUNT(*) FROM task_checks c WHERE c.task_id=t.id AND c.is_complete=1),(SELECT COUNT(*) FROM task_messages m WHERE m.task_id=t.id),(SELECT COUNT(*) FROM task_documents d WHERE d.task_id=t.id),t.archived_at,t.goal_id,t.agent_profile_id,t.area,t.flow_stage_id";
 fn sql<T>(r: rusqlite::Result<T>) -> Result<T> {
     r.map_err(|e| e.to_string())
 }
@@ -36,10 +39,10 @@ pub fn now() -> f64 {
         .unwrap_or_default()
         .as_secs_f64()
 }
-/// Suggestions every new project starts with; they can be deleted like any other category.
+/// Fixed categories every new project starts with.
 pub const DEFAULT_CATEGORIES: [&str; 12] = [
     "Feature",
-    "Fix",
+    "Bug",
     "Tests",
     "Validation",
     "Investigation",
@@ -102,6 +105,9 @@ pub struct Task {
     pub goal_id: Option<String>,
     /// The agent profile that has the task; with the agent and none, it is for any agent.
     pub agent_profile_id: Option<String>,
+    /// The part of the project the task is about, such as Sidebar; none shows it under "No area".
+    pub area: Option<String>,
+    pub flow_stage_id: Option<String>,
     pub checks_total: i64,
     pub checks_done: i64,
     pub message_count: i64,
@@ -126,6 +132,8 @@ pub struct TaskInput {
     pub goal_id: Option<String>,
     #[serde(default)]
     pub agent_profile_id: Option<String>,
+    #[serde(default)]
+    pub area: Option<String>,
 }
 /// A partial edit: omitted fields preserve the latest value; nullable delivery fields can be cleared.
 #[derive(Clone, Debug, Default, Deserialize)]
@@ -156,6 +164,8 @@ pub struct TaskPatch {
     pub goal_id: Option<Option<String>>,
     #[serde(default, deserialize_with = "nullable_patch")]
     pub agent_profile_id: Option<Option<String>>,
+    #[serde(default, deserialize_with = "nullable_patch")]
+    pub area: Option<Option<String>>,
 }
 impl From<TaskInput> for TaskPatch {
     fn from(input: TaskInput) -> Self {
@@ -168,6 +178,7 @@ impl From<TaskInput> for TaskPatch {
             status: Some(input.status),
             goal_id: Some(input.goal_id),
             agent_profile_id: Some(input.agent_profile_id),
+            area: Some(input.area),
             ..Default::default()
         }
     }
@@ -189,6 +200,9 @@ pub struct Goal {
     /// When the person concluded it; concluded goals leave the sidebar's list.
     pub completed_at: Option<f64>,
     pub created_at: f64,
+    /// The order the person gave the areas of this version in the board; areas not listed follow.
+    #[serde(default)]
+    pub area_order: Vec<String>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -212,7 +226,7 @@ pub struct Note {
 }
 /// Something that happened to a task, for its activity: `kind` is `created`, `status`,
 /// `assignee`, `category`, `title`, `details`, `summary`, `branch`, `commit`, `pullRequest`,
-/// `document`, `documentRemoved`, `goal`, `project` or `agentProfile` (the profile id, none for any agent), with the new value (the note's path for
+/// `document`, `documentRemoved`, `goal`, `area` (none when the task left its area), `project` or `agentProfile` (the profile id, none for any agent), with the new value (the note's path for
 /// documents, the goal's or project's name for those, none when the task left its goal). `actor` is absent for events recorded before the activity existed.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -251,6 +265,14 @@ pub struct Category {
     pub name: String,
     pub task_count: i64,
 }
+/// A part of the project, such as Sidebar or Agents, that tasks can be about.
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Area {
+    pub project_id: String,
+    pub name: String,
+    pub task_count: i64,
+}
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CategoryDeletion {
@@ -264,9 +286,11 @@ pub struct Snapshot {
     pub projects: Vec<Project>,
     pub tasks: Vec<Task>,
     pub categories: Vec<Category>,
+    pub areas: Vec<Area>,
     pub goals: Vec<Goal>,
     pub documents: Vec<Document>,
     pub agent_profiles: Vec<AgentProfile>,
+    pub flow_stages: Vec<FlowStage>,
 }
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -474,6 +498,7 @@ impl Store {
             for name in DEFAULT_CATEGORIES {
                 self.remember_category(&project.id, name)?;
             }
+            self.seed_flow_stages(&project.id)?;
             Ok(project)
         })
     }
@@ -494,9 +519,11 @@ impl Store {
             projects: self.projects()?,
             tasks: self.tasks(None)?,
             categories: self.categories()?,
+            areas: self.areas()?,
             goals: self.goals(None)?,
             documents: self.documents(None)?,
             agent_profiles: self.agent_profiles()?,
+            flow_stages: self.flow_stages(None)?,
         })
     }
 }
@@ -516,6 +543,7 @@ impl From<&Task> for TaskInput {
             pull_request_number: t.pull_request_number,
             goal_id: t.goal_id.clone(),
             agent_profile_id: t.agent_profile_id.clone(),
+            area: t.area.clone(),
         }
     }
 }
@@ -561,6 +589,8 @@ fn map_task(r: &Row) -> rusqlite::Result<Task> {
         archived_at: r.get(19)?,
         goal_id: r.get(20)?,
         agent_profile_id: r.get(21)?,
+        area: r.get(22)?,
+        flow_stage_id: r.get(23)?,
     })
 }
 pub(crate) fn fold(text: &str) -> String {

@@ -8,7 +8,7 @@ use trama_lib::{
     store::{Store, SCHEMA_VERSION},
 };
 
-const FIXTURES: [&str; 13] = [
+const FIXTURES: [&str; 14] = [
     include_str!("fixtures/schema-v1.sql"),
     include_str!("fixtures/schema-v2.sql"),
     include_str!("fixtures/schema-v3.sql"),
@@ -22,6 +22,7 @@ const FIXTURES: [&str; 13] = [
     include_str!("fixtures/schema-v11.sql"),
     include_str!("fixtures/schema-v12.sql"),
     include_str!("fixtures/schema-v13.sql"),
+    include_str!("fixtures/schema-v14.sql"),
 ];
 const V11: &str = include_str!("fixtures/schema-v11.sql");
 
@@ -343,9 +344,12 @@ fn empty_database_has_latest_schema_and_foreign_keys() {
         ),
         [
             "agent_profiles",
+            "flow_stages",
+            "goal_areas",
             "goals",
             "projects",
             "settings",
+            "task_areas",
             "task_categories",
             "task_checks",
             "task_documents",
@@ -736,4 +740,49 @@ fn goals_take_their_version_from_the_name_and_keep_the_name() {
         ]
     );
     assert!(strings(&store.db, "PRAGMA integrity_check") == ["ok"]);
+}
+
+#[test]
+fn fix_categories_merge_into_bug_without_changing_task_history() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("categories.sqlite");
+    let db = Connection::open(&path).unwrap();
+    db.execute_batch(include_str!("fixtures/schema-v14.sql"))
+        .unwrap();
+    db.execute_batch("INSERT INTO projects(id,name,color,created_at) VALUES('rename','Rename',0,1);
+INSERT INTO task_categories(project_id,name) VALUES('rename','Fix'),('rename','Bug'),('rename','Custom');
+INSERT INTO tasks(id,project_id,title,category,assignee,status,position,created_at,updated_at) VALUES('fix','rename','Keep this task','Fix','agent','review',3,10,20);
+INSERT INTO task_messages(id,task_id,author,body,created_at) VALUES('fix-message','fix','agent','Keep this message',15);
+").unwrap();
+    drop(db);
+    let store = Store::open(&path).unwrap();
+    assert_eq!(
+        strings(
+            &store.db,
+            "SELECT name FROM task_categories WHERE project_id='rename' ORDER BY name"
+        ),
+        ["Bug", "Custom"]
+    );
+    assert_eq!(strings(&store.db, "SELECT title||':'||category||':'||assignee||':'||status||':'||position||':'||created_at||':'||updated_at FROM tasks WHERE id='fix'"), ["Keep this task:Bug:agent:review:3:10.0:20.0"]);
+    assert_eq!(
+        strings(
+            &store.db,
+            "SELECT body FROM task_messages WHERE task_id='fix'"
+        ),
+        ["Keep this message"]
+    );
+    assert_eq!(store.default_category("rename").unwrap(), "Bug");
+    let stages = store.flow_stages(Some("rename")).unwrap();
+    assert_eq!(
+        stages
+            .iter()
+            .map(|stage| stage.status.as_str())
+            .collect::<Vec<_>>(),
+        ["todo", "inProgress", "review", "done"]
+    );
+    assert_eq!(
+        store.tasks(Some("rename")).unwrap()[0].title,
+        "Keep this task"
+    );
+    assert!(strings(&store.db, "PRAGMA foreign_key_check").is_empty());
 }

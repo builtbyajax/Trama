@@ -83,7 +83,7 @@ pub fn tools(workspace: bool) -> Vec<Value> {
         false,
     );
     add("delete_category","Deletes a category; replacement is required when it has tasks. Logs the change in the activity.",json!({"name":text,"replacement":nullable}),vec!["name"],true,false,true);
-    add("list_tasks","Lists the project's tasks in board order: Pendências (backlog), To do, Working, In review, then the Archive (done), each column top to bottom. Filter by status to leave the Archive out. Paginated with limit/offset (at most 200).",json!({"status":status,"category":text,"assignee":assignee,"agent_profile_id":{"type":"string","format":"uuid","description":"Only tasks with that agent profile; your own is in get_context."},"goal_id":{"type":"string","format":"uuid"},"limit":limit,"offset":offset}),vec![],true,true,false);
+    add("list_tasks","Lists the project's tasks in board order: Pendências (backlog), To do, Working, In review, then the Archive (done), each column top to bottom. Filter by status to leave the Archive out. Paginated with limit/offset (at most 200).",json!({"status":status,"category":text,"area":text,"assignee":assignee,"agent_profile_id":{"type":"string","format":"uuid","description":"Only tasks with that agent profile; your own is in get_context."},"goal_id":{"type":"string","format":"uuid"},"limit":limit,"offset":offset}),vec![],true,true,false);
     add("list_goals","Lists the project's goals in the person's order, with their version and progress (done tasks over all its tasks). Concluded goals have completed_at.",json!({}),vec![],true,true,false);
     let date =
         json!({"type":["string","null"],"description":"A day, YYYY-MM-DD; null removes it."});
@@ -110,11 +110,13 @@ pub fn tools(workspace: bool) -> Vec<Value> {
     add("get_task","Reads a task: Markdown context, category, assignee, position, counts and delivery metadata.",json!({"task_id":uuid}),vec!["task_id"],true,true,false);
     add("get_task_details","Reads the full task, public messages, checklist and event history. Leaves out private annotations.",json!({"task_id":uuid}),vec!["task_id"],true,true,false);
     let goal_ref = json!({"type":["string","null"],"format":"uuid","description":"A goal of the same project (list_goals); null takes the task out of its goal."});
-    let task_fields = json!({"goal_id":goal_ref,"title":text,"details":text,"category":text,"assignee":assignee,"status":status,"agent_summary":nullable,"repository_branch":{"type":["string","null"],"description":"Existing local branch in the project's repository where the task is worked on. Trama doesn't create branches; null removes it."},"commit_hash":nullable,"pull_request_url":nullable,"pull_request_number":{"type":["integer","null"],"minimum":1}});
-    add("create_task","Creates a task with optional context and delivery; by default assignee agent, status todo, category Feature. An idea that isn't ready goes in backlog.",task_fields.clone(),vec!["title"],true,false,false);
+    let area = json!({"type":["string","null"],"description":"The part of the project the task is about, such as Sidebar or Agents, up to 80 characters. Reuse one of the areas in get_context; a new name joins the project's list. null removes it."});
+    let task_fields = json!({"goal_id":goal_ref,"title":text,"details":text,"category":text,"area":area,"assignee":assignee,"status":status,"agent_summary":nullable,"repository_branch":{"type":["string","null"],"description":"Existing local branch in the project's repository where the task is worked on. Trama doesn't create branches; null removes it."},"commit_hash":nullable,"pull_request_url":nullable,"pull_request_number":{"type":["integer","null"],"minimum":1}});
+    add("create_task","Creates a task with optional context and delivery; by default assignee agent, status todo, category Bug. An idea that isn't ready goes in backlog.",task_fields.clone(),vec!["title"],true,false,false);
     let mut patch = task_fields;
     patch["task_id"] = uuid.clone();
     add("update_task","Edits only the fields sent, without overwriting concurrent edits to other fields. null clears optional metadata. Deliveries are references; they don't run Git.",patch,vec!["task_id"],true,false,false);
+    add("move_flow_task","Moves a task into a development stage from get_context.flow_stages. Also updates its board status. after_id must be in the same goal and stage. Execution remains external. Never move to a done stage unless asked.",json!({"task_id":uuid,"stage_id":{"type":"string"},"after_id":{"type":["string","null"],"format":"uuid"}}),vec!["task_id","stage_id"],true,false,false);
     add("move_task","Moves a task to a status and position; after_id is the card before it, null puts it at the top. done concludes it and takes it to the Archive.",json!({"task_id":uuid,"status":status,"after_id":{"type":["string","null"],"format":"uuid"}}),vec!["task_id","status"],true,false,false);
     add(
         "delete_task",
