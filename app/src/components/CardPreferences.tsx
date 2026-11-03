@@ -8,6 +8,7 @@ import {
 import { t } from "../lib/i18n";
 import type { Task } from "../lib/types";
 import { Icon, type IconName } from "./Icon";
+import { Segmented } from "./Segmented";
 import { TaskCardContent } from "./TaskCard";
 
 const groups: {
@@ -67,32 +68,28 @@ export function CardPreferences({
     messageCount: 0,
     documentCount: 2,
   }));
+  const preset = (
+    Object.keys(cardPresets) as (keyof typeof cardPresets)[]
+  ).find((key) =>
+    (Object.keys(fields) as (keyof CardFields)[]).every(
+      (field) => fields[field] === cardPresets[key][field],
+    ),
+  );
   return (
     <div className="card-preferences">
-      <div
+      <Segmented<keyof typeof cardPresets | "custom">
         className="card-preset-pills"
-        role="group"
-        aria-label={t("Card presets")}
-      >
-        {(Object.keys(cardPresets) as (keyof typeof cardPresets)[]).map(
-          (key) => (
-            <button
-              type="button"
-              key={key}
-              aria-pressed={(Object.keys(fields) as (keyof CardFields)[]).every(
-                (field) => fields[field] === cardPresets[key][field],
-              )}
-              onClick={() => onChange({ ...cardPresets[key] })}
-            >
-              {key === "compact"
-                ? t("Compact")
-                : key === "development"
-                  ? t("Development")
-                  : t("Review")}
-            </button>
-          ),
-        )}
-      </div>
+        label={t("Card presets")}
+        value={preset ?? "custom"}
+        onChange={(key) => {
+          if (key !== "custom") onChange({ ...cardPresets[key] });
+        }}
+        options={[
+          { value: "compact", label: t("Compact") },
+          { value: "development", label: t("Development") },
+          { value: "review", label: t("Review") },
+        ]}
+      />
       <div className="card-fields-layout">
         <div className="card-field-groups">
           {groups.map((group) => (

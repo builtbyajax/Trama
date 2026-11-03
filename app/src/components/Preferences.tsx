@@ -16,15 +16,13 @@ import { workspaceName } from "./Workspaces";
 import { ProjectMark } from "./ProjectMark";
 import { Segmented } from "./Segmented";
 import { language, languages, setLanguage, t } from "../lib/i18n";
-import { keycaps, shortcuts } from "../lib/shortcuts";
 import type { AppUpdater } from "../hooks/useAppUpdater";
 
 export type PreferencesSection =
-  "general" | "board" | "cards" | "projects" | "agent" | "updates";
+  "general" | "cards" | "projects" | "agent" | "updates";
 
 const sections: { id: PreferencesSection; icon: IconName }[] = [
   { id: "general", icon: "gear" },
-  { id: "board", icon: "board" },
   { id: "cards", icon: "board" },
   { id: "projects", icon: "folder" },
   { id: "agent", icon: "terminal" },
@@ -36,13 +34,11 @@ const sectionTitle = (section: PreferencesSection) =>
     ? t("General")
     : section === "cards"
       ? t("Task cards")
-      : section === "board"
-        ? t("Board")
-        : section === "projects"
-          ? t("Projects")
-          : section === "agent"
-            ? t("Agent and MCP")
-            : t("Updates");
+      : section === "projects"
+        ? t("Projects")
+        : section === "agent"
+          ? t("Agent and MCP")
+          : t("Updates");
 
 /** Takes the sidebar's place while Preferences is open, like the sections of macOS Settings. */
 export function PreferencesNav({
@@ -131,13 +127,11 @@ export function Preferences({
   const lead =
     section === "general"
       ? t("The language and where your data lives.")
-      : section === "board"
-        ? t("Applies to the board of every project and goal.")
-        : section === "projects"
-          ? t("The projects of the open workspace, in sidebar order.")
-          : section === "agent"
-            ? t("How Claude Code, Codex and other agents reach Trama.")
-            : t("Installed version: {0}.", [updater.installedVersion ?? "—"]);
+      : section === "projects"
+        ? t("The projects of the open workspace, in sidebar order.")
+        : section === "agent"
+          ? t("How Claude Code, Codex and other agents reach Trama.")
+          : t("Installed version: {0}.", [updater.installedVersion ?? "—"]);
   return (
     <div className="page scroll">
       <div className="page-inner narrow preferences">
@@ -191,28 +185,6 @@ export function Preferences({
               copyButton={copyButton}
               fail={fail}
             />
-          </>
-        ) : section === "board" ? (
-          <>
-            <section className="settings-group">
-              <div className="settings-row">
-                <div className="settings-text">
-                  <span>{t("Switch with the shortcut")}</span>
-                  <span className="muted small">
-                    {t(
-                      "Works anywhere in Trama, and opens the board when a project is open.",
-                    )}
-                  </span>
-                </div>
-                <span className="keycaps">
-                  {keycaps(shortcuts.boardView).map((cap) => (
-                    <kbd key={cap} className="keycap">
-                      {cap}
-                    </kbd>
-                  ))}
-                </span>
-              </div>
-            </section>
           </>
         ) : section === "projects" ? (
           <section className="settings-group">

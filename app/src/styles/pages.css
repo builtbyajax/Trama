@@ -1272,30 +1272,8 @@ button.holder:hover {
 }
 
 .card-preset-pills {
-  display: flex;
-  flex-wrap: wrap;
   width: fit-content;
-  gap: 3px;
-  padding: 3px;
-  margin-bottom: 28px;
-  border-radius: 999px;
-  background: var(--control);
-}
-.card-preset-pills button {
-  padding: 6px 12px;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--ink-3);
-  font-size: 12px;
-}
-.card-preset-pills button:hover {
-  background: var(--control-hover);
-  color: var(--ink);
-}
-.card-preset-pills button[aria-pressed="true"] {
-  background: var(--control-active);
-  color: var(--ink);
+  margin-bottom: 18px;
 }
 .card-fields-layout {
   display: grid;
@@ -1304,11 +1282,11 @@ button.holder:hover {
   align-items: start;
 }
 .card-field-group {
-  margin-bottom: 24px;
+  margin-bottom: 16px;
 }
 .card-field-group h2,
 .card-fields-preview h2 {
-  margin: 0 0 10px;
+  margin: 0 0 6px;
   color: var(--ink-3);
   font-size: 10px;
   font-weight: 600;
@@ -1319,7 +1297,7 @@ button.holder:hover {
   display: flex;
   align-items: center;
   gap: 10px;
-  min-height: 40px;
+  min-height: 34px;
   color: var(--ink-2);
 }
 .card-field-toggle:hover {
@@ -1340,6 +1318,9 @@ button.holder:hover {
   border-radius: 999px;
   background: var(--control-active);
   position: relative;
+  transition:
+    background-color 180ms ease,
+    transform 120ms ease;
 }
 .card-field-toggle input[type="checkbox"]::before {
   content: "";
@@ -1350,6 +1331,19 @@ button.holder:hover {
   height: 11px;
   border-radius: 50%;
   background: var(--ink-3);
+  transition:
+    transform 260ms cubic-bezier(0.2, 0.85, 0.25, 1),
+    width 160ms ease,
+    background-color 180ms ease;
+}
+.card-field-toggle input[type="checkbox"]:active {
+  transform: scale(0.97);
+}
+.card-field-toggle input[type="checkbox"]:active::before {
+  width: 14px;
+}
+.card-field-toggle input[type="checkbox"]:checked:active::before {
+  transform: translateX(8px);
 }
 .card-field-toggle input[type="checkbox"]:checked {
   background: var(--accent);
@@ -1397,4 +1391,11 @@ button.holder:hover {
 }
 .preferences .button:not(:focus-visible) {
   box-shadow: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card-field-toggle input[type="checkbox"],
+  .card-field-toggle input[type="checkbox"]::before {
+    transition: none;
+  }
 }
