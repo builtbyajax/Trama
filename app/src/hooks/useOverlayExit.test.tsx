@@ -91,3 +91,28 @@ it("removes an old exit when the same menu reopens quickly", async () => {
   expect(document.querySelector(".overlay-exit")).toBeNull();
   expect(document.getElementById("live-menu")).not.toBeNull();
 });
+it("removes exit scrollbars without changing the content width or scroll position", async () => {
+  const { rerender } = render(<Example open />);
+  const source = document.getElementById("live-menu")!;
+  Object.assign(source.style, {
+    overflowY: "scroll",
+    paddingRight: "12px",
+    paddingBottom: "8px",
+  });
+  Object.defineProperties(source, {
+    offsetWidth: { value: 200 },
+    clientWidth: { value: 192 },
+    offsetHeight: { value: 100 },
+    clientHeight: { value: 100 },
+  });
+  source.scrollTop = 41;
+  rerender(<Example open={false} />);
+  await flush();
+  const copy = document.querySelector<HTMLElement>(".overlay-exit .test-menu")!;
+  expect(copy.style.overflow).toBe("hidden");
+  expect(copy.style.paddingRight).toBe("20px");
+  expect(copy.style.paddingBottom).toBe("8px");
+  expect(copy.scrollTop).toBe(41);
+  finish();
+  await flush();
+});

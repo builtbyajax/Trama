@@ -16,6 +16,57 @@ function exitOverlay(source: HTMLElement) {
   if (modal && !source.open) return;
   const opacity = getComputedStyle(source).opacity;
   const copy = source.cloneNode(true) as HTMLElement;
+  const originalNodes = [source, ...source.querySelectorAll<HTMLElement>("*")];
+  const copiedNodes = [copy, ...copy.querySelectorAll<HTMLElement>("*")];
+  const scrollPositions = originalNodes.flatMap((node, index) =>
+    node.scrollTop || node.scrollLeft
+      ? [
+          {
+            node: copiedNodes[index],
+            top: node.scrollTop,
+            left: node.scrollLeft,
+          },
+        ]
+      : [],
+  );
+  if (modal) {
+    // Preserve the laid-out panels, including a constrained/scrolled modal body.
+    originalNodes.forEach((node, index) => {
+      if (!node.matches(".modal-head, .modal-form, .modal-body, .modal-footer"))
+        return;
+      const bounds = node.getBoundingClientRect();
+      Object.assign(copiedNodes[index].style, {
+        width: `${bounds.width}px`,
+        height: `${bounds.height}px`,
+        flex: "none",
+      });
+    });
+  }
+  // The exit is a still image: keep its scroll offset, but no live scrollbar.
+  originalNodes.forEach((node, index) => {
+    const style = getComputedStyle(node);
+    if (!/(auto|scroll)/.test(`${style.overflowX} ${style.overflowY}`)) return;
+    const verticalGutter = Math.max(
+      0,
+      node.offsetWidth -
+        node.clientWidth -
+        (parseFloat(style.borderLeftWidth) || 0) -
+        (parseFloat(style.borderRightWidth) || 0),
+    );
+    const horizontalGutter = Math.max(
+      0,
+      node.offsetHeight -
+        node.clientHeight -
+        (parseFloat(style.borderTopWidth) || 0) -
+        (parseFloat(style.borderBottomWidth) || 0),
+    );
+    Object.assign(copiedNodes[index].style, {
+      overflow: "hidden",
+      scrollbarGutter: "auto",
+      paddingRight: `${(parseFloat(style.paddingRight) || 0) + verticalGutter}px`,
+      paddingBottom: `${(parseFloat(style.paddingBottom) || 0) + horizontalGutter}px`,
+    });
+  });
   if (modal) copy.removeAttribute("open");
   copy
     .querySelectorAll("[data-overlay-motion]")
@@ -65,6 +116,10 @@ function exitOverlay(source: HTMLElement) {
     leaving.add(item);
     document.body.append(ghost);
     ghost.showPopover?.();
+    for (const position of scrollPositions) {
+      position.node.scrollTop = position.top;
+      position.node.scrollLeft = position.left;
+    }
     const timing = {
       duration: 140,
       easing: "ease-in",
