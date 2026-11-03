@@ -26,7 +26,7 @@ use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
 pub type Result<T> = std::result::Result<T, String>;
 /// Latest database schema supported by this build, also advertised through MCP.
-pub const SCHEMA_VERSION: i64 = 15;
+pub const SCHEMA_VERSION: i64 = 16;
 /// In board order: Pendências, To do, Working, In review, then the Archive.
 pub const STATUSES: [&str; 5] = ["backlog", "todo", "inProgress", "review", "done"];
 const TASK_COLUMNS: &str = "t.id,t.project_id,t.title,t.details,t.category,t.assignee,t.status,t.position,t.agent_summary,t.repository_branch,t.commit_hash,t.pull_request_url,t.pull_request_number,t.created_at,t.updated_at,(SELECT COUNT(*) FROM task_checks c WHERE c.task_id=t.id),(SELECT COUNT(*) FROM task_checks c WHERE c.task_id=t.id AND c.is_complete=1),(SELECT COUNT(*) FROM task_messages m WHERE m.task_id=t.id),(SELECT COUNT(*) FROM task_documents d WHERE d.task_id=t.id),t.archived_at,t.goal_id,t.agent_profile_id,t.area,t.flow_stage_id";
@@ -56,6 +56,30 @@ pub const DEFAULT_CATEGORIES: [&str; 12] = [
 ];
 /// Size of the project palette in the app.
 pub const PROJECT_COLORS: i64 = 12;
+/// Persisted project and workspace appearance symbols; keep in sync with `projectIcons` in the UI.
+pub const PROJECT_ICONS: [&str; 18] = [
+    "folder",
+    "appWindow",
+    "globe",
+    "mobile",
+    "terminal",
+    "code",
+    "database",
+    "server",
+    "bot",
+    "route",
+    "layers",
+    "package",
+    "briefcase",
+    "users",
+    "lightbulb",
+    "flask",
+    "compass",
+    "book",
+];
+pub(crate) fn is_project_icon(icon: &str) -> bool {
+    PROJECT_ICONS.contains(&icon)
+}
 pub fn id() -> String {
     uuid::Uuid::new_v4().to_string().to_uppercase()
 }
@@ -439,11 +463,11 @@ impl Store {
         if color.is_some_and(|c| !(0..PROJECT_COLORS).contains(&c)) {
             return Err("Invalid project color.".into());
         }
-        if icon.as_ref().is_some_and(|icon| {
-            icon.as_ref().is_some_and(|i| {
-                i.is_empty() || i.len() > 32 || !i.chars().all(|c| c.is_ascii_alphanumeric())
-            })
-        }) {
+        if icon
+            .as_ref()
+            .and_then(Option::as_ref)
+            .is_some_and(|i| !is_project_icon(i))
+        {
             return Err("Invalid project icon.".into());
         }
         self.write(|| {

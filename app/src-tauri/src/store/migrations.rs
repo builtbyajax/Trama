@@ -20,7 +20,7 @@ pub(super) fn check_version(db: &Connection) -> Result<i64> {
 pub(super) fn migrate(tx: &Transaction) -> Result<()> {
     let version = check_version(tx)?;
     let steps: [fn(&Transaction) -> Result<()>; LATEST as usize] = [
-        v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15,
+        v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16,
     ];
     for step in &steps[version as usize..] {
         step(tx)?;
@@ -316,6 +316,17 @@ DELETE FROM task_categories WHERE name='Fix' COLLATE NOCASE;"))?;
         flow::seed(tx, &project)?;
     }
     sql(tx.execute_batch("PRAGMA user_version=15;"))?;
+    Ok(())
+}
+
+fn v16(tx: &Transaction) -> Result<()> {
+    // Removed appearance symbols now return to the workspace or project's name initial.
+    let icons = PROJECT_ICONS.join("','");
+    sql(tx.execute_batch(&format!(
+        "UPDATE projects SET icon=NULL WHERE icon IS NOT NULL AND icon NOT IN ('{icons}');
+DELETE FROM settings WHERE key='workspace.icon' AND value NOT IN ('{icons}');
+PRAGMA user_version=16;"
+    )))?;
     Ok(())
 }
 

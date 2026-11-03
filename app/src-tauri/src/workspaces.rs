@@ -3,7 +3,7 @@
 //! A workspace Trama creates gets a folder of its own, `Workspaces/<id>/workspace.sqlite`, which
 //! also holds its backups; a file opened from elsewhere stays where it is. Names live only in the
 //! list, so renaming touches no file. Color and icon live in the database, so they travel with it.
-use crate::store::{Result, Store};
+use crate::store::{is_project_icon, Result, Store};
 use rusqlite::{params, Connection, OpenFlags, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -88,10 +88,17 @@ fn look(path: &Path) -> (Option<i64>, Option<String>) {
         .ok()
         .flatten()
     };
-    (read(COLOR).and_then(|v| v.parse().ok()), read(ICON))
+    (
+        read(COLOR).and_then(|v| v.parse().ok()),
+        read(ICON).filter(|icon| is_project_icon(icon)),
+    )
 }
-fn clean_icon(icon: Option<&str>) -> Option<&str> {
-    icon.map(str::trim).filter(|i| !i.is_empty())
+fn clean_icon(icon: Option<&str>) -> Result<Option<&str>> {
+    let icon = icon.map(str::trim).filter(|i| !i.is_empty());
+    if icon.is_some_and(|i| !is_project_icon(i)) {
+        return Err("Invalid workspace icon.".into());
+    }
+    Ok(icon)
 }
 
 impl Store {
@@ -99,7 +106,7 @@ impl Store {
     fn set_look(&self, color: Option<i64>, icon: Option<&str>) -> Result<()> {
         for (key, value) in [
             (COLOR, color.map(|c| c.to_string())),
-            (ICON, clean_icon(icon).map(String::from)),
+            (ICON, clean_icon(icon)?.map(String::from)),
         ] {
             match value {
                 Some(value) => self.db.execute(

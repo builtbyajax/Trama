@@ -12,12 +12,7 @@ import { Field } from "./Field";
 import { Icon } from "./Icon";
 import { ColorPicker } from "./ColorPicker";
 import { projectHues } from "./Sidebar";
-import {
-  initialOf,
-  projectIcons,
-  legacyProjectIcons,
-  ProjectMark,
-} from "./ProjectMark";
+import { initialOf, projectIcons, ProjectMark } from "./ProjectMark";
 
 export function AppearancePicker({
   name,
@@ -45,9 +40,7 @@ export function AppearancePicker({
     maxHeight: 430,
     align: "end",
   });
-  const selected = [...projectIcons, ...legacyProjectIcons].find(
-    (item) => item.name === icon,
-  );
+  const selected = projectIcons.find((item) => item.name === icon);
   const choose = (value: string | null) => {
     onIcon(value);
   };

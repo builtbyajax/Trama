@@ -13,7 +13,7 @@ import { Field } from "./Field";
 import { Icon, type IconName } from "./Icon";
 import { Modal } from "./Modal";
 import { AppearancePicker } from "./AppearancePicker";
-import { initialOf, projectIcons, legacyProjectIcons } from "./ProjectMark";
+import { initialOf, projectIcons } from "./ProjectMark";
 import { ContextMenu, projectHues, type MenuItem } from "./Sidebar";
 import { t } from "../lib/i18n";
 
@@ -32,9 +32,7 @@ export const needsName = (path: string, list: Workspaces | null) =>
   /(^|[\\/])workspace\.sqlite$/.test(path) &&
   !list?.workspaces.some((w) => w.path === path);
 
-const known = new Set<string>(
-  [...projectIcons, ...legacyProjectIcons].map((icon) => icon.name),
-);
+const known = new Set<string>(projectIcons.map((icon) => icon.name));
 const hueOf = (color: number) => projectHues[color % projectHues.length];
 
 /**
