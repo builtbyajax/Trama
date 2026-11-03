@@ -9,6 +9,9 @@ export const ptBR = {
   "Accent color": "Cor de destaque",
   "Use initial": "Usar inicial",
   "Search icons": "Buscar ícones",
+  "Tasks stay in Backlog without a custom stage.":
+    "As tarefas continuam em Pendências, sem uma etapa personalizada.",
+  "Delete|stage": "Excluir",
   "Folders · optional": "Pastas · opcional",
   "Local repository": "Repositório local",
   "Repository path": "Caminho do repositório",
@@ -1281,6 +1284,8 @@ export const ptBR = {
   "New stage": "Nova etapa",
   "Delete stage “{0}”": "Excluir etapa “{0}”",
   "Move its {0} tasks to": "Mover as {0} tarefas para",
+  "Move 1 task to": "Mover 1 tarefa para",
+  "Move {0} tasks to": "Mover {0} tarefas para",
   "Move its task to": "Mover a tarefa para",
   "The stage has no tasks. Its column leaves the board.":
     "A etapa não tem tarefas. A coluna dela sai do quadro.",

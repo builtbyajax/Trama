@@ -130,9 +130,10 @@ impl Store {
         self.write(|| {
             let stage = self.flow_stage(project, stage)?;
             let alternatives = self.flow_stages(Some(project))?;
-            if !alternatives
-                .iter()
-                .any(|s| s.id != stage.id && s.status == stage.status)
+            if stage.status != "backlog"
+                && !alternatives
+                    .iter()
+                    .any(|s| s.id != stage.id && s.status == stage.status)
             {
                 return Err("Keep at least one stage for each board status.".into());
             }

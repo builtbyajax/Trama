@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import {
   deleteFlowStage,
   errorMessage,
@@ -123,7 +123,7 @@ export function StageTools({
     });
   }
   function askDelete(stage: FlowStage) {
-    if (siblings(stage).length < 2) {
+    if (stage.status !== "backlog" && siblings(stage).length < 2) {
       notify(t("Every status needs at least one stage."), true);
       onTool(null);
     } else onTool({ kind: "delete", stage });
@@ -173,7 +173,9 @@ export function StageTools({
     );
     return (
       <ContextMenu
-        x={rect.left}
+        x={rect.right}
+        align="end"
+        className="stage-menu"
         y={rect.bottom + 4}
         label={stageName(stage)}
         anchor={{ current: trigger }}
@@ -368,7 +370,7 @@ function StageDelete({
       className="stage-name-modal"
     >
       <div className="modal-body">
-        {count ? (
+        {count && others.length > 0 ? (
           <Field label={moveTo(count)}>
             {({ id, labelId }) => (
               <Select
@@ -386,7 +388,9 @@ function StageDelete({
           </Field>
         ) : (
           <p className="modal-text">
-            {t("The stage has no tasks. Its column leaves the board.")}
+            {count
+              ? t("Tasks stay in Backlog without a custom stage.")
+              : t("The stage has no tasks. Its column leaves the board.")}
           </p>
         )}
       </div>
@@ -401,7 +405,7 @@ function StageDelete({
           disabled={busy}
           aria-busy={busy}
           data-autofocus
-          onClick={() => onDelete(count ? target : null)}
+          onClick={() => onDelete(count && others.length ? target : null)}
         >
           {t("Delete stage")}
         </button>
@@ -416,7 +420,7 @@ function StageDelete({
  */
 function FlowEditor({
   ordered,
-  busy,
+  busy: saving,
   held,
   onClose,
   onRename,
@@ -433,6 +437,72 @@ function FlowEditor({
   onAdd: (status: TaskStatus) => Promise<FlowStage | null>;
   onDelete: (stage: FlowStage, target: string | null) => Promise<boolean>;
 }) {
+  const body = useRef<HTMLDivElement>(null);
+  const [removing, setRemoving] = useState<string | null>(null);
+  const busy = saving || removing !== null;
+  const seen = useRef<Set<string> | null>(null);
+  useLayoutEffect(() => {
+    const previous = seen.current;
+    seen.current = new Set(ordered.map((stage) => stage.id));
+    if (
+      !previous ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+    const rows = body.current?.querySelectorAll<HTMLElement>("[data-stage-id]");
+    rows?.forEach((row) => {
+      if (previous.has(row.dataset.stageId!)) return;
+      row.animate(
+        [
+          { height: "0px", opacity: 0, marginBottom: "-4px" },
+          {
+            height: `${row.getBoundingClientRect().height}px`,
+            opacity: 1,
+            marginBottom: "0px",
+          },
+        ],
+        { duration: 280, easing: "cubic-bezier(.22, 1, .36, 1)" },
+      );
+    });
+  }, [ordered]);
+  async function removeStage(stage: FlowStage, target: string | null) {
+    if (busy) return false;
+    setRemoving(stage.id);
+    const item = [
+      ...(body.current?.querySelectorAll<HTMLElement>("[data-stage-id]") ?? []),
+    ].find((node) => node.dataset.stageId === stage.id);
+    let animation: Animation | undefined;
+    let deleted = false;
+    try {
+      if (
+        item &&
+        !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        animation = item.animate(
+          [
+            {
+              height: `${item.getBoundingClientRect().height}px`,
+              opacity: 1,
+              marginBottom: "0px",
+            },
+            { height: "0px", opacity: 0, marginBottom: "-4px" },
+          ],
+          {
+            duration: 240,
+            easing: "cubic-bezier(.4, 0, .2, 1)",
+            fill: "forwards",
+          },
+        );
+        await animation.finished;
+      }
+      deleted = await onDelete(stage, target);
+      return deleted;
+    } finally {
+      // Keep the collapsed frame until React unmounts the deleted row.
+      if (!deleted) animation?.cancel();
+      setRemoving(null);
+    }
+  }
   const [fresh, setFresh] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<{
     id: string;
@@ -451,7 +521,7 @@ function FlowEditor({
   const mini = count <= 12;
   return (
     <Modal title={t("Project flow")} onClose={onClose} className="flow-modal">
-      <div className="modal-body flow-editor">
+      <div ref={body} className="modal-body flow-editor">
         <div className="flow-editor-stages">
           <p className="flow-editor-lead">
             {t(
@@ -476,7 +546,11 @@ function FlowEditor({
                   const name = stageName(stage);
                   const open = confirming?.id === stage.id;
                   return (
-                    <div key={stage.id} className="flow-editor-item">
+                    <div
+                      key={stage.id}
+                      data-stage-id={stage.id}
+                      className="flow-editor-item"
+                    >
                       <div className="flow-editor-row">
                         <input
                           // A rename saved elsewhere refreshes the field.
@@ -536,11 +610,13 @@ function FlowEditor({
                             className="icon-button small danger-hover"
                             aria-label={t("Delete {0}", [name])}
                             data-tooltip={
-                              list.length < 2
+                              list.length < 2 && status !== "backlog"
                                 ? t("Every status needs at least one stage.")
                                 : undefined
                             }
-                            disabled={busy || list.length < 2}
+                            disabled={
+                              busy || (list.length < 2 && status !== "backlog")
+                            }
                             onClick={() => {
                               const other = list.find(
                                 (item) => item !== stage,
@@ -548,9 +624,9 @@ function FlowEditor({
                               if (tasks)
                                 setConfirming({
                                   id: stage.id,
-                                  target: other.id,
+                                  target: other?.id ?? "",
                                 });
-                              else void onDelete(stage, null);
+                              else void removeStage(stage, null);
                             }}
                           >
                             <Icon name="trash" size={13} />
@@ -559,39 +635,56 @@ function FlowEditor({
                       </div>
                       {open && (
                         <div className="flow-editor-confirm">
-                          <span>{moveTo(tasks)}</span>
-                          <Select
-                            size="sm"
-                            label={t("Stage that takes the tasks")}
-                            value={confirming.target}
-                            options={list
-                              .filter((item) => item !== stage)
-                              .map((item) => ({
-                                value: item.id,
-                                label: stageName(item),
-                              }))}
-                            onChange={(target) =>
-                              setConfirming({ id: stage.id, target })
-                            }
-                          />
-                          <button
-                            type="button"
-                            className="button small"
-                            onClick={() => setConfirming(null)}
-                          >
-                            {t("Cancel")}
-                          </button>
-                          <button
-                            type="button"
-                            className="button small danger"
-                            disabled={busy}
-                            onClick={async () => {
-                              if (await onDelete(stage, confirming.target))
-                                setConfirming(null);
-                            }}
-                          >
-                            {t("Delete stage")}
-                          </button>
+                          <span>
+                            {list.length > 1
+                              ? tasks === 1
+                                ? t("Move 1 task to")
+                                : t("Move {0} tasks to", [tasks])
+                              : t(
+                                  "Tasks stay in Backlog without a custom stage.",
+                                )}
+                          </span>
+                          {list.length > 1 && (
+                            <Select
+                              size="sm"
+                              label={t("Stage that takes the tasks")}
+                              value={confirming.target}
+                              options={list
+                                .filter((item) => item !== stage)
+                                .map((item) => ({
+                                  value: item.id,
+                                  label: stageName(item),
+                                }))}
+                              onChange={(target) =>
+                                setConfirming({ id: stage.id, target })
+                              }
+                            />
+                          )}
+                          <div className="flow-editor-confirm-actions">
+                            <button
+                              type="button"
+                              className="button ghost small"
+                              onClick={() => setConfirming(null)}
+                            >
+                              {t("Cancel")}
+                            </button>
+                            <button
+                              type="button"
+                              className="button small danger"
+                              disabled={busy}
+                              onClick={async () => {
+                                if (
+                                  await removeStage(
+                                    stage,
+                                    confirming.target || null,
+                                  )
+                                )
+                                  setConfirming(null);
+                              }}
+                            >
+                              {t("Delete|stage")}
+                            </button>
+                          </div>
                         </div>
                       )}
                     </div>

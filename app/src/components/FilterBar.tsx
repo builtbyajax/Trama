@@ -9,10 +9,16 @@ import {
   type FilterKey,
 } from "../lib/filters";
 import { stageName } from "../lib/flow";
+import { laneSections } from "../lib/lanes";
 import { locale, t } from "../lib/i18n";
-import type { FlowStage, Task } from "../lib/types";
+import {
+  boardStatuses,
+  statusTitle,
+  type FlowStage,
+  type Task,
+} from "../lib/types";
 import { Glyph } from "./BoardFilters";
-import { Icon } from "./Icon";
+import { Icon, StatusIcon } from "./Icon";
 import { ContextMenu, type MenuItem } from "./Sidebar";
 
 const titles: Record<FilterKey, () => string> = {
@@ -106,9 +112,18 @@ export function FilterBar({
         ),
       ];
     if (key === "stages")
-      return stages
-        .filter((stage) => stage.status !== "done")
-        .map((stage) => pick(stageName(stage), stage.id, {}));
+      return laneSections([...boardStatuses, "done"], stages, tasks).map(
+        (section) =>
+          pick(
+            section.stage
+              ? stageName(section.stage)
+              : statusTitle[section.status],
+            section.id,
+            {
+              leading: <StatusIcon status={section.status} />,
+            },
+          ),
+      );
     return categories.map((name) =>
       pick(name, name, {
         leading: <Icon name={categoryIcon(name)} size={14} />,

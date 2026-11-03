@@ -4,6 +4,32 @@ use std::path::Path;
 use trama_lib::store::{Store, TaskPatch};
 
 #[test]
+fn last_backlog_stage_is_optional_and_preserves_tasks() {
+    let s = Store::open(Path::new(":memory:")).unwrap();
+    let p = project(&s, "Optional backlog");
+    let stage = s.save_flow_stage(&p.id, None, "Ideas", "backlog").unwrap();
+    let idea = task(&s, &p.id, "Idea", "backlog");
+    s.move_flow_task(&idea.id, &p.id, &stage.id, None, "user")
+        .unwrap();
+    s.delete_flow_stage(&p.id, &stage.id).unwrap();
+    assert!(!s
+        .flow_stages(Some(&p.id))
+        .unwrap()
+        .iter()
+        .any(|stage| stage.status == "backlog"));
+    let kept = s.task(&idea.id, &p.id).unwrap();
+    assert_eq!(kept.status, "backlog");
+    assert_eq!(kept.flow_stage_id, None);
+    let todo = s
+        .flow_stages(Some(&p.id))
+        .unwrap()
+        .into_iter()
+        .find(|stage| stage.status == "todo")
+        .unwrap();
+    assert!(s.delete_flow_stage(&p.id, &todo.id).is_err());
+}
+
+#[test]
 fn flow_moves_are_real_ordered_and_survive_other_clients() {
     let s = Store::open(Path::new(":memory:")).unwrap();
     let p = project(&s, "Flow");

@@ -52,7 +52,8 @@ export function matchesFilter(
     return false;
   if (filter.stages.length) {
     const stage = taskStage(task, stages);
-    if (!stage || !filter.stages.includes(stage.id)) return false;
+    if (!filter.stages.includes(stage?.id ?? `status:${task.status}`))
+      return false;
   }
   if (filter.who.length) {
     const profile = taskProfile(task, profiles);

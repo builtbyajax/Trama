@@ -4,8 +4,10 @@
 }
 .flow-modal {
   width: 920px;
+  border: 0;
 }
 .modal-body.flow-editor {
+  overflow-x: hidden;
   flex-direction: row;
   align-items: flex-start;
   gap: 32px;
@@ -15,7 +17,7 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 14px;
 }
 .flow-editor-lead {
   margin: 0;
@@ -25,7 +27,7 @@
 .flow-editor-group {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 .flow-editor-group > header {
   display: flex;
@@ -48,12 +50,14 @@
   display: flex;
   flex-direction: column;
   gap: 4px;
+  overflow: clip;
 }
 .flow-editor-row {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 4px;
-  height: 40px;
+  gap: 8px;
+  height: 34px;
   padding: 0 6px 0 4px;
   border-radius: 12px;
   background: var(--bg-column);
@@ -89,14 +93,37 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-2);
+  gap: 10px;
+  width: 100%;
+  max-width: 100%;
+  min-height: 44px;
   padding: 8px 10px;
-  border-radius: 12px;
-  background: var(--danger-soft);
+  border-radius: 10px;
+  background: var(--control);
   font-size: var(--fs-sm);
 }
 .flow-editor-confirm > span {
-  margin-right: auto;
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.flow-editor-confirm > .select {
+  max-width: 160px;
+  height: 28px;
+  background: var(--control-hover);
+}
+.flow-editor-confirm > .select:is(:hover, .open) {
+  background: var(--control-active);
+  color: var(--ink);
+}
+.flow-editor-confirm-actions {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  gap: 8px;
+}
+.flow-editor-confirm-actions > .button {
+  height: 28px;
+  padding-inline: 12px;
 }
 .flow-editor-add {
   align-self: flex-start;

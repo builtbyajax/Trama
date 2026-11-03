@@ -725,6 +725,7 @@ export function ContextMenu({
   anchor,
   heading,
   width,
+  align = "start",
   search,
   className = "",
 }: {
@@ -738,6 +739,7 @@ export function ContextMenu({
   /** A quiet title above the rows. */
   heading?: string;
   width?: number;
+  align?: "start" | "end";
   /** A field above the rows that narrows them by name, with what to say when none is left. */
   search?: { label: string; empty: (query: string) => string };
   className?: string;
@@ -764,7 +766,10 @@ export function ContextMenu({
     setPosition({
       left: Math.max(
         margin,
-        Math.min(x, window.innerWidth - menu.offsetWidth - margin),
+        Math.min(
+          align === "end" ? x - menu.offsetWidth : x,
+          window.innerWidth - menu.offsetWidth - margin,
+        ),
       ),
       top: Math.max(
         margin,
@@ -778,7 +783,7 @@ export function ContextMenu({
       checked ??
       menu.querySelector<HTMLElement>("[role^=menuitem]")
     )?.focus({ preventScroll: true });
-  }, [x, y]);
+  }, [x, y, align]);
   useEffect(() => {
     const outside = (event: Event) => {
       const target = event.target as Node;

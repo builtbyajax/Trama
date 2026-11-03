@@ -1116,7 +1116,13 @@ export function App() {
                         concluded={concludedTasks}
                         onArchive={() => navigate({ kind: "archive" })}
                         onColumnMenu={(stage, trigger) =>
-                          setStageTool({ kind: "menu", stage, trigger })
+                          setStageTool((current) =>
+                            (current?.kind === "menu" ||
+                              current?.kind === "status") &&
+                            current.stage.id === stage.id
+                              ? null
+                              : { kind: "menu", stage, trigger },
+                          )
                         }
                         columnMenuId={
                           stageTool?.kind === "menu" ||

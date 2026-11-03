@@ -328,6 +328,22 @@ describe("filter bar and board lanes", () => {
     ).toBe(true);
     expect(activeFilters(by({ areas: ["a", "b"], who: ["user"] }))).toBe(3);
   });
+  it("filters tasks in a status without a configured stage", () => {
+    const backlog = task({ status: "backlog", flowStageId: null });
+    const withoutBacklog = stages.filter((stage) => stage.status !== "backlog");
+    const filter = { ...defaultFilter, stages: ["status:backlog"] };
+    expect(matchesFilter(backlog, filter, withoutBacklog, new Map())).toBe(
+      true,
+    );
+    expect(
+      matchesFilter(
+        task({ status: "todo" }),
+        filter,
+        withoutBacklog,
+        new Map(),
+      ),
+    ).toBe(false);
+  });
   it("cuts a lane into its stages in manual order and flags a day without a move", () => {
     const early = task({
       id: "a",
