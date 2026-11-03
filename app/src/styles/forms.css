@@ -7,7 +7,7 @@
   padding: 0;
   background: var(--bg-sheet);
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 14px;
   box-shadow: var(--shadow-sheet);
   outline: none;
@@ -16,16 +16,25 @@
 .modal[open] {
   display: flex;
   flex-direction: column;
-  animation: modal-in 0.18s var(--ease);
+  animation: modal-in 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 @keyframes modal-in {
   from {
     opacity: 0;
-    transform: translateY(6px) scale(0.985);
+    transform: translateY(10px);
   }
 }
 .modal::backdrop {
   background: var(--scrim);
+  animation: modal-backdrop-in 240ms ease-out;
+}
+@keyframes modal-backdrop-in {
+  from {
+    background: transparent;
+  }
+  to {
+    background: var(--scrim);
+  }
 }
 .project-modal {
   width: 480px;
@@ -78,7 +87,7 @@
   align-items: center;
   gap: var(--sp-2);
   padding: 14px 24px;
-  border-top: 1px solid var(--line-subtle);
+  border-top: 0;
   background: var(--bg-sheet);
 }
 .footer-hint {
@@ -95,6 +104,20 @@
 }
 .confirm-modal {
   width: 420px;
+}
+.project-move-modal .modal-body {
+  gap: 18px;
+  padding-top: 18px;
+  padding-bottom: 6px;
+}
+.project-move-modal .modal-head {
+  padding-bottom: 0;
+}
+.project-move-modal .workspace-targets {
+  margin-top: 0;
+}
+.project-move-modal .modal-footer {
+  padding: 12px 24px 24px;
 }
 .confirm-modal .modal-body {
   color: var(--ink-2);
@@ -422,6 +445,7 @@
   color: var(--ink-3);
 }
 .appearance-popover {
+  animation: popover-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 600;
   padding: 8px;
   border-radius: 14px;

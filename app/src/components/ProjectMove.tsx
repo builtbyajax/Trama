@@ -27,7 +27,7 @@ export function ProjectMove({
   return (
     <Modal
       title={t("Move to another workspace")}
-      className="confirm-modal"
+      className="confirm-modal project-move-modal"
       onClose={onClose}
     >
       <div className="modal-body">
