@@ -12,6 +12,7 @@ import {
 } from "react";
 import { AgentProfilesContext } from "./lib/agents";
 import { Board } from "./components/Board";
+import { ConnectionNotice } from "./components/ConnectionNotice";
 import { BrandMark } from "./components/BrandMark";
 import { Icon, StatusIcon } from "./components/Icon";
 import {
@@ -136,6 +137,7 @@ export function App() {
         mode: "project",
       });
   });
+  const connectionMessage = error;
   const { data, landedId, setLandedId, move } = useBoardMoves(
     snapshot,
     refresh,
@@ -875,8 +877,19 @@ export function App() {
           onSearch={() => setSearch(true)}
           onNewTask={() => newTask()}
           pages={
-            project && !reading ? (
-              <ProjectPages value={mode} onChange={setProjectMode} />
+            (project && !reading) || connectionMessage ? (
+              <>
+                {project && !reading && (
+                  <ProjectPages value={mode} onChange={setProjectMode} />
+                )}
+                {connectionMessage && (
+                  <ConnectionNotice
+                    centered={!project || Boolean(reading)}
+                    message={connectionMessage}
+                    onRefresh={refresh}
+                  />
+                )}
+              </>
             ) : undefined
           }
           views={
@@ -1000,14 +1013,6 @@ export function App() {
                 ).catch((e) => notify(errorMessage(e), true))
               }
             />
-            {error && (
-              <div className="error-banner" role="alert">
-                {error}
-                <button className="button small" onClick={() => void refresh()}>
-                  {t("Refresh")}
-                </button>
-              </div>
-            )}
             <div className="project-body">
               {project && !reading && (
                 <ProjectHeader
