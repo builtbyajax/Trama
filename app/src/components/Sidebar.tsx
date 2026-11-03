@@ -86,6 +86,12 @@ export const projectHues = [
   "#6CC8D6",
   "#E79AC2",
   "#C8C27A",
+  "#B69ADF",
+  "#86B3EC",
+  "#7DCBB5",
+  "#94CC9E",
+  "#D0B395",
+  "#ADADB9",
 ];
 export const projectColor = (project?: Project) =>
   projectHues[(project?.color ?? 0) % projectHues.length];

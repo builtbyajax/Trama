@@ -455,3 +455,32 @@ fn default_categories_cannot_be_deleted_or_renamed_by_either_client() {
     s.create_category(&p.id, "Disposable").unwrap();
     s.delete_category(&p.id, "Disposable", None).unwrap();
 }
+
+#[test]
+fn expanded_project_palette_preserves_colors_and_accepts_new_symbols() {
+    let s = memory();
+    for color in 0..12 {
+        let p = s
+            .save_project(
+                None,
+                "Palette",
+                None,
+                Some(color),
+                None,
+                Some(Some("database".into())),
+            )
+            .unwrap();
+        assert_eq!(p.color, color);
+        assert_eq!(p.icon.as_deref(), Some("database"));
+        let updated = s
+            .save_project(Some(&p.id), "Palette renamed", None, None, None, None)
+            .unwrap();
+        assert_eq!(updated.color, color);
+        assert_eq!(updated.icon.as_deref(), Some("database"));
+    }
+    for color in [-1, 12] {
+        assert!(s
+            .save_project(None, "Invalid", None, Some(color), None, None)
+            .is_err());
+    }
+}

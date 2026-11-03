@@ -12,8 +12,8 @@ import { BrandMark } from "./BrandMark";
 import { Field } from "./Field";
 import { Icon, type IconName } from "./Icon";
 import { Modal } from "./Modal";
-import { ColorPicker, IconPicker } from "./ProjectComposer";
-import { initialOf, projectIcons } from "./ProjectMark";
+import { AppearancePicker } from "./AppearancePicker";
+import { initialOf, projectIcons, legacyProjectIcons } from "./ProjectMark";
 import { ContextMenu, projectHues, type MenuItem } from "./Sidebar";
 import { t } from "../lib/i18n";
 
@@ -32,7 +32,9 @@ export const needsName = (path: string, list: Workspaces | null) =>
   /(^|[\\/])workspace\.sqlite$/.test(path) &&
   !list?.workspaces.some((w) => w.path === path);
 
-const known = new Set<string>(projectIcons.map((icon) => icon.name));
+const known = new Set<string>(
+  [...projectIcons, ...legacyProjectIcons].map((icon) => icon.name),
+);
 const hueOf = (color: number) => projectHues[color % projectHues.length];
 
 /**
@@ -230,28 +232,13 @@ function WorkspaceFields({
           />
         )}
       </Field>
-      <Field label={t("Color")}>
-        {({ id, labelId }) => (
-          <ColorPicker
-            id={id}
-            labelId={labelId}
-            value={color}
-            onChange={(color) => onChange({ ...look, color })}
-          />
-        )}
-      </Field>
-      <Field label={t("Icon")}>
-        {({ id, labelId }) => (
-          <IconPicker
-            id={id}
-            labelId={labelId}
-            name={name}
-            hue={color === null ? "var(--line)" : hueOf(color)}
-            value={icon}
-            onChange={(icon) => onChange({ ...look, icon })}
-          />
-        )}
-      </Field>
+      <AppearancePicker
+        name={name}
+        color={color}
+        icon={icon}
+        onColor={(color) => onChange({ ...look, color })}
+        onIcon={(icon) => onChange({ ...look, icon })}
+      />
     </>
   );
 }
@@ -303,6 +290,7 @@ export function WorkspaceComposer({
       title={workspace ? t("Edit workspace") : t("New workspace")}
       onClose={onClose}
       className="project-modal"
+      hideClose
     >
       <form className="modal-form" onSubmit={submit}>
         <div className="modal-body scroll">
@@ -319,7 +307,7 @@ export function WorkspaceComposer({
               ? ""
               : t("Each workspace has its own projects and tasks.")}
           </span>
-          <button type="button" className="button" onClick={onClose}>
+          <button type="button" className="button ghost" onClick={onClose}>
             {t("Cancel")}
           </button>
           <button className="button primary" disabled={busy} aria-busy={busy}>

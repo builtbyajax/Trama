@@ -9,7 +9,6 @@
 *.db
 .env
 .env.*
-/prototipos/
 
 # Machine-local agent configuration
 .codex/

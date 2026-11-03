@@ -28,7 +28,15 @@
   background: var(--scrim);
 }
 .project-modal {
-  width: 520px;
+  width: 480px;
+  border: 0;
+}
+.project-modal .modal-footer {
+  border-top: 0;
+  padding: 12px 24px 24px;
+}
+.project-modal .modal-body {
+  padding-bottom: 12px;
 }
 .modal-head {
   flex: none;
@@ -333,4 +341,198 @@
   justify-content: space-between;
   gap: var(--sp-2);
   margin-top: var(--sp-2);
+}
+
+.appearance-picker {
+  margin: 0;
+}
+.appearance-picker h3 {
+  margin: 0 0 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.appearance-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: var(--field-gap-y);
+  min-width: 0;
+}
+.appearance-row .project-mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--hue) 18%, var(--control-active));
+  color: var(--hue);
+  box-shadow: none;
+  font-size: 16px;
+}
+.appearance-description {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.appearance-description strong {
+  font-size: 13px;
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.appearance-description > span {
+  color: var(--ink-3);
+  font-size: 11px;
+}
+.appearance-row > .button {
+  flex: none;
+  padding-inline: 18px;
+}
+.appearance-picker .color-picker {
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 4px;
+  padding-right: 12px;
+}
+.appearance-picker .color-option {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+  box-shadow: none;
+  display: grid;
+  place-items: center;
+}
+.appearance-picker .color-option[aria-checked="true"]::after {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #202024;
+}
+.appearance-picker > p {
+  margin: 14px 0 0;
+  color: var(--ink-3);
+}
+.appearance-popover {
+  z-index: 600;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--bg-raised);
+  box-shadow: var(--shadow-pop);
+  overflow: auto;
+}
+.appearance-popover header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  margin-bottom: 6px;
+}
+.appearance-popover header > .icon-button {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  border-radius: 50%;
+}
+.appearance-initial {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  min-width: 0;
+  height: 32px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  text-align: left;
+}
+.appearance-initial:hover {
+  background: var(--hover);
+}
+.appearance-initial > span {
+  display: grid;
+  place-items: center;
+  width: 14px;
+  height: 28px;
+  font-weight: 600;
+}
+.appearance-initial[aria-pressed="false"] > .icon {
+  visibility: hidden;
+}
+.appearance-icon-grid {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+}
+.appearance-icon-grid .icon-option {
+  width: 100%;
+  height: 36px;
+  border-radius: 50%;
+}
+.appearance-icon-grid .icon-option:hover {
+  background: var(--hover);
+}
+.appearance-icon-grid .icon-option[aria-pressed="true"] {
+  background: var(--control-active);
+  color: var(--ink);
+}
+@media (max-width: 500px) {
+  .appearance-row {
+    flex-wrap: wrap;
+  }
+  .appearance-description {
+    flex-basis: calc(100% - 54px);
+  }
+  .appearance-row > .button {
+    margin-left: 54px;
+  }
+}
+
+.project-composer .appearance-picker > p {
+  display: none;
+}
+.project-composer .appearance-row > .button,
+.project-folder-row > .button {
+  padding-inline: 12px;
+}
+.project-folders {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 0;
+}
+.project-folders h3 {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.project-folder-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.project-folder-row > .icon {
+  flex: none;
+  color: var(--ink-3);
+}
+.project-folder-detail {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.project-folder-row > .button {
+  flex: none;
 }

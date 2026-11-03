@@ -6,6 +6,27 @@ import { locale, t } from "../lib/i18n";
 
 /** Glyphs a project can wear instead of its initial, in the order the editor offers them. */
 export const projectIcons: { name: IconName; label: string }[] = [
+  { name: "folder", label: t("Folder") },
+  { name: "appWindow", label: t("Application") },
+  { name: "globe", label: "Web" },
+  { name: "mobile", label: t("Phone") },
+  { name: "terminal", label: "Terminal" },
+  { name: "code", label: t("Code") + " / API" },
+  { name: "database", label: t("Data") },
+  { name: "server", label: t("Server") },
+  { name: "bot", label: t("Agents") },
+  { name: "route", label: t("Automation") },
+  { name: "layers", label: t("Layers") },
+  { name: "package", label: t("Package") },
+  { name: "briefcase", label: t("Work") },
+  { name: "users", label: t("Team") },
+  { name: "lightbulb", label: t("Idea") },
+  { name: "flask", label: t("Experiment") },
+  { name: "compass", label: t("Exploration") },
+  { name: "book", label: t("Book") },
+];
+/** Keep previously saved symbols visible even though the picker now offers a smaller set. */
+export const legacyProjectIcons: { name: IconName; label: string }[] = [
   { name: "code", label: t("Code") },
   { name: "terminal", label: "Terminal" },
   { name: "branch", label: t("Branch|icon") },
@@ -31,7 +52,9 @@ export const projectIcons: { name: IconName; label: string }[] = [
   { name: "briefcase", label: t("Work") },
   { name: "coffee", label: t("Coffee") },
 ];
-const known = new Set<string>(projectIcons.map((icon) => icon.name));
+const known = new Set<string>(
+  [...projectIcons, ...legacyProjectIcons].map((icon) => icon.name),
+);
 
 /** The first letter of a name, as the project's mark when it has no icon. */
 export const initialOf = (name: string) =>

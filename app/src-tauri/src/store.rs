@@ -55,7 +55,7 @@ pub const DEFAULT_CATEGORIES: [&str; 12] = [
     "Performance",
 ];
 /// Size of the project palette in the app.
-pub const PROJECT_COLORS: i64 = 6;
+pub const PROJECT_COLORS: i64 = 12;
 pub fn id() -> String {
     uuid::Uuid::new_v4().to_string().to_uppercase()
 }

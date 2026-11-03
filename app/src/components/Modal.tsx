@@ -35,11 +35,13 @@ export function Modal({
   children,
   onClose,
   className = "",
+  hideClose = false,
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
   className?: string;
+  hideClose?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   // Escape handled and stopped by an inner list must not close the dialog. Chromium honours
@@ -88,14 +90,16 @@ export function Modal({
     >
       <header className="modal-head">
         <h2>{title}</h2>
-        <button
-          type="button"
-          className="icon-button"
-          aria-label={t("Close")}
-          onClick={onClose}
-        >
-          <Icon name="close" size={14} />
-        </button>
+        {!hideClose && (
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={t("Close")}
+            onClick={onClose}
+          >
+            <Icon name="close" size={14} />
+          </button>
+        )}
       </header>
       {children}
     </dialog>
