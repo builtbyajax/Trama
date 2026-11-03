@@ -25,9 +25,8 @@ import {
   type Task,
   type TaskStatus,
 } from "../lib/types";
-import { isStalled, laneSections, stageOwner } from "../lib/lanes";
+import { laneSections } from "../lib/lanes";
 import { stageName } from "../lib/flow";
-import { Glyph } from "./BoardFilters";
 import { Icon, StatusIcon } from "./Icon";
 import {
   AreaNamesContext,
@@ -542,8 +541,8 @@ export function Board({
               {keyboard.announcement}
             </span>
             <DragOverlay
-              // Over another column, the card takes on its colour.
-              style={laneOf(drag && !atOrigin ? drop?.status : undefined)}
+              // Keep the origin colour until the card enters another column.
+              style={laneOf(drop?.status ?? drag?.task.status)}
               // After a move the card is already drawn in its new place; animating back would send it
               // to its old place first.
               dropAnimation={
@@ -690,8 +689,6 @@ function Column({
     }
   }
   const shown = matches ? tasks.filter(matches).length : tasks.length;
-  const owner = stageOwner(tasks);
-  const stalled = tasks.some((task) => isStalled(task));
   return (
     <section
       ref={setNodeRef}
@@ -712,19 +709,6 @@ function Column({
             ? t("{0} of {1}", [shown, tasks.length])
             : tasks.length}
         </span>
-        {stalled && (
-          <span
-            className="column-stalled"
-            data-tooltip={t("Something has sat here for over a day")}
-          >
-            <i className="column-stalled-dot" />
-          </span>
-        )}
-        {owner && (
-          <span className="column-owner">
-            <Glyph who={owner.assignee} profileId={owner.profileId} />
-          </span>
-        )}
         {stage && onColumnMenu && (
           <button
             type="button"

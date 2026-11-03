@@ -1,4 +1,21 @@
 /* Board: the lanes as outlined panels side by side inside the content island; each one scrolls. */
+.stage-menu .menu-icon-space {
+  display: none;
+}
+.stage-menu {
+  transform-origin: top right;
+  animation: stage-menu-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes stage-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
 .board-area {
   position: relative;
   flex: 1;
@@ -264,25 +281,13 @@
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
-.column-owner {
-  display: inline-flex;
-  align-items: center;
-}
-/* A stage with something that has sat there for over a day. */
-.column-stalled {
-  display: inline-flex;
-}
-.column-stalled-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--s-review);
-}
 /* The stage's options show only while the column is under the pointer or holds the focus. */
 .column-more {
   margin: -2px -4px -2px auto;
   opacity: 0;
-  transition: opacity 0.12s;
+  transition:
+    opacity 180ms ease,
+    background-color 180ms ease;
 }
 .column:hover .column-more,
 .column-more:focus-visible,
@@ -294,7 +299,8 @@
   min-height: 0;
   overflow-x: hidden;
   overflow-y: scroll;
-  overscroll-behavior: contain;
+  /* Let horizontal trackpad gestures reach the board while keeping vertical scroll here. */
+  overscroll-behavior-y: contain;
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
