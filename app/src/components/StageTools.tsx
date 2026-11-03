@@ -135,9 +135,14 @@ export function StageTools({
     const at = list.indexOf(stage);
     const rect = trigger.getBoundingClientRect();
     const items: MenuItem[] = [
-      { label: t("Rename"), onSelect: () => onTool({ kind: "rename", stage }) },
+      {
+        label: t("Rename"),
+        icon: "pencil",
+        onSelect: () => onTool({ kind: "rename", stage }),
+      },
       {
         label: t("Status"),
+        leading: <StatusIcon status={stage.status} size={14} />,
         hint: statusTitle[stage.status],
         onSelect: () => onTool({ kind: "status", stage, trigger }),
       },
@@ -145,28 +150,28 @@ export function StageTools({
     if (at > 0)
       items.push({
         label: t("Move left"),
+        icon: "chevronLeft",
         separated: true,
         onSelect: () => void shift(stage, -1),
       });
     if (at < list.length - 1)
       items.push({
         label: t("Move right"),
+        icon: "chevronRight",
         separated: at === 0,
         onSelect: () => void shift(stage, 1),
       });
     items.push(
       {
         label: t("New stage after this one"),
+        icon: "plus",
         separated: list.length < 2,
         onSelect: () => onTool({ kind: "new", after: stage }),
       },
       {
-        label: t("Edit the flow"),
-        separated: true,
-        onSelect: () => onTool({ kind: "flow" }),
-      },
-      {
         label: t("Delete stage"),
+        icon: "trash",
+        separated: true,
         danger: true,
         onSelect: () => askDelete(stage),
       },
