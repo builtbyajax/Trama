@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   chooseDirectory,
   deleteProject,
@@ -33,6 +33,7 @@ export function ProjectComposer({
   onDelete?: (project: Project) => void;
 }) {
   const [name, setName] = useState(project?.name ?? "");
+  const nameFocused = useRef(false);
   const [path, setPath] = useState(project?.repositoryPath ?? "");
   const [color, setColor] = useState(project?.color ?? defaultColor);
   const [icon, setIcon] = useState<string | null>(
@@ -93,6 +94,16 @@ export function ProjectComposer({
                 autoComplete="off"
                 maxLength={80}
                 value={name}
+                onFocus={(event) => {
+                  if (project && !nameFocused.current) {
+                    const input = event.currentTarget;
+                    input.setSelectionRange(
+                      input.value.length,
+                      input.value.length,
+                    );
+                  }
+                  nameFocused.current = true;
+                }}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={t("E.g. Atlas")}
               />
