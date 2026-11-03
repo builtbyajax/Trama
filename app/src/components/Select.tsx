@@ -1,3 +1,4 @@
+import { useOverlayExit } from "../hooks/useOverlayExit";
 import {
   useCallback,
   useEffect,
@@ -73,6 +74,7 @@ export function Select<T extends string>({
   const optionId = (index: number) => `${listId}-o${index}`;
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(list);
   const typed = useRef({ text: "", at: 0 });
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -227,7 +229,7 @@ export function Select<T extends string>({
         container &&
         createPortal(
           <div
-            ref={list}
+            ref={overlayRef}
             className={`popover-list ${searching ? "category-menu" : "scroll"}`}
             style={style}
           >

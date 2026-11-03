@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+import { StrictMode, useRef } from "react";
+import { act, cleanup, render } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { useOverlayExit } from "./useOverlayExit";
+
+let finish: () => void;
+let reduced = false;
+function Example({ open }: { open: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const exitRef = useOverlayExit(ref);
+  return open ? (
+    <div ref={exitRef} className="test-menu" id="live-menu">
+      <button autoFocus>Action</button>
+    </div>
+  ) : null;
+}
+const flush = () =>
+  act(async () => {
+    await Promise.resolve();
+  });
+beforeEach(() => {
+  reduced = false;
+  vi.stubGlobal("matchMedia", () => ({ matches: reduced }));
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+    x: 10,
+    y: 20,
+    left: 10,
+    top: 20,
+    width: 200,
+    height: 100,
+    right: 210,
+    bottom: 120,
+    toJSON() {},
+  });
+  HTMLElement.prototype.animate = vi.fn(
+    () =>
+      ({
+        finished: new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+      }) as unknown as Animation,
+  );
+});
+afterEach(async () => {
+  cleanup();
+  await flush();
+  finish?.();
+  await flush();
+  Reflect.deleteProperty(HTMLElement.prototype, "animate");
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+it("unmounts immediately and removes its inert visual copy after the exit", async () => {
+  const { rerender } = render(<Example open />);
+  rerender(<Example open={false} />);
+  await flush();
+  expect(document.getElementById("live-menu")).toBeNull();
+  const ghost = document.querySelector<HTMLElement>(".overlay-exit")!;
+  expect(ghost.inert).toBe(true);
+  expect(ghost.getAttribute("aria-hidden")).toBe("true");
+  expect(ghost.querySelector("[autofocus], [id]")).toBeNull();
+  finish();
+  await flush();
+  expect(document.querySelector(".overlay-exit")).toBeNull();
+});
+it("does not leave copies on Strict Mode ref checks or reduced motion", async () => {
+  const { rerender } = render(
+    <StrictMode>
+      <Example open />
+    </StrictMode>,
+  );
+  await flush();
+  expect(document.querySelector(".overlay-exit")).toBeNull();
+  reduced = true;
+  rerender(
+    <StrictMode>
+      <Example open={false} />
+    </StrictMode>,
+  );
+  await flush();
+  expect(document.querySelector(".overlay-exit")).toBeNull();
+});
+it("removes an old exit when the same menu reopens quickly", async () => {
+  const { rerender } = render(<Example open />);
+  rerender(<Example open={false} />);
+  await flush();
+  expect(document.querySelector(".overlay-exit")).not.toBeNull();
+  rerender(<Example open />);
+  await flush();
+  expect(document.querySelector(".overlay-exit")).toBeNull();
+  expect(document.getElementById("live-menu")).not.toBeNull();
+});

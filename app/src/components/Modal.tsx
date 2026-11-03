@@ -1,3 +1,4 @@
+import { useOverlayExit } from "../hooks/useOverlayExit";
 import {
   useEffect,
   useRef,
@@ -44,6 +45,7 @@ export function Modal({
   hideClose?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const overlayRef = useOverlayExit(ref);
   // Escape handled and stopped by an inner list must not close the dialog. Chromium honours
   // preventDefault on the key; WebKit still fires `cancel`, so the key's path is remembered.
   const escape = useRef<"inner" | "dialog" | null>(null);
@@ -60,7 +62,7 @@ export function Modal({
   }, []);
   return (
     <dialog
-      ref={ref}
+      ref={overlayRef}
       className={`modal ${className}`}
       tabIndex={-1}
       onKeyDownCapture={(event) => {

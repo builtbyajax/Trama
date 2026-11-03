@@ -1,3 +1,4 @@
+import { useOverlayExit } from "../hooks/useOverlayExit";
 import {
   useCallback,
   useEffect,
@@ -327,6 +328,7 @@ export function MoreMenu({
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(list);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const close = useCallback(() => setOpen(false), []);
@@ -396,7 +398,7 @@ export function MoreMenu({
         container &&
         createPortal(
           <div
-            ref={list}
+            ref={overlayRef}
             role="menu"
             aria-label={label}
             className="popover-list menu-list"

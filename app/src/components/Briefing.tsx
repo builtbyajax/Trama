@@ -1,3 +1,4 @@
+import { useOverlayExit } from "../hooks/useOverlayExit";
 import {
   useEffect,
   useRef,
@@ -149,6 +150,7 @@ export function BriefingEditor({
   });
   const [blocks, setBlocks] = useState(initial.blocks);
   const [editing, setEditing] = useState<string | null>(initial.editing);
+  const slashRef = useOverlayExit<HTMLDivElement>();
   const caret = useRef<number | null>(null);
   const [slash, setSlash] = useState<{ id: string; active: number } | null>(
     null,
@@ -355,6 +357,7 @@ export function BriefingEditor({
             )}
             {open.length > 0 && (
               <div
+                ref={slashRef}
                 className="slash-menu"
                 role="listbox"
                 aria-label={t("Turn into")}

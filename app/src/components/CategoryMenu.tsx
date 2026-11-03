@@ -1,3 +1,4 @@
+import { useOverlayExit } from "../hooks/useOverlayExit";
 import { categoryIcon } from "../lib/categories";
 import {
   useCallback,
@@ -51,6 +52,7 @@ export function CategoryMenu({
   const listId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(popup);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -125,7 +127,11 @@ export function CategoryMenu({
       {open &&
         container &&
         createPortal(
-          <div ref={popup} className="popover-list category-menu" style={style}>
+          <div
+            ref={overlayRef}
+            className="popover-list category-menu"
+            style={style}
+          >
             <input
               autoFocus
               role="combobox"

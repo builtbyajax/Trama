@@ -264,6 +264,7 @@ pre.blk-text {
   color: var(--ink-2);
 }
 .slash-menu {
+  animation: popover-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
   position: absolute;
   top: calc(100% + 4px);
   left: 0;

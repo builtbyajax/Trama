@@ -1,3 +1,4 @@
+import { useOverlayExit } from "../hooks/useOverlayExit";
 import {
   useCallback,
   useEffect,
@@ -34,6 +35,7 @@ export function BranchMenu({
   const listId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(popup);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -126,7 +128,11 @@ export function BranchMenu({
       {open &&
         container &&
         createPortal(
-          <div ref={popup} className="popover-list category-menu" style={style}>
+          <div
+            ref={overlayRef}
+            className="popover-list category-menu"
+            style={style}
+          >
             <input
               autoFocus
               role="combobox"

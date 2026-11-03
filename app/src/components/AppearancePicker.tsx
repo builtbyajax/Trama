@@ -1,3 +1,4 @@
+import { useOverlayExit } from "../hooks/useOverlayExit";
 import {
   useCallback,
   useId,
@@ -30,6 +31,7 @@ export function AppearancePicker({
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(popup);
   const id = useId();
   const focusInitial = useCallback((node: HTMLButtonElement | null) => {
     node?.focus();
@@ -125,7 +127,7 @@ export function AppearancePicker({
         container &&
         createPortal(
           <div
-            ref={popup}
+            ref={overlayRef}
             id={id}
             style={style}
             className="appearance-popover"

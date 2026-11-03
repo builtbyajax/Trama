@@ -1,3 +1,4 @@
+import { useOverlayExit } from "../hooks/useOverlayExit";
 import {
   useCallback,
   useId,
@@ -95,6 +96,7 @@ export function DatePicker({
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(popup);
   const gridId = useId();
   const [open, setOpen] = useState(false);
   // The day the keyboard is on; the grid shows its month.
@@ -206,7 +208,7 @@ export function DatePicker({
         container &&
         createPortal(
           <div
-            ref={popup}
+            ref={overlayRef}
             role="dialog"
             aria-label={t("Choose a day")}
             className="date-popover"

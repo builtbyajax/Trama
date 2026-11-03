@@ -1,3 +1,4 @@
+import { useOverlayExit } from "../../hooks/useOverlayExit";
 import {
   useEffect,
   useMemo,
@@ -273,6 +274,7 @@ function Picker({
   onPick: (path: string) => void;
 }) {
   const popup = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(popup);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   // The button sits at the sheet's right edge, so the list opens towards the left, inside it.
@@ -309,7 +311,7 @@ function Picker({
   }
   if (!container) return null;
   return createPortal(
-    <div ref={popup} className="popover-list doc-picker" style={style}>
+    <div ref={overlayRef} className="popover-list doc-picker" style={style}>
       <input
         autoFocus
         role="combobox"

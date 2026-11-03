@@ -1,3 +1,4 @@
+import { useOverlayExit } from "../../hooks/useOverlayExit";
 import {
   useCallback,
   useEffect,
@@ -259,6 +260,7 @@ function HeadingMenu({
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(popup);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const close = useCallback(() => setOpen(false), []);
@@ -323,7 +325,7 @@ function HeadingMenu({
         container &&
         createPortal(
           <div
-            ref={popup}
+            ref={overlayRef}
             role="listbox"
             aria-label={t("Line type")}
             className="popover-list note-heading-menu"
@@ -370,6 +372,7 @@ function NoteLinkMenu({
   const listId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(popup);
   const range = useRef<[number, number]>([0, 0]);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -469,7 +472,7 @@ function NoteLinkMenu({
         container &&
         createPortal(
           <div
-            ref={popup}
+            ref={overlayRef}
             className="popover-list category-menu note-link-menu"
             style={style}
           >

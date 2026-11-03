@@ -1,3 +1,4 @@
+import { useOverlayExit } from "../hooks/useOverlayExit";
 import { categoryIcon } from "../lib/categories";
 import {
   useCallback,
@@ -33,6 +34,7 @@ export function CategoryCombobox({
   const field = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(list);
   const [open, setOpen] = useState(false);
   const [filtering, setFiltering] = useState(false);
   const [active, setActive] = useState(-1);
@@ -126,7 +128,7 @@ export function CategoryCombobox({
         options.length > 0 &&
         createPortal(
           <div
-            ref={list}
+            ref={overlayRef}
             id={listId}
             role="listbox"
             aria-label={t("Categories")}

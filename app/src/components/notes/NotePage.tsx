@@ -1,3 +1,4 @@
+import { useOverlayExit } from "../../hooks/useOverlayExit";
 import {
   useCallback,
   useRef,
@@ -94,6 +95,7 @@ function AttachedTasks({
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(list);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const close = useCallback(() => setOpen(false), []);
@@ -160,7 +162,7 @@ function AttachedTasks({
         container &&
         createPortal(
           <div
-            ref={list}
+            ref={overlayRef}
             role="menu"
             aria-label={t("Tasks in this note, {0} of {1} done", [
               done,

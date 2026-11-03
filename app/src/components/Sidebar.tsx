@@ -1,3 +1,4 @@
+import { useOverlayExit } from "../hooks/useOverlayExit";
 import {
   Fragment,
   useEffect,
@@ -745,6 +746,7 @@ export function ContextMenu({
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(ref);
   const field = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const needle = fold(query.trim());
@@ -898,7 +900,7 @@ export function ContextMenu({
   };
   return createPortal(
     <div
-      ref={ref}
+      ref={overlayRef}
       role="menu"
       aria-label={label}
       className={`popover-list context-menu ${className}`}
