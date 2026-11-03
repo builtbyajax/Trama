@@ -723,3 +723,8 @@ input[type="checkbox"]:checked::after {
     transform: translate(-50%, -6px);
   }
 }
+
+.popover-option[aria-disabled="true"] {
+  opacity: 0.4;
+  background: transparent;
+}

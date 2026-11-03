@@ -15,7 +15,7 @@ import {
   shortcutLabel,
   shortcuts,
 } from "../lib/shortcuts";
-import { Icon } from "./Icon";
+import { Icon, type IconName } from "./Icon";
 import type { Project } from "../lib/types";
 import { KeyHint } from "./KeyHint";
 import { ProjectMark } from "./ProjectMark";
@@ -32,6 +32,7 @@ export interface Crumb {
 export interface MenuEntry {
   label: string;
   keys?: string[];
+  disabled?: boolean;
   onSelect: () => void;
 }
 
@@ -57,12 +58,11 @@ export function Topbar({
   canForward,
   crumbs,
   goal,
-  menu,
+  createMenu,
   onToggleSidebar,
   onBack,
   onForward,
   onSearch,
-  onNewTask,
   views,
   pages,
   hideSearch = false,
@@ -74,12 +74,11 @@ export function Topbar({
   canForward: boolean;
   crumbs: Crumb[];
   goal?: TopbarGoal;
-  menu: MenuEntry[];
+  createMenu: MenuEntry[];
   onToggleSidebar: () => void;
   onBack: () => void;
   onForward: () => void;
   onSearch: () => void;
-  onNewTask: () => void;
   /** The open project's pages, before the search. */
   views?: ReactNode;
   pages?: ReactNode;
@@ -175,19 +174,7 @@ export function Topbar({
       <div className="topbar-spacer" data-tauri-drag-region />
       {views}
       {!hideSearch && <TopbarSearch onSearch={onSearch} />}
-      <button
-        type="button"
-        className="icon-button"
-        aria-label={t("New task")}
-        aria-keyshortcuts={ariaKeys(shortcuts.newTask)}
-        data-tooltip={t("New task  {0}", [shortcutLabel(shortcuts.newTask)])}
-        data-tooltip-align="end"
-        onClick={onNewTask}
-      >
-        <Icon name="plus" size={16} />
-        <KeyHint keys={shortcuts.newTask} />
-      </button>
-      <MoreMenu entries={menu} />
+      <MoreMenu entries={createMenu} label={t("Create")} icon="plus" />
       {isWindows && inTauri() && (
         <>
           <span className="topbar-divider" aria-hidden="true" />
@@ -332,9 +319,11 @@ function WindowControls() {
 export function MoreMenu({
   entries,
   label = t("More options"),
+  icon = "more",
 }: {
   entries: MenuEntry[];
   label?: string;
+  icon?: IconName;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -345,6 +334,7 @@ export function MoreMenu({
     minWidth: 230,
   });
   function pick(index: number) {
+    if (entries[index]?.disabled) return;
     setOpen(false);
     trigger.current?.focus();
     entries[index]?.onSelect();
@@ -362,7 +352,13 @@ export function MoreMenu({
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
-      setActive((index) => (index + step + entries.length) % entries.length);
+      setActive((index) => {
+        for (let count = 0; count < entries.length; count++) {
+          index = (index + step + entries.length) % entries.length;
+          if (!entries[index].disabled) return index;
+        }
+        return index;
+      });
     } else if (event.key === "Home" || event.key === "End") {
       event.preventDefault();
       setActive(event.key === "Home" ? 0 : last);
@@ -394,7 +390,7 @@ export function MoreMenu({
         }}
         onKeyDown={keyDown}
       >
-        <Icon name="more" size={16} />
+        <Icon name={icon} size={16} />
       </button>
       {open &&
         container &&
@@ -412,6 +408,7 @@ export function MoreMenu({
                 key={entry.label}
                 id={`more-${index}`}
                 role="menuitem"
+                aria-disabled={entry.disabled || undefined}
                 className={`popover-option ${index === active ? "active" : ""}`}
                 onMouseMove={() => setActive(index)}
                 onClick={() => pick(index)}

@@ -849,33 +849,29 @@ export function App() {
           canForward={canForward}
           crumbs={crumbs}
           goal={topbarGoal}
-          menu={[
+          createMenu={[
+            {
+              label: t("New task"),
+              keys: shortcuts.newTask,
+              onSelect: () => newTask(),
+            },
+            {
+              label: t("New goal"),
+              disabled: !project,
+              onSelect: () => {
+                if (project) setGoalComposer({ projectId: project.id });
+              },
+            },
             {
               label: t("New project…"),
               keys: shortcuts.newProject,
               onSelect: () => setProjectComposer({}),
-            },
-            {
-              label: t("Refresh"),
-              keys: shortcuts.reload,
-              onSelect: () => void refresh(),
-            },
-            {
-              label: t("Keyboard shortcuts"),
-              keys: shortcuts.help,
-              onSelect: () => setShortcutsOpen(true),
-            },
-            {
-              label: t("Preferences"),
-              keys: shortcuts.preferences,
-              onSelect: () => navigate({ kind: "preferences" }),
             },
           ]}
           onToggleSidebar={toggleNav}
           onBack={back}
           onForward={nav.forward}
           onSearch={() => setSearch(true)}
-          onNewTask={() => newTask()}
           pages={
             (project && !reading) || connectionMessage ? (
               <>
@@ -893,19 +889,8 @@ export function App() {
             ) : undefined
           }
           views={
-            project && !reading ? (
-              mode === "board" ? (
-                <BoardViews value={boardView} onChange={setBoardView} />
-              ) : mode === "project" ? (
-                <button
-                  type="button"
-                  className="button topbar-action"
-                  onClick={() => setGoalComposer({ projectId: project.id })}
-                >
-                  <Icon name="plus" size={14} />
-                  {t("New goal")}
-                </button>
-              ) : undefined
+            project && !reading && mode === "board" ? (
+              <BoardViews value={boardView} onChange={setBoardView} />
             ) : undefined
           }
         />

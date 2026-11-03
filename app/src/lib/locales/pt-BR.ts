@@ -69,6 +69,7 @@ export const ptBR = {
   Minimize: "Minimizar",
   "Connection notice": "Aviso de conexão",
   Install: "Instalar",
+  Create: "Criar",
   "Forward  {0}": "Avançar  {0}",
   Local: "Local",
   "More options": "Mais opções",
