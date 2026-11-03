@@ -18,13 +18,6 @@ import { Icon } from "../Icon";
 import { dateTime, type FileDiff, type GitCommit } from "../../lib/types";
 import { locale, t } from "../../lib/i18n";
 
-export const prState = (state: string) =>
-  state === "open"
-    ? t("Open|state")
-    : state === "merged"
-      ? t("Merged")
-      : t("Closed");
-
 const day = new Intl.DateTimeFormat(locale, {
   day: "2-digit",
   month: "2-digit",
@@ -493,16 +486,6 @@ export function FilePath({ path }: { path: string }) {
       {folder && (
         <span className="file-folder">{`‎${folder.replace(/\/$/, "")}‎`}</span>
       )}
-    </span>
-  );
-}
-
-export function DiffStats({ files }: { files: FileDiff[] }) {
-  const sum = totals(files);
-  return (
-    <span className="diff-stats">
-      <b>+{sum.additions}</b>
-      <i>−{sum.deletions}</i>
     </span>
   );
 }

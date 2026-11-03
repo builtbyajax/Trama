@@ -138,7 +138,7 @@ kbd {
 
 /* ───── segmented ───── */
 /* One short choice: a filled track with the chosen item lifted in neutral, since blue marks what
-   is yours. Options that change how something looks use .option-cards instead. */
+   is yours. */
 .segmented {
   position: relative;
   display: inline-flex;

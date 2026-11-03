@@ -1,46 +1,8 @@
-.note-bar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 12px 0 20px;
-  border-bottom: 1px solid var(--line-subtle);
-}
-.note-crumbs {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-}
-.note-crumb {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  white-space: nowrap;
-}
-.note-crumb .icon {
-  color: var(--ink-off);
-}
-.note-crumbs b {
-  color: var(--ink);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .save-state.conflict {
   color: var(--s-review);
 }
 .save-state.conflict .save-dot {
   background: var(--s-review);
-}
-.note-bar .segmented button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
 }
 .note-alert {
   flex: none;

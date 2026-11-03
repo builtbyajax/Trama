@@ -6,7 +6,7 @@ import {
   moveTask,
   saveGoal,
 } from "../lib/api";
-import { goalProgress, type Goal, type Task } from "../lib/types";
+import type { Goal, Task } from "../lib/types";
 import { DatePicker, daysUntil } from "./DatePicker";
 import { AutoTextarea } from "./AutoTextarea";
 import { Icon } from "./Icon";
@@ -31,9 +31,6 @@ export const overdue = (goal: Goal) =>
   !!goal.targetDate &&
   goal.completedAt === null &&
   daysUntil(goal.targetDate) < 0;
-
-const complete = ({ total, done }: { total: number; done: number }) =>
-  total > 0 && done === total;
 
 /** The goal's tasks by status, in the order they finish. */
 const progressOrder = [
@@ -225,36 +222,6 @@ export const goalSearch = (goals: Goal[]) =>
         empty: (query: string) => t("No goal matches “{0}”.", [query]),
       }
     : undefined;
-
-/**
- * Beside the view switch while the board is filtered by a goal: concluding it once every task is
- * done, or reopening it.
- */
-export function GoalActions({
-  goal,
-  tasks,
-  onComplete,
-  onReopen,
-}: {
-  goal: Goal;
-  tasks: Task[];
-  onComplete: () => void;
-  onReopen: () => void;
-}) {
-  if (goal.completedAt !== null)
-    return (
-      <button type="button" className="button small" onClick={onReopen}>
-        {t("Reopen goal")}
-      </button>
-    );
-  if (!complete(goalProgress(goal, tasks))) return null;
-  return (
-    <button type="button" className="button small primary" onClick={onComplete}>
-      <Icon name="check" size={13} />
-      {t("Conclude goal")}
-    </button>
-  );
-}
 
 /** Creates a goal in a project, or edits one. */
 export function GoalComposer({

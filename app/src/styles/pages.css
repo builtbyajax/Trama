@@ -558,36 +558,7 @@ button.holder:hover {
   font-family: var(--mono);
   overflow-wrap: anywhere;
 }
-.settings-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 10px;
-}
 
-/* Kanban and List as cards: a miniature, a radio dot, the name and one sentence. */
-.option-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 10px;
-}
-.option-card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px 12px;
-  border-radius: var(--radius-panel);
-  border: 1px solid var(--line-subtle);
-  background: var(--bg-raised);
-  color: var(--ink);
-  text-align: left;
-}
-.option-card:hover {
-  border-color: var(--line);
-}
-.option-card[aria-checked="true"] {
-  border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
-}
 /* ───── search ───── */
 .search-modal {
   width: 640px;
@@ -1281,8 +1252,7 @@ button.holder:hover {
 
 /* Preferences groups use their surface rather than an enclosing outline. */
 .preferences .settings-list,
-.preferences .settings-group > .settings-row,
-.preferences .option-card {
+.preferences .settings-group > .settings-row {
   border: 0;
 }
 

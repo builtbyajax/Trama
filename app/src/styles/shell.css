@@ -794,12 +794,6 @@ body.resizing-sidebar {
   gap: 10px;
   padding: 14px 20px 12px var(--page-x);
 }
-.page-head-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
 /* One line of chips; those that do not fit fold into a "+N" list (see CategoryChips). */
 .chips {
   position: relative;
@@ -1416,8 +1410,7 @@ body.resizing-sidebar {
 }
 
 /* Keep navigation strokes consistent with the sidebar. */
-.nav-leading > .icon,
-.project-page-navigation .segmented .icon {
+.nav-leading > .icon {
   stroke-width: 1.5;
 }
 

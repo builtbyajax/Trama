@@ -183,12 +183,6 @@
   .tree-toggle {
     display: inline-grid;
   }
-  .note-bar {
-    padding-left: 8px;
-  }
-  .note-crumb {
-    display: none;
-  }
   .note-page {
     padding: 24px 22px 80px;
   }
