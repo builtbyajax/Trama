@@ -351,9 +351,13 @@ export function App() {
       status: status ?? "todo",
     });
   }
+  function newGoal() {
+    if (project) setGoalComposer({ projectId: project.id });
+  }
   useHintKey();
   useAppCommands({
     newTask: () => newTask(),
+    newGoal,
     newProject: () => setProjectComposer({}),
     navigate,
     openProjectAt: (index) => {
@@ -857,10 +861,9 @@ export function App() {
             },
             {
               label: t("New goal"),
+              keys: shortcuts.newGoal,
               disabled: !project,
-              onSelect: () => {
-                if (project) setGoalComposer({ projectId: project.id });
-              },
+              onSelect: newGoal,
             },
             {
               label: t("New project…"),

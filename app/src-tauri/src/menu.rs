@@ -36,12 +36,22 @@ pub fn set(app: &AppHandle, language: &str) -> tauri::Result<()> {
         text("New task…", "Nova tarefa…"),
         Some("CmdOrCtrl+N"),
     )?;
+    let goal = item(
+        "new_goal",
+        text("New goal…", "Novo objetivo…"),
+        Some("CmdOrCtrl+Alt+N"),
+    )?;
     let project = item(
         "new_project",
         text("New project…", "Novo projeto…"),
         Some("CmdOrCtrl+Shift+N"),
     )?;
-    let file = Submenu::with_items(app, text("File", "Arquivo"), true, &[&task, &project])?;
+    let file = Submenu::with_items(
+        app,
+        text("File", "Arquivo"),
+        true,
+        &[&task, &goal, &project],
+    )?;
     let edit = Submenu::with_items(
         app,
         text("Edit", "Editar"),

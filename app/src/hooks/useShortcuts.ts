@@ -3,6 +3,7 @@ import { inTauri } from "../lib/api";
 import { isMac } from "../lib/shortcuts";
 export type WorkspaceAction =
   | "new_task"
+  | "new_goal"
   | "new_project"
   | "preferences"
   | "shortcuts"
@@ -28,6 +29,7 @@ export type WorkspaceAction =
 // systems have no menu, so the keys come through here.
 const menuActions = new Set<WorkspaceAction>([
   "new_task",
+  "new_goal",
   "new_project",
   "preferences",
   "shortcuts",
@@ -69,6 +71,7 @@ function actionFor(event: KeyboardEvent): WorkspaceAction | undefined {
   if (isMac && event.ctrlKey) return undefined;
   if (event.altKey) {
     if (event.shiftKey) return undefined;
+    if (event.code === "KeyN") return "new_goal";
     if (digit === "1") return "overview";
     if (digit === "2") return "archive";
     if (digit === "3") return "notes";

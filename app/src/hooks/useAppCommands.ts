@@ -5,6 +5,7 @@ import { useShortcuts } from "./useShortcuts";
 /** What each shortcut and native menu item does; the window supplies the actions. */
 type AppCommands = {
   newTask: () => void;
+  newGoal: () => void;
   newProject: () => void;
   navigate: (destination: Destination) => void;
   /** Opens the nth project of the sidebar, if there is one. */
@@ -29,6 +30,9 @@ export function useAppCommands(commands: AppCommands) {
     switch (action) {
       case "new_task":
         commands.newTask();
+        break;
+      case "new_goal":
+        commands.newGoal();
         break;
       case "new_project":
         commands.newProject();

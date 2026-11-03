@@ -715,16 +715,6 @@ body.resizing-sidebar {
   width: 28px;
   padding: 0;
 }
-/* An action beside the view's tabs: as tall as the tabs and the search, in the same fill. */
-.topbar .topbar-action {
-  height: 30px;
-  gap: 6px;
-  background: var(--field-fill);
-  font-size: var(--fs-sm);
-}
-.topbar .topbar-action:hover {
-  background: var(--field-fill-hover);
-}
 .topbar .search-pill {
   border-radius: 999px;
   background: var(--field-fill);

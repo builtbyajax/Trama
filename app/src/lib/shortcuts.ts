@@ -78,6 +78,7 @@ const tab = isMac ? "ctrl" : "alt";
 // are macOS screenshots), ⌃ and a number a tab of the open project.
 export const shortcuts = {
   newTask: ["mod", "n"],
+  newGoal: ["alt", "mod", "n"],
   newProject: ["shift", "mod", "n"],
   search: ["mod", "k"],
   reload: ["mod", "r"],
@@ -119,6 +120,7 @@ export const shortcutGroups: ShortcutGroup[] = [
     title: t("General"),
     items: [
       { label: t("New task"), keys: [shortcuts.newTask] },
+      { label: t("New goal"), keys: [shortcuts.newGoal] },
       { label: t("New project"), keys: [shortcuts.newProject] },
       { label: t("Search all projects"), keys: [shortcuts.search] },
       { label: t("Refresh"), keys: [shortcuts.reload] },
