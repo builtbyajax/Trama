@@ -942,6 +942,8 @@ button.holder:hover {
   top: 10px;
   right: 10px;
   z-index: 1;
+  width: 28px;
+  height: 28px;
 }
 .agent-sheet-foot {
   flex: none;

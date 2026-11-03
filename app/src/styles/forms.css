@@ -51,6 +51,10 @@
   font-size: 18px;
   font-weight: 650;
 }
+.modal-head .icon-button {
+  width: 28px;
+  height: 28px;
+}
 .modal-form {
   flex: 1;
   min-height: 0;
@@ -419,27 +423,32 @@
 }
 .appearance-popover {
   z-index: 600;
-  padding: 12px;
+  padding: 8px;
   border-radius: 14px;
   background: var(--bg-raised);
   box-shadow: var(--shadow-pop);
   overflow: auto;
 }
 .appearance-popover header {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(6, 30px);
+  justify-content: center;
   align-items: center;
-  gap: 8px;
+  column-gap: 8px;
   height: 32px;
   margin-bottom: 6px;
 }
 .appearance-popover header > .icon-button {
   flex: none;
-  width: 32px;
-  height: 32px;
-  margin-left: auto;
+  grid-column: 6;
+  justify-self: center;
+  width: 28px;
+  height: 28px;
   border-radius: 50%;
 }
 .appearance-initial {
+  grid-column: 1 / 6;
+  justify-self: start;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -449,7 +458,7 @@
   border: 0;
   background: transparent;
   color: var(--ink-2);
-  padding: 0 10px;
+  padding: 0 8px;
   border-radius: 9px;
   font-size: 12px;
   text-align: left;
@@ -469,12 +478,14 @@
 }
 .appearance-icon-grid {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 4px;
+  grid-template-columns: repeat(6, 30px);
+  justify-content: center;
+  gap: 4px 8px;
 }
 .appearance-icon-grid .icon-option {
-  width: 100%;
-  height: 36px;
+  justify-self: center;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
 }
 .appearance-icon-grid .icon-option:hover {

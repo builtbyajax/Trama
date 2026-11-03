@@ -41,7 +41,7 @@ export function AppearancePicker({
   }, []);
   const close = useCallback(() => setOpen(false), []);
   const { style, container } = usePopover(open, trigger, popup, close, {
-    minWidth: 280,
+    minWidth: 236,
     maxHeight: 430,
     align: "end",
   });
