@@ -1252,7 +1252,7 @@ button.holder:hover {
 
 /* Preferences groups use their surface rather than an enclosing outline. */
 .preferences .settings-list,
-.preferences .settings-group > .settings-row {
+.preferences .settings-row {
   border: 0;
 }
 
@@ -1389,5 +1389,12 @@ button.holder:hover {
   border: 0;
 }
 .project-page .goal-thumbnail.current .goal-thumbnail-frame {
+  box-shadow: none;
+}
+
+.preferences .button {
+  border: 0;
+}
+.preferences .button:not(:focus-visible) {
   box-shadow: none;
 }
