@@ -50,7 +50,7 @@ describe("app updater", () => {
     };
 
     await expect(installAppUpdate(update as never)).rejects.toThrow(
-      "Couldn't install the update. Try again later.",
+      "Couldn't install the update.",
     );
     expect(update.downloadAndInstall).toHaveBeenCalledOnce();
     expect(update.close).not.toHaveBeenCalled();

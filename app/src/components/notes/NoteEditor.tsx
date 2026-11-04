@@ -1,5 +1,9 @@
+import { createPortal } from "react-dom";
+import { ConnectionNotice } from "../ConnectionNotice";
+import { NoticeHostContext } from "../../lib/notices";
 import {
   useCallback,
+  useContext,
   useEffect,
   useRef,
   type Dispatch,
@@ -211,28 +215,32 @@ export function NoteAlert({
   onDiscard: () => void;
   onKeep: () => void;
 }) {
-  if (save !== "conflict" && save !== "error") return null;
-  return (
-    <div className="note-alert" role="alert">
-      <span>
-        {save === "conflict"
+  const host = useContext(NoticeHostContext);
+  if (!host || (save !== "conflict" && save !== "error")) return null;
+  return createPortal(
+    <ConnectionNotice
+      label={t("Notes")}
+      tone={save === "conflict" ? "warning" : "error"}
+      message={
+        save === "conflict"
           ? t("This note was changed outside Trama while you were editing.")
-          : t("Couldn't save: {0}", [saveError])}
-      </span>
-      {save === "error" && (
-        <button className="button small" onClick={onRetry}>
-          {t("Try again")}
+          : t("Couldn't save: {0}", [saveError])
+      }
+      action={{
+        label: save === "conflict" ? t("Keep my text") : t("Try again"),
+        showLabel: true,
+        onClick: save === "conflict" ? onKeep : onRetry,
+      }}
+      extraActions={
+        <button
+          className="icon-button connection-refresh connection-labeled-action"
+          onClick={onDiscard}
+        >
+          {t("Discard and reload")}
         </button>
-      )}
-      <button className="button small" onClick={onDiscard}>
-        {t("Discard and reload")}
-      </button>
-      {save === "conflict" && (
-        <button className="button small" onClick={onKeep}>
-          {t("Keep my text")}
-        </button>
-      )}
-    </div>
+      }
+    />,
+    host,
   );
 }
 

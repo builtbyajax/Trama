@@ -474,21 +474,27 @@ function UpdatesSection({
           <button
             type="button"
             className="button"
-            disabled={busy}
+            disabled={busy || updater.readyToRestart}
             onClick={() => void updater.check()}
           >
             {t("Check now")}
           </button>
-          {updater.availableUpdate && (
+          {(updater.availableUpdate || updater.readyToRestart) && (
             <button
               type="button"
               className="button primary"
               disabled={busy}
-              onClick={() => void updater.install().catch(fail)}
+              onClick={() =>
+                void (
+                  updater.readyToRestart ? updater.restart() : updater.install()
+                ).catch(fail)
+              }
             >
-              {updater.installing
-                ? t("Installing update…")
-                : t("Update and restart")}
+              {updater.readyToRestart
+                ? t("Restart")
+                : updater.installing
+                  ? t("Installing update…")
+                  : t("Install")}
             </button>
           )}
         </li>

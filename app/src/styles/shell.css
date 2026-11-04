@@ -621,43 +621,6 @@ body.resizing-sidebar {
   display: flex;
   flex-direction: column;
 }
-.update-notice {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  min-height: 42px;
-  padding: 6px 12px 6px var(--page-x);
-  border-bottom: 1px solid var(--line-subtle);
-  color: var(--ink);
-  font-size: var(--fs-sm);
-}
-.update-notice > span {
-  flex: 1;
-  min-width: 0;
-}
-.restart-notice {
-  background: var(--bg-raised);
-}
-.available-notice {
-  background: var(--accent-soft);
-}
-.update-notice .icon-button {
-  flex: none;
-}
-@media (max-width: 620px) {
-  .update-notice {
-    flex-wrap: wrap;
-    padding-left: 12px;
-  }
-  .update-notice > span {
-    flex-basis: calc(100% - 36px);
-  }
-  .available-notice .button:first-of-type {
-    margin-left: auto;
-  }
-}
-
 /* Project tabs are centered in the window bar, formats and search stay right. */
 .topbar.has-project-pages {
   position: relative;
@@ -669,12 +632,12 @@ body.resizing-sidebar {
   display: flex;
   align-items: center;
 }
-.topbar-project-pages:has(> .project-page-tabs) > .connection-indicator {
+.topbar-project-pages:has(> .project-page-tabs) > .topbar-notices {
   position: absolute;
   left: 100%;
   top: calc(50% - 14px);
 }
-.topbar.has-project-pages .crumbs {
+.topbar:has(.project-page-tabs) .crumbs {
   max-width: max(80px, calc(50% - 300px));
   overflow: hidden;
 }
@@ -1428,7 +1391,8 @@ body.resizing-sidebar {
 .connection-notice {
   z-index: 500;
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: stretch;
   gap: 12px;
   min-height: 52px;
   padding: 12px;
@@ -1599,4 +1563,20 @@ body.resizing-sidebar {
   .connection-indicator {
     transition: none;
   }
+}
+
+.topbar-notices {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+}
+.topbar-notices:empty {
+  margin: 0;
+}
+.connection-extra-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
 }

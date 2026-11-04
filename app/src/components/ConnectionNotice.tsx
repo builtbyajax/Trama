@@ -5,6 +5,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
 import { usePopover } from "../hooks/usePopover";
@@ -27,7 +28,11 @@ export function ConnectionNotice({
   centered = false,
   tone: incomingTone = "warning",
   action: incomingAction,
+  extraActions,
+  label,
 }: {
+  extraActions?: ReactNode;
+  label?: string;
   centered?: boolean;
   tone?: NoticeTone;
   action?: {
@@ -37,7 +42,7 @@ export function ConnectionNotice({
     showLabel?: boolean;
   };
   message: string;
-  onRefresh: () => Promise<unknown>;
+  onRefresh?: () => Promise<unknown>;
 }) {
   const [displayed, setDisplayed] = useState({
     message: incomingMessage,
@@ -104,6 +109,19 @@ export function ConnectionNotice({
   const anchor = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
   const id = useId();
+  useEffect(() => {
+    const closeOther = (event: Event) => {
+      if ((event as CustomEvent<string>).detail !== id) setOpen(false);
+    };
+    window.addEventListener("trama:notice-open", closeOther);
+    return () => window.removeEventListener("trama:notice-open", closeOther);
+  }, [id]);
+  useEffect(() => {
+    if (open)
+      window.dispatchEvent(
+        new CustomEvent("trama:notice-open", { detail: id }),
+      );
+  }, [open, id]);
   const dismiss = useCallback(() => setOpen(false), []);
   const { style, container } = usePopover(present, anchor, popup, dismiss, {
     fitContent: true,
@@ -144,7 +162,7 @@ export function ConnectionNotice({
           disabled={dismissed}
           aria-hidden={dismissed || undefined}
           data-centered={centered || undefined}
-          aria-label={t("Connection notice")}
+          aria-label={label ?? t("Connection notice")}
           aria-expanded={open}
           aria-controls={open ? id : undefined}
           data-tooltip={open ? undefined : message}
@@ -244,7 +262,7 @@ export function ConnectionNotice({
                       );
                     }
                     try {
-                      await onRefresh();
+                      await onRefresh?.();
                     } finally {
                       const animation = spin.current;
                       if (animation && animation.playState !== "idle") {
@@ -286,6 +304,9 @@ export function ConnectionNotice({
                 </button>
               )}
             </div>
+            {extraActions && tone !== "progress" && (
+              <div className="connection-extra-actions">{extraActions}</div>
+            )}
           </div>,
           container,
         )}

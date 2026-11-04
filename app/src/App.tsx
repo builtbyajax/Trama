@@ -13,6 +13,7 @@ import {
 import { AgentProfilesContext } from "./lib/agents";
 import { Board } from "./components/Board";
 import { ConnectionNotice } from "./components/ConnectionNotice";
+import { NoticeHostContext } from "./lib/notices";
 import { BrandMark } from "./components/BrandMark";
 import { Icon, StatusIcon } from "./components/Icon";
 import {
@@ -138,6 +139,7 @@ export function App() {
       });
   });
   const connectionMessage = error;
+  const [noticeHost, setNoticeHost] = useState<HTMLDivElement | null>(null);
   const { data, landedId, setLandedId, move } = useBoardMoves(
     snapshot,
     refresh,
@@ -874,11 +876,11 @@ export function App() {
           onForward={nav.forward}
           onSearch={() => setSearch(true)}
           pages={
-            (project && !reading) || connectionMessage ? (
-              <>
-                {project && !reading && (
-                  <ProjectPages value={mode} onChange={setProjectMode} />
-                )}
+            <>
+              {project && !reading && (
+                <ProjectPages value={mode} onChange={setProjectMode} />
+              )}
+              <div className="topbar-notices" ref={setNoticeHost}>
                 {connectionMessage && (
                   <ConnectionNotice
                     centered={!project || Boolean(reading)}
@@ -886,8 +888,42 @@ export function App() {
                     onRefresh={refresh}
                   />
                 )}
-              </>
-            ) : undefined
+                <UpdateNotices
+                  availableVersion={
+                    updater.updateNoticeDismissed
+                      ? null
+                      : (updater.availableUpdate?.version ?? null)
+                  }
+                  installing={updater.installing}
+                  readyToRestart={updater.readyToRestart}
+                  installError={updater.installError}
+                  onRestart={() =>
+                    void updater
+                      .restart()
+                      .catch((e) => notify(errorMessage(e), true))
+                  }
+                  restartNotice={
+                    updater.restartNotice || Boolean(workspaces.list?.organized)
+                  }
+                  onDismissRestart={() => {
+                    updater.dismissRestartNotice();
+                    // Moving the workspaces into folders also asks agents to reconnect, once.
+                    if (workspaces.list?.organized)
+                      void dismissOrganized().then(
+                        workspaces.setList,
+                        () => {},
+                      );
+                  }}
+                  onDismissUpdate={updater.dismissUpdate}
+                  onInstall={() => void updater.install().catch(() => {})}
+                  onReleaseNotes={() =>
+                    void openUrl(
+                      "https://github.com/builtbyajax/Trama/releases/latest",
+                    ).catch((e) => notify(errorMessage(e), true))
+                  }
+                />
+              </div>
+            </>
           }
           views={
             project && !reading && mode === "board" ? (
@@ -971,34 +1007,6 @@ export function App() {
             />
           ) : null}
           <main className="island">
-            <UpdateNotices
-              availableVersion={
-                updater.updateNoticeDismissed
-                  ? null
-                  : (updater.availableUpdate?.version ?? null)
-              }
-              installing={updater.installing}
-              restartNotice={
-                updater.restartNotice || Boolean(workspaces.list?.organized)
-              }
-              onDismissRestart={() => {
-                updater.dismissRestartNotice();
-                // Moving the workspaces into folders also asks agents to reconnect, once.
-                if (workspaces.list?.organized)
-                  void dismissOrganized().then(workspaces.setList, () => {});
-              }}
-              onDismissUpdate={updater.dismissUpdate}
-              onInstall={() =>
-                void updater
-                  .install()
-                  .catch((e) => notify(errorMessage(e), true))
-              }
-              onReleaseNotes={() =>
-                void openUrl(
-                  "https://github.com/builtbyajax/Trama/releases/latest",
-                ).catch((e) => notify(errorMessage(e), true))
-              }
-            />
             <div className="project-body">
               {project && !reading && (
                 <ProjectHeader
@@ -1695,7 +1703,9 @@ export function App() {
   );
   return (
     <CardFieldsContext.Provider value={cardFields}>
-      {content}
+      <NoticeHostContext.Provider value={noticeHost}>
+        {content}
+      </NoticeHostContext.Provider>
     </CardFieldsContext.Provider>
   );
 }

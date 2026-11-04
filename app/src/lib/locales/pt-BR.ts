@@ -203,12 +203,10 @@ export const ptBR = {
   "Couldn't copy.": "Não foi possível copiar.",
   "Couldn't check for updates. Try again later.":
     "Não foi possível buscar atualizações. Tente de novo mais tarde.",
-  "Couldn't check whether agent sessions are closed.":
-    "Não foi possível verificar se as sessões dos agentes estão fechadas.",
+  "Couldn't check the agents.": "Não foi possível verificar os agentes.",
   "Close all agent sessions before updating.":
     "Feche todas as sessões dos agentes antes de atualizar.",
-  "Couldn't install the update. Try again later.":
-    "Não foi possível instalar a atualização. Tente de novo mais tarde.",
+  "Couldn't install the update.": "Não foi possível instalar a atualização.",
   "Check for updates automatically": "Procurar atualizações automaticamente",
   "Check for a newer version of Trama.":
     "Procurar uma versão mais recente do Trama.",
@@ -218,9 +216,11 @@ export const ptBR = {
   "Checking for updates…": "Procurando atualizações…",
   "Dismiss restart notice": "Dispensar aviso sobre sessões de agentes",
   "Dismiss update notice": "Dispensar aviso de atualização",
+  "Update ready to restart.": "Atualização pronta para reiniciar.",
+  Restart: "Reiniciar",
   "Installing update…": "Instalando atualização…",
-  "Restart agent sessions to reconnect them to the MCP included with this version of Trama.":
-    "Reinicie as sessões dos agentes para reconectá-las ao MCP incluído nesta versão do Trama.",
+  "Restart agent sessions to reconnect to the MCP.":
+    "Reinicie as sessões dos agentes para reconectar ao MCP.",
   "Update available": "Atualização disponível",
   "Trama is up to date.": "O Trama está atualizado.",
   "Update and restart": "Atualizar e reiniciar",

@@ -4,20 +4,6 @@
 .save-state.conflict .save-dot {
   background: var(--s-review);
 }
-.note-alert {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px 8px 20px;
-  background: var(--danger-soft);
-  font-size: var(--fs-sm);
-}
-.note-alert > span {
-  flex: 1;
-  min-width: 200px;
-}
 .note-read {
   position: relative;
   flex: 1;
