@@ -335,6 +335,10 @@
   border: 1px dashed var(--line-strong);
   box-shadow: none;
 }
+/* The pointer drag already marks its origin with a dashed border. */
+.board.dragging .card.drag-origin {
+  outline: none;
+}
 .card[data-returning] {
   transition: none;
 }
