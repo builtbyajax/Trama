@@ -55,10 +55,38 @@ export function Modal({
   useEffect(() => {
     const dialog = ref.current;
     dialog?.showModal();
+    // A native dialog makes the board inert, but its backdrop can still forward wheel scroll.
+    const wheel = (event: WheelEvent) => {
+      event.stopPropagation();
+      const canScroll = event.composedPath().some((node) => {
+        if (
+          !(node instanceof HTMLElement) ||
+          node === dialog ||
+          !dialog?.contains(node)
+        )
+          return false;
+        const style = getComputedStyle(node);
+        return (
+          (/(auto|scroll)/.test(style.overflowY) &&
+            ((event.deltaY < 0 && node.scrollTop > 0) ||
+              (event.deltaY > 0 &&
+                node.scrollTop + node.clientHeight < node.scrollHeight))) ||
+          (/(auto|scroll)/.test(style.overflowX) &&
+            ((event.deltaX < 0 && node.scrollLeft > 0) ||
+              (event.deltaX > 0 &&
+                node.scrollLeft + node.clientWidth < node.scrollWidth)))
+        );
+      });
+      if (!canScroll) event.preventDefault();
+    };
+    dialog?.addEventListener("wheel", wheel, { passive: false });
     // Without a marked field the dialog itself takes focus: no button starts highlighted,
     // and Tab reaches the actions from there.
     (dialog?.querySelector<HTMLElement>("[data-autofocus]") ?? dialog)?.focus();
-    return () => dialog?.close();
+    return () => {
+      dialog?.removeEventListener("wheel", wheel);
+      dialog?.close();
+    };
   }, []);
   return (
     <dialog
