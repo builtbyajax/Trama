@@ -32,21 +32,23 @@ export function Tooltips() {
         : null;
     const hide = () => {
       window.clearTimeout(timer);
-      set(null);
+      if (shown.current) set(null);
     };
+    const moving = () =>
+      Boolean(
+        document.querySelector(
+          ".is-dragging, .is-panning, .board[data-space-pan]",
+        ),
+      );
     const show = (anchor: HTMLElement, wait: number) => {
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         const text = anchor.dataset.tooltip;
-        if (text && anchor.isConnected) set({ text, anchor });
+        if (text && anchor.isConnected && !moving()) set({ text, anchor });
       }, wait);
     };
     const over = (event: PointerEvent) => {
-      if (
-        event.pointerType === "touch" ||
-        document.querySelector(".is-dragging")
-      )
-        return;
+      if (event.pointerType === "touch" || moving()) return hide();
       const anchor = target(event.target);
       if (!anchor) return hide();
       if (shown.current === anchor) return;
@@ -55,6 +57,7 @@ export function Tooltips() {
       show(anchor, shown.current || recent ? 0 : delay);
     };
     const focus = (event: FocusEvent) => {
+      if (moving()) return hide();
       const anchor = target(event.target);
       if (anchor?.matches(":focus-visible")) show(anchor, 0);
       else hide();

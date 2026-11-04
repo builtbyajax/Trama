@@ -4,7 +4,6 @@ import {
   MeasuringStrategy,
   PointerSensor,
   pointerWithin,
-  rectIntersection,
   useDroppable,
   useSensor,
   useSensors,
@@ -14,6 +13,7 @@ import {
 } from "@dnd-kit/core";
 import { useBoardKeyboard, type BoardColumn } from "../hooks/useBoardKeyboard";
 import { useReducedMotion } from "../hooks/useReducedMotion";
+import { useBoardPan } from "../hooks/useBoardPan";
 import { useDragTilt } from "../hooks/useDragTilt";
 import type { CSSProperties, KeyboardEvent, ReactNode, RefObject } from "react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -28,6 +28,7 @@ import {
 import { laneSections } from "../lib/lanes";
 import { stageName } from "../lib/flow";
 import { Icon, StatusIcon } from "./Icon";
+import { RollingCount } from "./RollingCount";
 import {
   AreaNamesContext,
   BranchesContext,
@@ -68,7 +69,7 @@ interface BoardProps {
     status: TaskStatus,
     afterId: string | null,
     stageId?: string,
-  ) => void;
+  ) => void | Promise<void>;
   onOpen: (task: Task) => void;
   /** Concluded tasks under the same filters, the latest first: the board's last column. */
   concluded?: Task[];
@@ -89,13 +90,13 @@ interface Drop {
   index: number;
 }
 
-// The bar to conclude lies over the columns and wins; otherwise the column under the pointer
-// wins, and the overlay rectangle is only a fallback for the gaps.
+// Only the pointer chooses a destination; outside the columns the card returns home.
+// The bar to conclude takes priority when the pointer is actually inside it.
 const collision: CollisionDetection = (args) => {
   const hits = pointerWithin(args);
   const done = hits.find((hit) => hit.id === "done");
   if (done) return [done];
-  return hits.length ? hits : rectIntersection(args);
+  return hits;
 };
 // A card let go outside any column flies back upright into its outline, which it then replaces
 // at once: no tilt left at the end, no fade in after it, no jump. The end is measured from where
@@ -131,8 +132,7 @@ const returnAnimation: DropAnimation = {
 };
 /** A column of the board, with the stage it stands for when the project has one. */
 type Lane = BoardColumn & { stage?: FlowStage };
-const cardGap = 8;
-const edge = 56;
+const edge = 112;
 /** A stage's colour for what it holds, the accent when there is none. */
 export const laneOf = (status: TaskStatus | undefined) =>
   status ? ({ "--lane": `var(--s-${status})` } as CSSProperties) : undefined;
@@ -180,6 +180,7 @@ export function Board({
   const [drop, setDrop] = useState<Drop | null>(null);
   // Set when a drop changes the card's place: the overlay must vanish instead of flying back.
   const [landing, setLanding] = useState(false);
+  const [waitingMove, setWaitingMove] = useState(false);
   const box = useRef<SVGSVGElement>(null);
   const zone = useRef<HTMLDivElement>(null);
   const [flight, setFlight] = useState<{ task: Task; rect: DOMRect } | null>(
@@ -190,7 +191,56 @@ export function Board({
   const pointer = useRef<{ x: number; y: number } | null>(null);
   /** Each column's scrolling body, which holds its cards. */
   const bodies = useRef(new Map<string, HTMLDivElement>());
+  const droppedCard = useRef<{
+    taskId: string;
+    columnId: string;
+    scrollTop: number;
+    index: number;
+    sameColumn: boolean;
+  } | null>(null);
   const board = useRef<HTMLDivElement>(null);
+  const landingTarget = useRef<DOMRect | null>(null);
+  const flyingCard = useRef<string | null>(null);
+  const releasedTask = useRef<Task | null>(null);
+  const dropScroll = useRef<Map<string, number> | null>(null);
+  const moveAnimation = useMemo<DropAnimation>(
+    () => ({
+      duration: 220,
+      easing: "cubic-bezier(.2,.8,.2,1)",
+      keyframes: ({ active, dragOverlay, transform: { initial } }) => {
+        const from = dragOverlay.node.getBoundingClientRect();
+        const to = landingTarget.current ?? active.node.getBoundingClientRect();
+        return [
+          { transform: `translate3d(${initial.x}px, ${initial.y}px, 0)` },
+          {
+            transform: `translate3d(${initial.x + to.left - from.left}px, ${initial.y + to.top - from.top}px, 0)`,
+          },
+        ];
+      },
+      sideEffects: ({ active, dragOverlay }) => {
+        const id = String(active.id);
+        flyingCard.current = id;
+        active.node.dataset.landing = "";
+        dragOverlay.node.dataset.returning = "";
+        const selector = `[data-task-id="${CSS.escape(id)}"]`;
+        board.current
+          ?.querySelectorAll<HTMLElement>(selector)
+          .forEach((card) => {
+            card.dataset.landing = "";
+          });
+        return () => {
+          delete active.node.dataset.landing;
+          board.current
+            ?.querySelectorAll<HTMLElement>(selector)
+            .forEach((card) => {
+              delete card.dataset.landing;
+            });
+          if (flyingCard.current === id) flyingCard.current = null;
+        };
+      },
+    }),
+    [],
+  );
   const reduceMotion = useReducedMotion();
   const tilt = useDragTilt(Boolean(drag), drag?.grab ?? null, reduceMotion);
   const sensors = useSensors(
@@ -212,7 +262,37 @@ export function Board({
   );
   const columnOf = (task: Task) =>
     columns.find((column) => column.tasks.includes(task));
+  useLayoutEffect(() => {
+    const pending = droppedCard.current;
+    if (!pending) return;
+    const column = columns.find((item) => item.id === pending.columnId);
+    const index = (column?.tasks ?? concluded ?? []).findIndex(
+      (task) => task.id === pending.taskId,
+    );
+    if (index < 0 || (pending.sameColumn && index !== pending.index)) return;
+    const body =
+      pending.columnId === "done"
+        ? board.current?.querySelector<HTMLElement>(".done-column .column-body")
+        : bodies.current.get(pending.columnId);
+    const card = body?.querySelector<HTMLElement>(
+      `[data-task-id="${CSS.escape(pending.taskId)}"]`,
+    );
+    if (!body || !card) return;
+    if (flyingCard.current === pending.taskId) card.dataset.landing = "";
+    // The slot can disappear before an asynchronous move arrives; restore its viewport then.
+    body.scrollTop = pending.scrollTop;
+    const bounds = body.getBoundingClientRect();
+    const rect = card.getBoundingClientRect();
+    if (rect.height > body.clientHeight || rect.top < bounds.top)
+      body.scrollTop += rect.top - bounds.top;
+    else if (rect.bottom > bounds.bottom)
+      body.scrollTop += rect.bottom - bounds.bottom;
+    droppedCard.current = null;
+  }, [columns, concluded]);
   const keyboard = useBoardKeyboard(columns, onMove);
+  useBoardPan(board, Boolean(drag), () => {
+    if (keyboard.move) keyboard.cancel();
+  });
   const empty = Boolean(onNewTask) && !tasks.length && !concluded?.length;
   // A concluded card dragged out of the done column is reopened where it lands.
   const origin = !drag
@@ -231,13 +311,37 @@ export function Board({
     !drop ||
     !origin ||
     (drop.columnId === origin.columnId && drop.index === origin.index);
+  const pendingDrop = droppedCard.current;
+  const awaitingDrop =
+    !drag &&
+    waitingMove &&
+    landing &&
+    releasedTask.current &&
+    pendingDrop &&
+    columns
+      .find((column) => column.id === pendingDrop.columnId)
+      ?.tasks.findIndex((task) => task.id === pendingDrop.taskId) !==
+      pendingDrop.index
+      ? pendingDrop
+      : null;
   function setDropTo(next: Drop | null) {
     const current = dropRef.current;
     if (current?.columnId === next?.columnId && current?.index === next?.index)
       return;
+    dropScroll.current = new Map(
+      [...bodies.current].map(([id, body]) => [id, body.scrollTop]),
+    );
     dropRef.current = next;
     setDrop(next);
   }
+  useLayoutEffect(() => {
+    // Removing the slot and revealing the origin must not restore WebKit's old viewport.
+    dropScroll.current?.forEach((top, id) => {
+      const body = bodies.current.get(id);
+      if (body && body.scrollTop !== top) body.scrollTop = top;
+    });
+    dropScroll.current = null;
+  }, [drop]);
   useEffect(() => {
     document.documentElement.classList.toggle("is-dragging", Boolean(drag));
     // Sensor deltas include scroll compensation. Card hit testing needs the real pointer.
@@ -255,40 +359,59 @@ export function Board({
   useEffect(() => {
     if (!drag) return;
     let frame = 0;
-    const tick = () => {
+    let lastTick = performance.now();
+    const tick = (now: number) => {
+      const elapsed = Math.min(32, now - lastTick) / 1000;
+      lastTick = now;
       const point = pointer.current;
       const node = board.current;
       if (point && node) {
         const rect = node.getBoundingClientRect();
+        const columnBounds = node
+          .querySelector(".column")
+          ?.getBoundingClientRect();
+        const withinColumns =
+          columnBounds &&
+          point.y >= columnBounds.top &&
+          point.y <= columnBounds.bottom;
         const reach = Math.min(140, rect.width * 0.15);
         const left = point.x - rect.left;
         const right = rect.right - point.x;
         const pace = (gap: number) =>
           Math.ceil((Math.min(reach, reach - gap) / reach) * 28);
-        if (left < reach) node.scrollLeft -= pace(left);
-        else if (right < reach) node.scrollLeft += pace(right);
+        if (withinColumns && left >= 0 && left < reach)
+          node.scrollLeft -= pace(left);
+        else if (withinColumns && right >= 0 && right < reach)
+          node.scrollLeft += pace(right);
       }
       const id = dropRef.current?.columnId;
       const body = id ? bodies.current.get(id) : undefined;
       if (point && body && id) {
-        const rect = body.getBoundingClientRect();
+        const rect = (body.parentElement ?? body).getBoundingClientRect();
         // The bar to conclude covers the end of the column, so scrolling starts above it.
         const bottom = Math.min(
           rect.bottom,
           zone.current?.getBoundingClientRect().top ?? rect.bottom,
         );
-        const inside = point.x >= rect.left && point.x <= rect.right;
+        const inside =
+          point.x >= rect.left &&
+          point.x <= rect.right &&
+          point.y >= rect.top &&
+          point.y <= bottom;
         const up = point.y - rect.top;
         const down = bottom - point.y;
+        const reach = Math.min(edge, (bottom - rect.top) / 3);
+        const pace = (distance: number) =>
+          1500 * Math.pow(Math.max(0, Math.min(1, 1 - distance / reach)), 1.5);
         const speed =
-          inside && up < edge && up > -40
-            ? -Math.ceil((edge - Math.max(0, up)) / 4)
-            : inside && down < edge && down > -40
-              ? Math.ceil((edge - Math.max(0, down)) / 4)
+          inside && up < reach
+            ? -pace(up)
+            : inside && down < reach
+              ? pace(down)
               : 0;
         if (speed) {
           const before = body.scrollTop;
-          body.scrollTop += speed;
+          body.scrollTop += speed * elapsed;
           if (body.scrollTop !== before) locate(id);
         }
       }
@@ -297,7 +420,7 @@ export function Board({
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [drag]);
-  /** Index among the other cards of the column under the pointer, ignoring the slot's own height. */
+  /** Insert before or after the visible midpoint of each card, using the pointer itself. */
   function locate(id: string | null) {
     const point = pointer.current;
     const dragged = drag?.task;
@@ -312,22 +435,13 @@ export function Board({
     const column = columns.find((item) => item.id === id);
     const body = bodies.current.get(id);
     if (!column || !body) return;
-    const current = dropRef.current;
-    const slotIndex = current?.columnId === id ? current.index : -1;
-    // The slot may still be opening (slot-in animation), so measure it instead of assuming its
-    // final height; at the origin the outlined card itself holds the place.
-    const slot = body.querySelector<HTMLElement>(".drop-slot");
-    const shift =
-      (slot ? slot.getBoundingClientRect().height : (drag?.height ?? 0)) +
-      cardGap;
     const cards = [
       ...body.querySelectorAll<HTMLElement>(".card[data-task-id]"),
     ].filter((card) => card.dataset.taskId !== dragged.id);
     let index = 0;
     cards.forEach((card, i) => {
       const rect = card.getBoundingClientRect();
-      const offset = slotIndex >= 0 && i >= slotIndex ? shift : 0;
-      if (rect.top - offset + rect.height / 2 < point.y) index = i + 1;
+      if (rect.top + rect.height / 2 < point.y) index = i + 1;
     });
     setDropTo({ columnId: id, status: column.status, index });
   }
@@ -350,8 +464,40 @@ export function Board({
     const task = drag?.task;
     const target = dropRef.current;
     const moved = Boolean(task && target && !atOrigin);
+    landingTarget.current = moved
+      ? (board.current
+          ?.querySelector<HTMLElement>(".drop-slot")
+          ?.getBoundingClientRect() ?? null)
+      : null;
+    if (task && target && moved) {
+      const columnId = target.status === "done" ? "done" : target.columnId;
+      const body =
+        columnId === "done"
+          ? board.current?.querySelector<HTMLElement>(
+              ".done-column .column-body",
+            )
+          : bodies.current.get(columnId);
+      if (body && columnId === "done" && concluded) {
+        const rect = body.getBoundingClientRect();
+        const style = getComputedStyle(body);
+        landingTarget.current = new DOMRect(
+          rect.left + parseFloat(style.paddingLeft),
+          rect.top + parseFloat(style.paddingTop),
+        );
+      }
+      if (body)
+        droppedCard.current = {
+          taskId: task.id,
+          columnId,
+          scrollTop: body.scrollTop,
+          index: target.index,
+          sameColumn: origin?.columnId === columnId,
+        };
+    }
+    releasedTask.current = moved ? (task ?? null) : null;
     finish();
     setLanding(moved);
+    setWaitingMove(moved);
     if (!task || !target || !moved) return;
     if (target.status === "done") {
       // Into the box of the bar; the done column takes the card in place instead.
@@ -363,12 +509,18 @@ export function Board({
     }
     const column = columns.find((item) => item.id === target.columnId);
     const others = (column?.tasks ?? []).filter((t) => t.id !== task.id);
-    onMove(
+    const confirmation = onMove(
       task.id,
       target.status,
       others[target.index - 1]?.id ?? null,
       column?.stageId,
     );
+    if (confirmation) {
+      const settled = () => {
+        if (releasedTask.current?.id === task.id) setWaitingMove(false);
+      };
+      void confirmation.then(settled, settled);
+    }
   };
   const open = (task: Task) => {
     // A pointer released over the card right after a drag must not open it.
@@ -393,6 +545,9 @@ export function Board({
               },
             }}
             onDragStart={({ active, activatorEvent }) => {
+              landingTarget.current = null;
+              droppedCard.current = null;
+              releasedTask.current = null;
               keyboard.cancel();
               setLanding(false);
               const task =
@@ -445,10 +600,17 @@ export function Board({
                         else bodies.current.delete(column.id);
                       }}
                       draggedId={drag?.task.id}
+                      settlingId={landing ? releasedTask.current?.id : null}
                       slot={
                         drag && drop && !atOrigin && drop.columnId === column.id
-                          ? { index: drop.index, height: drag.height }
-                          : undefined
+                          ? { index: drop.index, task: drag.task }
+                          : awaitingDrop?.columnId === column.id &&
+                              releasedTask.current
+                            ? {
+                                index: awaitingDrop.index,
+                                task: releasedTask.current,
+                              }
+                            : undefined
                       }
                       target={
                         (drag &&
@@ -469,7 +631,7 @@ export function Board({
                       selectedId={selectedId}
                       menuId={menuId}
                       onMenu={drag ? undefined : onMenu}
-                      onColumnMenu={drag ? undefined : onColumnMenu}
+                      onColumnMenu={onColumnMenu}
                       columnMenuId={columnMenuId}
                       onKeyboard={keyboard.handle}
                       onOpen={open}
@@ -520,13 +682,6 @@ export function Board({
                   </div>
                 </div>
               )}
-              <StatusNav
-                board={board}
-                columns={columns}
-                concluded={concluded?.length}
-                hidden={Boolean(drag) || empty}
-                reduceMotion={reduceMotion}
-              />
               {!concluded && (
                 <ConcludeZone
                   zoneRef={zone}
@@ -543,10 +698,14 @@ export function Board({
             <DragOverlay
               // Keep the origin colour until the card enters another column.
               style={laneOf(drop?.status ?? drag?.task.status)}
-              // After a move the card is already drawn in its new place; animating back would send it
-              // to its old place first.
               dropAnimation={
-                reduceMotion || !atOrigin || landing ? null : returnAnimation
+                reduceMotion
+                  ? null
+                  : landing
+                    ? landingTarget.current
+                      ? moveAnimation
+                      : null
+                    : returnAnimation
               }
             >
               {drag && (
@@ -578,6 +737,7 @@ function Column({
   matches,
   bodyRef,
   draggedId,
+  settlingId,
   slot,
   target,
   keyboardSlot,
@@ -597,8 +757,9 @@ function Column({
   matches?: (task: Task) => boolean;
   bodyRef: (node: HTMLDivElement | null) => void;
   draggedId?: string;
+  settlingId?: string | null;
   /** Pointer drag away from the card's original place. */
-  slot?: { index: number; height: number };
+  slot?: { index: number; task: Task };
   target: boolean;
   /** Keyboard move: a preview of the card where Space would drop it. */
   keyboardSlot?: { index: number; task: Task };
@@ -617,6 +778,52 @@ function Column({
 }) {
   const { setNodeRef } = useDroppable({ id: column.id });
   const slotRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const positions = useRef(new Map<string, number>());
+  const shifts = useRef(new Map<HTMLElement, Animation>());
+  useLayoutEffect(() => {
+    const next = new Map<string, number>();
+    listRef.current
+      ?.querySelectorAll<HTMLElement>(".card[data-task-id]")
+      .forEach((node) => {
+        if (node.classList.contains("drag-hidden")) return;
+        const id = node.dataset.taskId!;
+        if (id === draggedId || id === settlingId) return;
+        const top = node.offsetTop;
+        next.set(id, top);
+        const previous = positions.current.get(id);
+        if (previous === undefined || previous === top) return;
+        const running = shifts.current.get(node);
+        const currentShift = running
+          ? new DOMMatrix(getComputedStyle(node).transform).m42
+          : 0;
+        running?.cancel();
+        if (!reduceMotion) {
+          const animation = node.animate(
+            [
+              { transform: `translateY(${previous - top + currentShift}px)` },
+              { transform: "translateY(0)" },
+            ],
+            { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" },
+          );
+          shifts.current.set(node, animation);
+          void animation.finished.then(
+            () => {
+              if (shifts.current.get(node) === animation)
+                shifts.current.delete(node);
+            },
+            () => {},
+          );
+        }
+      });
+    positions.current = next;
+  });
+  useEffect(
+    () => () => {
+      shifts.current.forEach((animation) => animation.cancel());
+    },
+    [],
+  );
   useEffect(() => {
     if (keyboardSlot)
       slotRef.current?.scrollIntoView({
@@ -657,10 +864,12 @@ function Column({
     nodes = [
       <div
         key="slot"
-        className="drop-slot"
-        style={{ height: slot.height, order: slot.index }}
+        className="card drop-slot pointer-slot"
+        style={{ order: slot.index }}
         aria-hidden="true"
-      />,
+      >
+        <TaskCardContent task={{ ...slot.task, status }} />
+      </div>,
       ...tasks
         .filter((task) => task !== dragged)
         .map((task, i) => card(task, null, i < slot.index ? i : i + 1)),
@@ -705,14 +914,19 @@ function Column({
           aria-label={t("{0} tasks", [tasks.length])}
           data-filtered={shown !== tasks.length ? "" : undefined}
         >
-          {shown !== tasks.length
-            ? t("{0} of {1}", [shown, tasks.length])
-            : tasks.length}
+          <RollingCount value={shown} />
+          {shown !== tasks.length && (
+            <>
+              {" "}
+              {t("of")} <RollingCount value={tasks.length} />
+            </>
+          )}
         </span>
         {stage && onColumnMenu && (
           <button
             type="button"
             className="column-more icon-button small"
+            disabled={Boolean(draggedId)}
             aria-label={t("Options for {0}", [column.name])}
             aria-haspopup="menu"
             aria-expanded={columnMenuId === stage.id}
@@ -722,7 +936,13 @@ function Column({
           </button>
         )}
       </header>
-      <div ref={bodyRef} className="column-body scroll">
+      <div
+        ref={(node) => {
+          listRef.current = node;
+          bodyRef(node);
+        }}
+        className="column-body scroll"
+      >
         {nodes}
         {empty && (
           <>
@@ -732,109 +952,6 @@ function Column({
         )}
       </div>
     </section>
-  );
-}
-
-/**
- * The statuses of the board at its foot, once its columns no longer fit: each lit while one of its
- * stages is in view, and a click brings the first of them to the left edge.
- */
-function StatusNav({
-  board,
-  columns,
-  concluded,
-  hidden,
-  reduceMotion,
-}: {
-  board: RefObject<HTMLDivElement | null>;
-  columns: Lane[];
-  /** How many concluded tasks the done column holds, when the board shows it. */
-  concluded?: number;
-  hidden: boolean;
-  reduceMotion: boolean;
-}) {
-  const [view, setView] = useState<{
-    overflow: boolean;
-    seen: Set<TaskStatus>;
-  }>({ overflow: false, seen: new Set() });
-  useEffect(() => {
-    const node = board.current;
-    if (!node) return;
-    const measure = () => {
-      const frame = node.getBoundingClientRect();
-      const seen = new Set<TaskStatus>();
-      for (const element of node.querySelectorAll<HTMLElement>(".column")) {
-        const rect = element.getBoundingClientRect();
-        const visible =
-          Math.min(rect.right, frame.right) - Math.max(rect.left, frame.left);
-        if (visible > rect.width / 2)
-          seen.add((element.dataset.status ?? "done") as TaskStatus);
-      }
-      const overflow = node.scrollWidth > node.clientWidth + 1;
-      setView((current) =>
-        current.overflow === overflow &&
-        current.seen.size === seen.size &&
-        [...seen].every((status) => current.seen.has(status))
-          ? current
-          : { overflow, seen },
-      );
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(node);
-    node.addEventListener("scroll", measure, { passive: true });
-    return () => {
-      observer.disconnect();
-      node.removeEventListener("scroll", measure);
-    };
-  }, [board, columns.length, concluded !== undefined]);
-  if (!view.overflow) return null;
-  const groups = boardStatuses
-    .map((status) => ({
-      status,
-      count: columns
-        .filter((column) => column.status === status)
-        .reduce((sum, column) => sum + column.tasks.length, 0),
-    }))
-    .concat(
-      concluded === undefined ? [] : [{ status: "done", count: concluded }],
-    );
-  const go = (status: TaskStatus) => {
-    const node = board.current;
-    const first = node?.querySelector<HTMLElement>(
-      status === "done" ? ".done-column" : `.column[data-status="${status}"]`,
-    );
-    if (!node || !first) return;
-    node.scrollTo({
-      left:
-        node.scrollLeft +
-        first.getBoundingClientRect().left -
-        node.getBoundingClientRect().left -
-        parseFloat(getComputedStyle(node).paddingLeft),
-      behavior: reduceMotion ? "auto" : "smooth",
-    });
-  };
-  return (
-    <nav
-      className={`status-nav ${hidden ? "" : "shown"}`}
-      aria-label={t("Board statuses")}
-      aria-hidden={hidden || undefined}
-    >
-      {groups.map(({ status, count }) => (
-        <button
-          key={status}
-          type="button"
-          className={view.seen.has(status) ? "on" : ""}
-          aria-label={t("{0}, {1} tasks", [statusTitle[status], count])}
-          aria-current={view.seen.has(status) || undefined}
-          tabIndex={hidden ? -1 : undefined}
-          onClick={() => go(status)}
-        >
-          <StatusIcon status={status} size={10} />
-          {count}
-        </button>
-      ))}
-    </nav>
   );
 }
 
@@ -874,7 +991,9 @@ function DoneColumn({
       <header className="column-head">
         <StatusIcon status="done" />
         <h2 className="name">{title}</h2>
-        <span className="count">{tasks.length}</span>
+        <span className="count" aria-label={t("{0} tasks", [tasks.length])}>
+          <RollingCount value={tasks.length} />
+        </span>
       </header>
       <div className="column-body scroll">
         {tasks.slice(0, doneShown).map((task) => (

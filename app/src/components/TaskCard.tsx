@@ -214,6 +214,12 @@ export function TaskCard({
       style={{ ...(work && agentTint(profile)), order }}
       {...listeners}
       {...attributes}
+      onMouseDown={(event) => {
+        if (event.button !== 0) return;
+        // WebKit otherwise starts its own edge scrolling alongside the pointer sensor.
+        event.preventDefault();
+        event.currentTarget.focus({ preventScroll: true });
+      }}
       onClick={() => {
         if (!isDragging) onOpen();
       }}
