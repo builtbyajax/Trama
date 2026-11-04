@@ -153,3 +153,58 @@ fn project_transfer_keeps_stages_and_task_placements() {
         Some(tests.id.as_str())
     );
 }
+
+#[test]
+fn flow_moves_keep_the_chosen_order_across_goals() {
+    let s = Store::open(Path::new(":memory:")).unwrap();
+    let p = project(&s, "Shared board");
+    let stages = s.flow_stages(Some(&p.id)).unwrap();
+    let todo = stages.iter().find(|stage| stage.status == "todo").unwrap();
+    let working = stages
+        .iter()
+        .find(|stage| stage.status == "inProgress")
+        .unwrap();
+    let goal_a = s.save_goal(None, &p.id, "Release", "", None, None).unwrap();
+    let goal_b = s.save_goal(None, &p.id, "Import", "", None, None).unwrap();
+    let a = task(&s, &p.id, "Preferences", "inProgress");
+    let b = task(&s, &p.id, "Corrupted files", "todo");
+    s.edit_task(
+        &a.id,
+        TaskPatch {
+            project_id: p.id.clone(),
+            goal_id: Some(Some(goal_a.id.clone())),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    for goal in [Some(goal_b.id), None] {
+        s.edit_task(
+            &b.id,
+            TaskPatch {
+                project_id: p.id.clone(),
+                goal_id: Some(goal),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+        s.move_flow_task(&a.id, &p.id, &working.id, None, "user")
+            .unwrap();
+        let moved = s
+            .move_flow_task(&a.id, &p.id, &todo.id, Some(&b.id), "user")
+            .unwrap();
+        assert!(moved.position > s.task(&b.id, &p.id).unwrap().position);
+        assert_eq!(moved.goal_id, Some(goal_a.id.clone()));
+        // Reordering and reversing the two cards also preserve their goals.
+        let moved_b = s
+            .move_flow_task(&b.id, &p.id, &todo.id, Some(&a.id), "user")
+            .unwrap();
+        assert!(moved_b.position > s.task(&a.id, &p.id).unwrap().position);
+    }
+    let other_stage = s.save_flow_stage(&p.id, None, "Later", "todo").unwrap();
+    assert!(s
+        .move_flow_task(&a.id, &p.id, &other_stage.id, Some(&b.id), "user")
+        .is_err());
+    assert!(s
+        .move_flow_task(&a.id, &p.id, &todo.id, Some(&a.id), "user")
+        .is_err());
+}

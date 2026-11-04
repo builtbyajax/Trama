@@ -116,7 +116,7 @@ pub fn tools(workspace: bool) -> Vec<Value> {
     let mut patch = task_fields;
     patch["task_id"] = uuid.clone();
     add("update_task","Edits only the fields sent, without overwriting concurrent edits to other fields. null clears optional metadata. Deliveries are references; they don't run Git.",patch,vec!["task_id"],true,false,false);
-    add("move_flow_task","Moves a task into a development stage from get_context.flow_stages. Also updates its board status. after_id must be in the same goal and stage. Execution remains external. Never move to a done stage unless asked.",json!({"task_id":uuid,"stage_id":{"type":"string"},"after_id":{"type":["string","null"],"format":"uuid"}}),vec!["task_id","stage_id"],true,false,false);
+    add("move_flow_task","Moves a task into a development stage from get_context.flow_stages. Also updates its board status. after_id must be in the same project and stage. Execution remains external. Never move to a done stage unless asked.",json!({"task_id":uuid,"stage_id":{"type":"string"},"after_id":{"type":["string","null"],"format":"uuid"}}),vec!["task_id","stage_id"],true,false,false);
     add("move_task","Moves a task to a status and position; after_id is the card before it, null puts it at the top. done concludes it and takes it to the Archive.",json!({"task_id":uuid,"status":status,"after_id":{"type":["string","null"],"format":"uuid"}}),vec!["task_id","status"],true,false,false);
     add(
         "delete_task",

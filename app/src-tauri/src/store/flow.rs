@@ -182,10 +182,9 @@ impl Store {
                 let neighbour = self.task(after, &previous.project_id)?;
                 let stages = self.flow_stages(Some(&previous.project_id))?;
                 if neighbour.id == previous.id
-                    || neighbour.goal_id != previous.goal_id
                     || self.task_flow_stage(&neighbour, &stages).map(|s| &s.id) != Some(&stage.id)
                 {
-                    return Err("The preceding task must be in the same goal and stage.".into());
+                    return Err("The preceding task must be in the same stage.".into());
                 }
             }
             self.move_task_inner(

@@ -753,12 +753,10 @@ export function App() {
     const task = data!.tasks.find((item) => item.id === id);
     try {
       if (task && stageId && taskStage(task, projectStages)?.id !== stageId) {
-        // A stage takes the task after a neighbour of its own goal and stage, or at the top.
+        // Ordering follows the visible stage, including cards from other goals.
         const neighbour = data!.tasks.find((item) => item.id === afterId);
         const fits =
-          neighbour &&
-          neighbour.goalId === task.goalId &&
-          taskStage(neighbour, projectStages)?.id === stageId;
+          neighbour && taskStage(neighbour, projectStages)?.id === stageId;
         await moveFlowTask(task, stageId, fits ? afterId : null);
         setLandedId(id);
         await refresh();

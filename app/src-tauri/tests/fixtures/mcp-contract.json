@@ -1174,7 +1174,7 @@
             "openWorldHint": false,
             "readOnlyHint": false
           },
-          "description": "Moves a task into a development stage from get_context.flow_stages. Also updates its board status. after_id must be in the same goal and stage. Execution remains external. Never move to a done stage unless asked.",
+          "description": "Moves a task into a development stage from get_context.flow_stages. Also updates its board status. after_id must be in the same project and stage. Execution remains external. Never move to a done stage unless asked.",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
@@ -3224,7 +3224,7 @@
             "openWorldHint": false,
             "readOnlyHint": false
           },
-          "description": "Moves a task into a development stage from get_context.flow_stages. Also updates its board status. after_id must be in the same goal and stage. Execution remains external. Never move to a done stage unless asked.",
+          "description": "Moves a task into a development stage from get_context.flow_stages. Also updates its board status. after_id must be in the same project and stage. Execution remains external. Never move to a done stage unless asked.",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {

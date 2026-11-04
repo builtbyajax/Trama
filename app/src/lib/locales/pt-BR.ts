@@ -1324,8 +1324,8 @@ export const errors: Record<string, string> = {
   "Keep at least one stage for each board status.":
     "Mantenha pelo menos uma etapa para cada status do Quadro.",
   "Delivered has a single stage.": "Entregue tem uma etapa só.",
-  "The preceding task must be in the same goal and stage.":
-    "A tarefa anterior precisa estar no mesmo objetivo e etapa.",
+  "The preceding task must be in the same stage.":
+    "A tarefa anterior precisa estar na mesma etapa.",
   "Could not save the backup beside {0}. The database was not migrated. Check free space and folder permissions: {1}":
     "Não foi possível salvar a cópia ao lado de {0}. O banco não foi atualizado. Confira o espaço livre em disco e as permissões da pasta: {1}",
   "Couldn't restart Trama. Close and reopen the app to use the installed update.":
