@@ -144,7 +144,7 @@ button.crumb:hover {
   font: 10px/1 var(--mono);
   font-variant-numeric: tabular-nums;
 }
-.goal-crumb .icon {
+.goal-crumb > .icon {
   color: var(--ink-3);
 }
 .topbar-spacer {
@@ -441,14 +441,14 @@ body.resizing-sidebar {
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--hue) 20%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue) 26%, transparent);
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--hue) 17%, var(--bg-canvas));
+  box-shadow: none;
   color: var(--hue);
-  font-size: 10.5px;
-  font-weight: 650;
+  font-size: 11px;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: 0;
 }
@@ -459,19 +459,14 @@ body.resizing-sidebar {
 /* Projects stay neutral until opened, without a colored outline. */
 .sidebar .nav-leading .project-mark,
 .preferences .project-mark {
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  box-shadow: none;
   background: var(--control);
   color: var(--ink-2);
-  font-size: 11px;
-  font-weight: 600;
 }
 .sidebar .nav-leading .project-mark {
   margin: -2px;
 }
-.sidebar .nav-item.selected .project-mark {
+.sidebar .nav-item.selected .project-mark,
+.topbar .project-mark {
   background: color-mix(in srgb, var(--hue) 17%, var(--bg-canvas));
   color: var(--hue);
 }
@@ -637,10 +632,6 @@ body.resizing-sidebar {
   left: 100%;
   top: calc(50% - 14px);
 }
-.topbar:has(.project-page-tabs) .crumbs {
-  max-width: max(80px, calc(50% - 300px));
-  overflow: hidden;
-}
 .topbar .segmented.project-page-tabs,
 .topbar .segmented.board-format-tabs {
   background: var(--field-fill);
@@ -683,17 +674,6 @@ body.resizing-sidebar {
 .topbar .search-pill kbd {
   border: 0;
   padding: 0 4px;
-}
-@media (max-width: 1000px) {
-  .topbar.has-project-pages .crumbs,
-  .topbar.has-project-pages .topbar-divider {
-    display: none;
-  }
-  .topbar-project-pages {
-    position: relative;
-    transform: none;
-    margin-left: var(--sp-2);
-  }
 }
 @media (max-width: 700px) {
   .topbar .segmented.project-page-tabs button {
@@ -1579,4 +1559,92 @@ body.resizing-sidebar {
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+/* Equal side tracks include macOS traffic lights without shifting the page tabs. */
+.topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  column-gap: 12px;
+}
+.topbar-leading,
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.topbar-leading {
+  overflow: hidden;
+}
+.topbar-leading > button {
+  flex: none;
+}
+.topbar-actions {
+  grid-column: 3;
+  justify-content: flex-end;
+}
+.topbar-project-pages {
+  position: relative;
+  left: auto;
+  transform: none;
+  grid-column: 2;
+}
+.topbar-leading .crumbs {
+  flex: 1;
+  overflow: hidden;
+}
+.topbar-leading .crumb-item,
+.topbar-leading .crumb {
+  max-width: 100%;
+}
+.topbar-leading .crumb-item:only-child {
+  flex: 1;
+}
+.topbar-divider:has(+ .crumbs:empty),
+.crumbs:empty {
+  display: none;
+}
+.topbar-goal-item {
+  min-width: 0;
+}
+.topbar-leading .topbar-goal-item:only-child {
+  flex: 0 1 auto;
+}
+.topbar-goal-item .goal-crumb {
+  border-radius: 999px;
+  padding: 0 6px;
+  height: 30px;
+  background: transparent;
+}
+.topbar-goal-item .goal-crumb:hover,
+.topbar-goal-item .goal-crumb[aria-expanded="true"] {
+  background: var(--field-fill-hover);
+}
+.goal-crumb > .icon,
+.goal-crumb > .project-mark {
+  flex: none;
+}
+.goal-crumb .crumb-sep {
+  margin: 0;
+}
+.goal-context {
+  font-weight: 400;
+  color: var(--ink-2);
+  max-width: 140px;
+  flex-shrink: 2;
+}
+@media (max-width: 1100px) {
+  .topbar {
+    column-gap: 8px;
+  }
+  .topbar .search-pill {
+    width: 30px;
+    justify-content: center;
+    padding: 0;
+  }
+  .topbar .search-pill-label,
+  .topbar .search-pill kbd {
+    display: none;
+  }
 }

@@ -37,7 +37,7 @@ export interface MenuEntry {
   onSelect: () => void;
 }
 
-/** The goal the board is open on, shown after the project and with its menu. */
+/** The goal the board is open on, with its switching menu. */
 export interface TopbarGoal {
   name: string;
   version: string | null;
@@ -59,6 +59,7 @@ export function Topbar({
   canForward,
   crumbs,
   goal,
+  goalProject,
   createMenu,
   onToggleSidebar,
   onBack,
@@ -75,6 +76,7 @@ export function Topbar({
   canForward: boolean;
   crumbs: Crumb[];
   goal?: TopbarGoal;
+  goalProject?: Project;
   createMenu: MenuEntry[];
   onToggleSidebar: () => void;
   onBack: () => void;
@@ -93,95 +95,102 @@ export function Topbar({
       className={`topbar ${pages ? "has-project-pages" : ""}`}
       data-tauri-drag-region
     >
-      <span className="traffic-space" data-tauri-drag-region />
-      {!sidebarFixed && (
+      <div className="topbar-leading">
+        <span className="traffic-space" data-tauri-drag-region />
+        {!sidebarFixed && (
+          <button
+            type="button"
+            className="icon-button window-button sidebar-button"
+            onClick={onToggleSidebar}
+            aria-label={sidebarLabel}
+            aria-pressed={sidebarExpanded}
+            aria-keyshortcuts={ariaKeys(shortcuts.sidebar)}
+            data-tooltip={`${sidebarLabel}  ${shortcutLabel(shortcuts.sidebar)}`}
+          >
+            <Icon name="sidebar" size={16} />
+            <KeyHint keys={shortcuts.sidebar} />
+          </button>
+        )}
+
         <button
           type="button"
-          className="icon-button window-button sidebar-button"
-          onClick={onToggleSidebar}
-          aria-label={sidebarLabel}
-          aria-pressed={sidebarExpanded}
-          aria-keyshortcuts={ariaKeys(shortcuts.sidebar)}
-          data-tooltip={`${sidebarLabel}  ${shortcutLabel(shortcuts.sidebar)}`}
+          className="icon-button window-button"
+          onClick={onBack}
+          disabled={!canBack}
+          aria-label={t("Back")}
+          aria-keyshortcuts={ariaKeys(shortcuts.back)}
+          data-tooltip={t("Back  {0}", [shortcutLabel(shortcuts.back)])}
         >
-          <Icon name="sidebar" size={16} />
-          <KeyHint keys={shortcuts.sidebar} />
+          <Icon name="chevronLeft" size={16} />
+          <KeyHint keys={shortcuts.back} />
         </button>
-      )}
-
-      <button
-        type="button"
-        className="icon-button window-button"
-        onClick={onBack}
-        disabled={!canBack}
-        aria-label={t("Back")}
-        aria-keyshortcuts={ariaKeys(shortcuts.back)}
-        data-tooltip={t("Back  {0}", [shortcutLabel(shortcuts.back)])}
-      >
-        <Icon name="chevronLeft" size={16} />
-        <KeyHint keys={shortcuts.back} />
-      </button>
-      <button
-        type="button"
-        className="icon-button window-button forward-button"
-        onClick={onForward}
-        disabled={!canForward}
-        aria-label={t("Forward")}
-        aria-keyshortcuts={ariaKeys(shortcuts.forward)}
-        data-tooltip={t("Forward  {0}", [shortcutLabel(shortcuts.forward)])}
-      >
-        <Icon name="chevronRight" size={16} />
-        <KeyHint keys={shortcuts.forward} />
-      </button>
-      <span className="topbar-divider" aria-hidden="true" />
-      <nav className="crumbs" aria-label={t("Local")} data-tauri-drag-region>
-        {crumbs.map((crumb, index) => {
-          const last = index === crumbs.length - 1;
-          const content = (
-            <>
-              {crumb.project && <ProjectMark project={crumb.project} />}
-              <span className="truncate">{crumb.label}</span>
-            </>
-          );
-          return (
-            <span key={index} className="crumb-item">
-              {index > 0 && (
-                <span className="crumb-sep" aria-hidden="true">
-                  /
+        <button
+          type="button"
+          className="icon-button window-button forward-button"
+          onClick={onForward}
+          disabled={!canForward}
+          aria-label={t("Forward")}
+          aria-keyshortcuts={ariaKeys(shortcuts.forward)}
+          data-tooltip={t("Forward  {0}", [shortcutLabel(shortcuts.forward)])}
+        >
+          <Icon name="chevronRight" size={16} />
+          <KeyHint keys={shortcuts.forward} />
+        </button>
+        <span className="topbar-divider" aria-hidden="true" />
+        <nav className="crumbs" aria-label={t("Local")} data-tauri-drag-region>
+          {goal && goalProject && (
+            <GoalCrumb goal={goal} project={goalProject} />
+          )}
+          {crumbs.map((crumb, index) => {
+            const last = index === crumbs.length - 1;
+            const content = (
+              <>
+                {crumb.project && <ProjectMark project={crumb.project} />}
+                <span className="truncate" data-tooltip={crumb.label}>
+                  {crumb.label}
                 </span>
-              )}
-              {crumb.onClick && !last ? (
-                <button
-                  type="button"
-                  className={`crumb ${index === 0 ? "lead" : ""}`}
-                  onClick={crumb.onClick}
-                >
-                  {content}
-                </button>
-              ) : (
-                <span
-                  className={`crumb ${index === 0 ? "lead" : ""} ${last ? "current" : ""}`}
-                  aria-current={last ? "page" : undefined}
-                >
-                  {content}
-                </span>
-              )}
-            </span>
-          );
-        })}
-        {goal && <GoalCrumb goal={goal} />}
-      </nav>
+              </>
+            );
+            return (
+              <span key={index} className="crumb-item">
+                {index > 0 && (
+                  <span className="crumb-sep" aria-hidden="true">
+                    /
+                  </span>
+                )}
+                {crumb.onClick && !last ? (
+                  <button
+                    type="button"
+                    className={`crumb ${index === 0 ? "lead" : ""}`}
+                    onClick={crumb.onClick}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <span
+                    className={`crumb ${index === 0 ? "lead" : ""} ${last ? "current" : ""}`}
+                    aria-current={last ? "page" : undefined}
+                  >
+                    {content}
+                  </span>
+                )}
+              </span>
+            );
+          })}
+        </nav>
+      </div>
       {pages && <div className="topbar-project-pages">{pages}</div>}
-      <div className="topbar-spacer" data-tauri-drag-region />
-      {views}
-      {!hideSearch && <TopbarSearch onSearch={onSearch} />}
-      <MoreMenu entries={createMenu} label={t("Create")} icon="plus" />
-      {isWindows && inTauri() && (
-        <>
-          <span className="topbar-divider" aria-hidden="true" />
-          <WindowControls />
-        </>
-      )}
+      <div className="topbar-actions">
+        {views}
+        {!hideSearch && <TopbarSearch onSearch={onSearch} />}
+        <MoreMenu entries={createMenu} label={t("Create")} icon="plus" />
+        {isWindows && inTauri() && (
+          <>
+            <span className="topbar-divider" aria-hidden="true" />
+            <WindowControls />
+          </>
+        )}
+      </div>
     </header>
   );
 }
@@ -202,35 +211,33 @@ export function TopbarSearch({ onSearch }: { onSearch: () => void }) {
   );
 }
 
-function GoalCrumb({ goal }: { goal: TopbarGoal }) {
+function GoalCrumb({ goal, project }: { goal: TopbarGoal; project: Project }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   return (
     <span className="crumb-item topbar-goal-item">
-      <span className="crumb-sep" aria-hidden="true">
-        /
-      </span>
       <button
         ref={trigger}
         type="button"
-        className="crumb current goal-crumb"
+        className="crumb lead current goal-crumb"
         aria-haspopup="menu"
         aria-expanded={!!menu}
-        aria-label={`${t("Goal")}: ${goal.name}`}
+        aria-label={`${project.name} · ${t("Goal")}: ${goal.name}`}
         onClick={() => {
           if (menu) return setMenu(null);
           const rect = trigger.current!.getBoundingClientRect();
           setMenu({ x: rect.left, y: rect.bottom + 6 });
         }}
       >
-        <span className="truncate">{goal.name}</span>
-        {goal.version && <span className="version-tag">{goal.version}</span>}
-        {goal.total > 0 && (
-          <span className="goal-crumb-count">
-            {goal.done}/{goal.total}
-          </span>
-        )}
-        <Icon name="chevronUpDown" size={13} />
+        <ProjectMark project={project} />
+        <span className="truncate">{project.name}</span>
+        <span className="crumb-sep" aria-hidden="true">
+          ·
+        </span>
+        <span className="goal-context truncate" data-tooltip={goal.name}>
+          {goal.version ?? goal.name}
+        </span>
+        <Icon name="chevronDown" size={13} />
       </button>
       {menu && (
         <ContextMenu

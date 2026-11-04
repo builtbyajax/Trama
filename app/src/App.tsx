@@ -327,6 +327,7 @@ export function App() {
     else nav.back();
   }
   function setProjectMode(next: ProjectMode) {
+    if (reading) setDiffTitle(null);
     if (project) go({ destination: place.destination, mode: next });
   }
   /** Leaves the board for the project page, where the goals are. */
@@ -801,31 +802,39 @@ export function App() {
   for (const task of data.tasks)
     if (task.status !== "done")
       openCounts[task.projectId] = (openCounts[task.projectId] ?? 0) + 1;
+  const boardGoal: TopbarGoal = topbarGoal ?? {
+    name: t(filter.goal === "" ? "Tasks without a goal" : "Every task"),
+    version: null,
+    done: 0,
+    total: 0,
+    items: [
+      ...goalChoices(
+        projectGoals,
+        filter.goal,
+        (id) => changeFilter({ goal: id }),
+        { recent: 3, onShowAll: showConcluded, onNew: newGoal },
+      ),
+      {
+        label: t("Show every task"),
+        icon: "board",
+        pinned: true,
+        onSelect: () => changeFilter({ goal: "*" }),
+      },
+    ],
+    search: goalSearch(projectGoals),
+  };
   const crumbs: Crumb[] = project
-    ? [
-        {
-          label: project.name,
-          project,
-          onClick: () => go({ destination, mode: "project" }),
-        },
-        ...(topbarGoal
-          ? []
-          : [
-              {
-                label:
-                  mode === "project"
-                    ? t("Home|project")
-                    : mode === "git"
-                      ? t("History")
-                      : mode === "notes"
-                        ? t("Notes")
-                        : t("Board"),
-                onClick: () => {
-                  if (closeDetails()) setDiffTitle(null);
-                },
-              },
-            ]),
-      ]
+    ? reading
+      ? [{ label: diffTitle }]
+      : mode === "board"
+        ? []
+        : [
+            {
+              label: project.name,
+              project,
+              onClick: () => go({ destination, mode: "project" }),
+            },
+          ]
     : [
         {
           label:
@@ -841,7 +850,6 @@ export function App() {
           onClick: () => closeDetails(),
         },
       ];
-  if (reading) crumbs.push({ label: diffTitle });
   if (selectedTask && sheetMode === "page")
     crumbs.push({ label: selectedTask.title });
   const content = (
@@ -852,7 +860,8 @@ export function App() {
           canBack={Boolean(selectedTask) || reading || canBack}
           canForward={canForward}
           crumbs={crumbs}
-          goal={topbarGoal}
+          goal={project && !reading && mode === "board" ? boardGoal : undefined}
+          goalProject={project ?? undefined}
           createMenu={[
             {
               label: t("New task"),
@@ -877,13 +886,13 @@ export function App() {
           onSearch={() => setSearch(true)}
           pages={
             <>
-              {project && !reading && (
+              {project && (
                 <ProjectPages value={mode} onChange={setProjectMode} />
               )}
               <div className="topbar-notices" ref={setNoticeHost}>
                 {connectionMessage && (
                   <ConnectionNotice
-                    centered={!project || Boolean(reading)}
+                    centered={!project}
                     message={connectionMessage}
                     onRefresh={refresh}
                   />
