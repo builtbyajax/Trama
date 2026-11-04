@@ -31,17 +31,17 @@ afterEach(() => {
 });
 
 it("rolls up when increasing and down when decreasing, cleaning interrupted frames", () => {
-  const view = render(<RollingCount value={9} />);
+  const view = render(<RollingCount value={12} />);
   expect(animate).not.toHaveBeenCalled();
-  view.rerender(<RollingCount value={10} />);
+  view.rerender(<RollingCount value={13} />);
   expect(animate.mock.calls[0][0]).toEqual([
     { transform: "translateY(100%)", opacity: 0 },
     { transform: "translateY(0)", opacity: 1 },
   ]);
   expect(
     view.container.querySelector(".rolling-count-outgoing")?.textContent,
-  ).toBe("9");
-  view.rerender(<RollingCount value={8} />);
+  ).toBe("2");
+  view.rerender(<RollingCount value={12} />);
   expect(animations[0].cancel).toHaveBeenCalledOnce();
   expect(animate.mock.calls[2][0]).toEqual([
     { transform: "translateY(-100%)", opacity: 0 },
@@ -59,4 +59,28 @@ it("updates without motion when reduced motion is enabled", () => {
   view.rerender(<RollingCount value={2} />);
   expect(view.container.textContent).toBe("2");
   expect(animate).not.toHaveBeenCalled();
+});
+
+it("matches decimal places when the count gains or loses a digit", () => {
+  const view = render(<RollingCount value={99} />);
+  view.rerender(<RollingCount value={100} />);
+  expect(animate).toHaveBeenCalledTimes(6);
+  expect(
+    [...view.container.querySelectorAll(".rolling-count-outgoing")].map(
+      (n) => n.textContent,
+    ),
+  ).toEqual(["", "9", "9"]);
+  view.rerender(<RollingCount value={99} />);
+  expect(view.container.querySelectorAll(".rolling-digit")).toHaveLength(2);
+  expect(
+    [...view.container.querySelectorAll(".rolling-count-outgoing")].map(
+      (n) => n.textContent,
+    ),
+  ).toEqual(["0", "0"]);
+});
+it("keeps unchanged digits still during a carry", () => {
+  const view = render(<RollingCount value={109} />);
+  view.rerender(<RollingCount value={110} />);
+  expect(animate).toHaveBeenCalledTimes(4);
+  expect(view.container.querySelector(".rolling-digit")?.textContent).toBe("1");
 });

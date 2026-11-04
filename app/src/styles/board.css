@@ -1588,13 +1588,18 @@ button.board-area-heading:hover {
 }
 
 .rolling-count {
-  display: inline-block;
+  display: inline-flex;
   position: relative;
   overflow: hidden;
   line-height: inherit;
   font-variant-numeric: tabular-nums;
 }
-.rolling-count > span {
+.rolling-digit {
+  display: block;
+  position: relative;
+  overflow: hidden;
+}
+.rolling-digit > span {
   display: block;
 }
 .rolling-count-outgoing {
