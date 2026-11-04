@@ -74,6 +74,7 @@
   flex: 1;
   min-height: 0;
   overflow-y: scroll;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   display: flex;
   flex-direction: column;
@@ -194,6 +195,7 @@
 /* It doesn't scroll itself, its list does, so it keeps its full padding. */
 .modal-body.category-manager {
   overflow: hidden;
+  scrollbar-gutter: auto;
   padding-right: 24px;
   display: flex;
   flex-direction: column;
@@ -217,13 +219,14 @@
 }
 .category-list {
   list-style: none;
-  margin: 0;
+  margin: 0 calc(-1 * var(--bar)) 0 0;
   padding: 0;
   min-height: 0;
   /* Whole rows only (40px plus the 1px rule), so the last visible one is never cut. */
   --rows: 8;
   max-height: calc(41px * var(--rows) + 1px);
-  overflow-y: auto;
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
   border-top: 1px solid var(--line-subtle);
 }
 @media (max-height: 760px) {

@@ -8,6 +8,7 @@
 }
 .modal-body.flow-editor {
   overflow-x: hidden;
+  padding-bottom: 12px;
   flex-direction: row;
   align-items: flex-start;
   gap: 32px;

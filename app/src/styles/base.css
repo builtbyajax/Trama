@@ -103,6 +103,13 @@ pre {
 ::-webkit-scrollbar-corner {
   background: transparent;
 }
+/* Shorten the rail itself so rounded containers never crop its ends. */
+::-webkit-scrollbar-track:vertical {
+  margin-block: 8px;
+}
+::-webkit-scrollbar-track:horizontal {
+  margin-inline: 8px;
+}
 .sr-only {
   position: absolute;
   width: 1px;

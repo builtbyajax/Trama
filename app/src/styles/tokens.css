@@ -97,11 +97,9 @@
   --toolbar-h: 44px;
   --island-gap: 8px;
   --page-x: 24px;
-  /* The scrollbar's width, and the room it takes beside the content. An area that scrolls
-     always shows its bar (`overflow-y: scroll`, with nothing drawn while there is nothing to
-     scroll) and gives the room back from its right padding: both sides keep the same inset,
-     scrolling or not. `scrollbar-gutter` would not do: with nothing to scroll, the macOS WebKit
-     reserves the native bar's 17px instead of this one. */
+  /* The bar belongs inside the right content inset: subtract its width from right padding.
+     Use overflow-y: scroll with scrollbar-gutter: stable so overlay bars reserve the same 8px.
+     With auto overflow, macOS WebKit can reserve a native 17px gutter instead. */
   --bar-width: 8px;
   --bar: var(--bar-width);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
