@@ -1,3 +1,4 @@
+import { attachScrollFade } from "./scrollFade";
 import { useCallback, type RefObject } from "react";
 
 const leaving = new Set<{ source: HTMLElement; remove: () => void }>();
@@ -154,7 +155,15 @@ export function useOverlayExit<T extends HTMLElement>(
       node.dataset.overlayMotion = "";
       for (const item of leaving)
         if (item.source.className === node.className) item.remove();
+      const stopFade = node.matches(".popover-list")
+        ? attachScrollFade(
+            node.matches(".context-menu, .category-menu")
+              ? node.querySelector<HTMLElement>(".menu-rows, [role='listbox']")
+              : node,
+          )
+        : undefined;
       return () => {
+        stopFade?.();
         exitOverlay(node);
         if (ref) ref.current = null;
       };

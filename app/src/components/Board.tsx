@@ -1,3 +1,4 @@
+import { attachScrollFade } from "../hooks/scrollFade";
 import {
   DndContext,
   DragOverlay,
@@ -779,6 +780,7 @@ function Column({
   const { setNodeRef } = useDroppable({ id: column.id });
   const slotRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => attachScrollFade(listRef.current), []);
   const positions = useRef(new Map<string, number>());
   const shifts = useRef(new Map<HTMLElement, Animation>());
   useLayoutEffect(() => {
@@ -995,7 +997,7 @@ function DoneColumn({
           <RollingCount value={tasks.length} />
         </span>
       </header>
-      <div className="column-body scroll">
+      <div ref={attachScrollFade} className="column-body scroll">
         {tasks.slice(0, doneShown).map((task) => (
           <TaskCard
             key={task.id}
