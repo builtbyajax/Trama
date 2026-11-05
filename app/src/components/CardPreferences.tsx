@@ -15,7 +15,7 @@ const groups: {
   title: "Identification" | "Development" | "Context and delivery";
   fields: (keyof CardFields)[];
 }[] = [
-  { title: "Identification", fields: ["owner", "category"] },
+  { title: "Identification", fields: ["owner", "category", "area", "goal"] },
   { title: "Development", fields: ["branch", "pullRequest", "commit"] },
   {
     title: "Context and delivery",
@@ -25,6 +25,8 @@ const groups: {
 const icons: Record<keyof CardFields, IconName> = {
   owner: "bot",
   category: "layoutGrid",
+  area: "layers",
+  goal: "target",
   branch: "branch",
   pullRequest: "pullRequest",
   commit: "commit",

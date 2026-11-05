@@ -29,12 +29,14 @@ export const AreaNamesContext = createContext<string[] | null>(null);
 export function TaskCardContent({ task }: { task: Task }) {
   const fields = useContext(CardFieldsContext);
   const areaNames = useContext(AreaNamesContext);
-  const work = useWorkState(task);
+  const workState = useWorkState(task);
+  const work = fields.owner ? workState : null;
   const agent = task.assignee === "agent";
   const profile = useAgentProfile(agent ? task.agentProfileId : null);
   const branches = useContext(BranchesContext);
   const branch = task.repositoryBranch;
-  const goal = useContext(GoalNamesContext).get(task.goalId ?? "");
+  const goalName = useContext(GoalNamesContext).get(task.goalId ?? "");
+  const goal = fields.goal ? goalName : undefined;
   // A done task's branch is expected to go once it is merged; only open work warns.
   const gone = Boolean(
     branch && branches && task.status !== "done" && !branches.includes(branch),
@@ -93,18 +95,20 @@ export function TaskCardContent({ task }: { task: Task }) {
           <span className="truncate">{branch}</span>
         </span>
       )}
-      <span className="card-area">
-        <i
-          className="area-dot"
-          style={{
-            background: areaColor(
-              task.area ?? null,
-              areaNames ?? [task.area ?? ""],
-            ),
-          }}
-        />
-        {task.area ?? t("No area")}
-      </span>
+      {fields.area && (
+        <span className="card-area">
+          <i
+            className="area-dot"
+            style={{
+              background: areaColor(
+                task.area ?? null,
+                areaNames ?? [task.area ?? ""],
+              ),
+            }}
+          />
+          {task.area ?? t("No area")}
+        </span>
+      )}
       {fields.commit && task.commitHash && (
         <span className="card-branch">
           <Icon name="commit" size={11} />

@@ -4,6 +4,8 @@ import { t } from "./i18n";
 export const cardFieldLabels = {
   owner: t("Owner"),
   category: t("Category"),
+  area: t("Area"),
+  goal: t("Goal"),
   branch: t("Branch"),
   pullRequest: t("Pull request"),
   commit: t("Commit"),
@@ -16,6 +18,8 @@ export type CardFields = Record<keyof typeof cardFieldLabels, boolean>;
 export const defaultCardFields: CardFields = {
   owner: true,
   category: true,
+  area: true,
+  goal: true,
   branch: true,
   pullRequest: true,
   commit: false,
