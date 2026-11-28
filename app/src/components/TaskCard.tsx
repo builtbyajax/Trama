@@ -41,6 +41,26 @@ export function TaskCardContent({ task }: { task: Task }) {
   const gone = Boolean(
     branch && branches && task.status !== "done" && !branches.includes(branch),
   );
+  const pullRequest = fields.pullRequest &&
+    (task.pullRequestNumber || task.pullRequestUrl) && (
+      <span className="card-pr" data-card-field="pullRequest">
+        {t("PR")} {task.pullRequestNumber ?? "↗"}
+      </span>
+    );
+  const documents = fields.documents && task.documentCount > 0 && (
+    <span
+      className="card-docs"
+      data-card-field="documents"
+      aria-label={
+        task.documentCount === 1
+          ? t("1 attached note")
+          : t("{0} attached notes", [task.documentCount])
+      }
+    >
+      <Icon name="clip" size={11} />
+      {task.documentCount}
+    </span>
+  );
   return (
     <>
       {work === "live" && <AgentTrail />}
@@ -65,99 +85,98 @@ export function TaskCardContent({ task }: { task: Task }) {
           )}
         </span>
       )}
-      {(fields.category || goal) && (
-        <div className="card-top">
-          {fields.category && (
-            <span className="card-category" title={task.category}>
-              <Icon name={categoryIcon(task.category)} size={12} />
-              <span className="truncate">{task.category}</span>
-            </span>
-          )}
-          {goal && (
-            <span className="card-goal" title={goal}>
-              <Icon name="target" size={11} />
-              <span className="truncate">{goal}</span>
-            </span>
-          )}
-        </div>
-      )}
       <div className="card-title">{task.title}</div>
-      {fields.branch && branch && (
-        <span
-          className={`card-branch ${gone ? "gone" : ""}`}
-          title={
-            gone
-              ? t("{0} no longer exists in the repository", [branch])
-              : branch
-          }
-        >
-          <Icon name="branch" size={11} />
-          <span className="truncate">{branch}</span>
-        </span>
-      )}
-      {fields.area && (
-        <span className="card-area">
-          <i
-            className="area-dot"
-            style={{
-              background: areaColor(
-                task.area ?? null,
-                areaNames ?? [task.area ?? ""],
-              ),
-            }}
-          />
-          {task.area ?? t("No area")}
-        </span>
-      )}
-      {fields.commit && task.commitHash && (
-        <span className="card-branch">
-          <Icon name="commit" size={11} />
-          <code>{task.commitHash.slice(0, 8)}</code>
-        </span>
-      )}
-      {fields.checklist && task.checksTotal > 0 && (
-        <span className="card-branch">
-          <Icon name="check" size={11} />
-          {task.checksDone}/{task.checksTotal}
-        </span>
-      )}
-      {fields.summary && task.agentSummary && (
-        <p className="card-summary">{task.agentSummary}</p>
-      )}
       <div className="card-meta">
         {fields.owner && !(profile && work) && (
           <Glyph who={task.assignee} profileId={task.agentProfileId} />
         )}
         {(fields.owner || fields.updated || work) && (
-          <span className="truncate">
-            {fields.owner && (agent ? agentName(profile) : t("You"))}
-            {work
-              ? `${fields.owner ? " · " : ""}${work === "live" ? t("agent working") : t("Stopped")}`
-              : fields.updated
-                ? `${fields.owner ? ", " : ""}${ago(task.updatedAt)}`
-                : ""}
+          <span className="card-owner">
+            {fields.owner && (
+              <span data-card-field="owner">
+                {agent ? agentName(profile) : t("You")}
+              </span>
+            )}
+            {fields.owner && fields.updated && (
+              <span className="card-meta-separator">{", "}</span>
+            )}
+            {fields.updated && (
+              <span data-card-field="updated">{ago(task.updatedAt)}</span>
+            )}
+            {work &&
+              ` · ${work === "live" ? t("agent working") : t("Stopped")}`}
           </span>
         )}
-        {fields.documents && task.documentCount > 0 && (
+      </div>
+      <div className="card-fields">
+        {fields.category && (
           <span
-            className="card-docs"
-            aria-label={
-              task.documentCount === 1
-                ? t("1 attached note")
-                : t("{0} attached notes", [task.documentCount])
+            className="card-category"
+            data-card-field="category"
+            title={task.category}
+          >
+            <Icon name={categoryIcon(task.category)} size={12} />
+            <span className="truncate">{task.category}</span>
+          </span>
+        )}
+        {fields.area && task.area && (
+          <span className="card-area" data-card-field="area">
+            <i
+              className="area-dot"
+              style={{
+                background: areaColor(
+                  task.area ?? null,
+                  areaNames ?? [task.area ?? ""],
+                ),
+              }}
+            />
+            <span className="truncate">{task.area}</span>
+          </span>
+        )}
+        {goal && (
+          <span className="card-goal" data-card-field="goal" title={goal}>
+            <Icon name="target" size={11} />
+            <span className="truncate">{goal}</span>
+          </span>
+        )}
+      </div>
+      <div className="card-fields">
+        {fields.branch && branch && (
+          <span
+            data-card-field="branch"
+            className={`card-branch card-branch-name ${gone ? "gone" : ""}`}
+            title={
+              gone
+                ? t("{0} no longer exists in the repository", [branch])
+                : branch
             }
           >
-            <Icon name="clip" size={11} />
-            {task.documentCount}
+            <Icon name="branch" size={11} />
+            <span className="truncate">{branch}</span>
           </span>
         )}
-        {fields.pullRequest &&
-          (task.pullRequestNumber || task.pullRequestUrl) && (
-            <span className="card-pr">
-              {t("PR")} {task.pullRequestNumber ?? "↗"}
-            </span>
-          )}
+        {fields.commit && task.commitHash && (
+          <span className="card-branch" data-card-field="commit">
+            <Icon name="commit" size={11} />
+            <code>{task.commitHash.slice(0, 8)}</code>
+          </span>
+        )}
+        {pullRequest}
       </div>
+      <div className="card-fields">
+        {fields.checklist && task.checksTotal > 0 && (
+          <span className="card-branch" data-card-field="checklist">
+            <Icon name="check" size={11} />
+            {task.checksDone}/{task.checksTotal}
+          </span>
+        )}
+        {documents}
+      </div>
+      {fields.summary && task.agentSummary && (
+        <p className="card-summary" data-card-field="summary">
+          {task.agentSummary}
+        </p>
+      )}
     </>
   );
 }

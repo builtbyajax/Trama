@@ -1361,6 +1361,10 @@ button.holder:hover {
 .card-fields-preview .card {
   touch-action: auto;
 }
+.card-preview-visible .card-owner {
+  display: flex;
+  white-space: pre;
+}
 .card-fields-preview > p {
   margin-top: 14px;
   line-height: 1.6;
@@ -1400,4 +1404,11 @@ button.holder:hover {
   .card-field-toggle input[type="checkbox"]::before {
     transition: none;
   }
+}
+
+.card-preview-slot {
+  position: relative;
+}
+.card-preview-visible > * {
+  flex-shrink: 0;
 }

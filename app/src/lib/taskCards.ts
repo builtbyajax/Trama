@@ -17,42 +17,30 @@ export const cardFieldLabels = {
 export type CardFields = Record<keyof typeof cardFieldLabels, boolean>;
 export const defaultCardFields: CardFields = {
   owner: true,
-  category: true,
-  area: true,
-  goal: true,
-  branch: true,
-  pullRequest: true,
+  category: false,
+  area: false,
+  goal: false,
+  branch: false,
+  pullRequest: false,
   commit: false,
   checklist: false,
   updated: true,
-  documents: true,
+  documents: false,
   summary: false,
 };
 export const cardPresets = {
-  compact: {
+  compact: defaultCardFields,
+  progress: {
     ...defaultCardFields,
-    category: false,
-    branch: false,
-    pullRequest: false,
-    updated: false,
-    documents: false,
-  },
-  development: {
-    ...defaultCardFields,
-    category: false,
-    commit: true,
+    area: true,
+    goal: true,
     checklist: true,
-    updated: false,
-    documents: false,
   },
-  review: {
+  delivery: {
     ...defaultCardFields,
-    category: false,
-    branch: false,
+    pullRequest: true,
     commit: true,
-    checklist: true,
-    updated: false,
-    documents: false,
+    documents: true,
     summary: true,
   },
 };

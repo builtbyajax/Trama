@@ -130,11 +130,7 @@ p.doc-peek {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  margin-left: auto;
   color: var(--ink-2);
-}
-.card-docs + .card-pr {
-  margin-left: 8px;
 }
 .notes-setup-hint {
   font-size: var(--fs-sm);

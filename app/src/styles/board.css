@@ -288,7 +288,7 @@
     box-shadow 0.12s,
     opacity 0.12s;
 }
-.card:hover {
+.card:where(:not(.card-preview-visible)):hover {
   background: var(--card-hover);
 }
 .card:focus-visible {
@@ -421,20 +421,32 @@
     opacity: 1;
   }
 }
-.card-top {
+.card-fields {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 6px 10px;
   min-width: 0;
+  font-size: 11.5px;
+  line-height: 16px;
+}
+.card-fields > * {
+  max-width: 100%;
+}
+.card-fields > :is(.card-goal, .card-branch-name) {
+  flex-basis: 100%;
+}
+@container (min-width: 320px) {
+  .card-fields > .card-goal {
+    flex-basis: auto;
+  }
+  .card-fields > .card-branch-name {
+    flex: 0 1 145px;
+  }
 }
 .card-bot {
   position: absolute;
   display: flex;
-}
-/* The category and the goal share the line: each takes at most half and truncates past it. */
-.card-top > * {
-  max-width: calc(50% - 5px);
 }
 .card-goal {
   flex: 0 1 auto;
@@ -487,12 +499,17 @@
   gap: 7px;
   min-width: 0;
   font-size: 11.5px;
+  line-height: 16px;
   color: var(--ink-3);
   white-space: nowrap;
 }
+.card-owner {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .card-pr {
   flex: none;
-  margin-left: auto;
   color: var(--ink-2);
 }
 
@@ -1560,6 +1577,7 @@ button.board-area-heading:hover {
   font-weight: 400;
 }
 .card-area {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--sp-1);
@@ -1582,7 +1600,8 @@ button.board-area-heading:hover {
   font-size: var(--fs-sm);
   color: var(--ink-2);
 }
-.card-meta:empty {
+.card-meta:empty,
+.card-fields:empty {
   display: none;
 }
 
