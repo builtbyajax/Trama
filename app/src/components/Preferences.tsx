@@ -99,21 +99,20 @@ export function Preferences({
   onAddProject: () => void;
   updater: AppUpdater;
 }) {
-  const [copied, setCopied] = useState("");
   /** The value just copied, whose button shows a check for a moment. */
   const [justCopied, setJustCopied] = useState("");
   const fail = (e: unknown) => notify(errorMessage(e), true);
-  const copy = (value: string, label: string) =>
+  const copy = (value: string, done: string) =>
     void copyText(value)
       .then(() => {
-        setCopied(label);
+        notify(done);
         setJustCopied(value);
         window.setTimeout(
           () => setJustCopied((now) => (now === value ? "" : now)),
           1400,
         );
       })
-      .catch(() => setCopied(t("Couldn't copy.")));
+      .catch(() => notify(t("Couldn't copy."), true));
   const copyButton: CopyButton = (value, label, done) => (
     <button
       type="button"
@@ -228,9 +227,6 @@ export function Preferences({
         ) : (
           <UpdatesSection updater={updater} fail={fail} />
         )}
-        <p className="muted small" role="status">
-          {copied}
-        </p>
       </div>
     </div>
   );
