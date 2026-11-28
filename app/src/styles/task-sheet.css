@@ -283,13 +283,6 @@
 .popover-label.muted {
   color: var(--ink-3);
 }
-.category-menu {
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  overflow: hidden;
-  scrollbar-gutter: auto;
-}
 .category-menu input {
   flex: none;
   height: 34px;
@@ -304,13 +297,6 @@
 }
 .category-menu input::placeholder {
   color: var(--ink-off);
-}
-.category-menu [role="listbox"] {
-  min-height: 0;
-  overflow-y: scroll;
-  scrollbar-gutter: stable;
-  overflow-x: hidden;
-  padding: 4px calc(8px - var(--bar)) 4px 8px;
 }
 .popover-empty {
   padding: 6px 8px;
