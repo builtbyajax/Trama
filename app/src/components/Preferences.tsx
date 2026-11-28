@@ -342,8 +342,8 @@ function WorkspacesGroup({
                   const rect = event.currentTarget.getBoundingClientRect();
                   setMenu({
                     workspace,
-                    x: rect.left,
-                    y: rect.bottom + 4,
+                    x: rect.right,
+                    y: rect.bottom + 6,
                     trigger: event.currentTarget,
                   });
                 }}
@@ -358,6 +358,7 @@ function WorkspacesGroup({
         <ContextMenu
           x={menu.x}
           y={menu.y}
+          align="end"
           label={t("Actions for {0}", [workspaceName(menu.workspace)])}
           anchor={{ current: menu.trigger }}
           items={actions(menu.workspace)}
