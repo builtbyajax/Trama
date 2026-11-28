@@ -272,13 +272,16 @@ export function App() {
       : notesAside
         ? !notesTreeHidden
         : sidebarExpanded;
-  const toggleNav = reading
-    ? () => hideDiffFiles(!diffFilesHidden)
-    : historyAside
-      ? () => hideHistory(!historyHidden)
-      : notesAside
-        ? () => hideNotesTree(!notesTreeHidden)
-        : toggleSidebar;
+  const inPreferences = destination.kind === "preferences";
+  const toggleNav = inPreferences
+    ? undefined
+    : reading
+      ? () => hideDiffFiles(!diffFilesHidden)
+      : historyAside
+        ? () => hideHistory(!historyHidden)
+        : notesAside
+          ? () => hideNotesTree(!notesTreeHidden)
+          : toggleSidebar;
   const [listControlsHost, setListControlsHost] =
     useState<HTMLDivElement | null>(null);
   const [notesHost, setNotesHost] = useState<HTMLDivElement | null>(null);
@@ -856,7 +859,9 @@ export function App() {
     <AgentProfilesContext.Provider value={profiles}>
       <div className="window">
         <Topbar
-          sidebarExpanded={reading ? !diffFilesHidden : sidebarVisible}
+          sidebarExpanded={
+            inPreferences || (reading ? !diffFilesHidden : sidebarVisible)
+          }
           canBack={Boolean(selectedTask) || reading || canBack}
           canForward={canForward}
           crumbs={crumbs}

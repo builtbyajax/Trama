@@ -78,7 +78,7 @@ export function Topbar({
   goal?: TopbarGoal;
   goalProject?: Project;
   createMenu: MenuEntry[];
-  onToggleSidebar: () => void;
+  onToggleSidebar?: () => void;
   onBack: () => void;
   onForward: () => void;
   onSearch: () => void;
@@ -102,10 +102,17 @@ export function Topbar({
             type="button"
             className="icon-button window-button sidebar-button"
             onClick={onToggleSidebar}
+            disabled={!onToggleSidebar}
             aria-label={sidebarLabel}
             aria-pressed={sidebarExpanded}
-            aria-keyshortcuts={ariaKeys(shortcuts.sidebar)}
-            data-tooltip={`${sidebarLabel}  ${shortcutLabel(shortcuts.sidebar)}`}
+            aria-keyshortcuts={
+              onToggleSidebar ? ariaKeys(shortcuts.sidebar) : undefined
+            }
+            data-tooltip={
+              onToggleSidebar
+                ? `${sidebarLabel}  ${shortcutLabel(shortcuts.sidebar)}`
+                : undefined
+            }
           >
             <Icon name="sidebar" size={16} />
             <KeyHint keys={shortcuts.sidebar} />
