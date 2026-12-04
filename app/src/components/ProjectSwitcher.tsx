@@ -123,10 +123,10 @@ export function ProjectSwitcher({
           <kbd>↓</kbd> {t("navigate")}
         </span>
         <span>
-          <kbd>↩</kbd> {t("open")}
+          <kbd>{shortcutLabel(["enter"])}</kbd> {t("open")}
         </span>
         <span>
-          <kbd>{t("esc")}</kbd> {t("close")}
+          <kbd>{shortcutLabel(["escape"])}</kbd> {t("close")}
         </span>
       </footer>
     </Modal>

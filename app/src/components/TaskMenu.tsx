@@ -1,6 +1,7 @@
 import type { MouseEvent as ReactMouseEvent, KeyboardEvent } from "react";
 import { statusTitle, type Task, type TaskDocument } from "../lib/types";
 import type { MenuItem } from "./Sidebar";
+import { shortcutLabel } from "../lib/shortcuts";
 import { t } from "../lib/i18n";
 
 /** Where a task's menu opens: at the pointer, or under the card for the keyboard. */
@@ -88,7 +89,7 @@ export function taskMenuItems(
     {
       label: t("Open"),
       icon: "arrowRight",
-      hint: "↵",
+      hint: shortcutLabel(["enter"]),
       onSelect: onOpen,
     },
     { label: t("Open full screen"), icon: "expand", onSelect: onOpenPage },

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { searchTasks, errorMessage } from "../lib/api";
+import { shortcutLabel } from "../lib/shortcuts";
 import type { SearchResult } from "../lib/types";
 import { Icon } from "./Icon";
 import { Modal } from "./Modal";
@@ -144,10 +145,10 @@ export function SearchPanel({
           <kbd>↓</kbd> {t("navigate")}
         </span>
         <span>
-          <kbd>↩</kbd> {t("open")}
+          <kbd>{shortcutLabel(["enter"])}</kbd> {t("open")}
         </span>
         <span>
-          <kbd>{t("esc")}</kbd> {t("close")}
+          <kbd>{shortcutLabel(["escape"])}</kbd> {t("close")}
         </span>
       </footer>
     </Modal>

@@ -10,6 +10,7 @@ import {
 } from "../lib/types";
 import { agentName, useAgentProfiles } from "../lib/agents";
 import { noteName } from "../lib/markdown";
+import { shortcutLabel } from "../lib/shortcuts";
 import { Glyph } from "./BoardFilters";
 import { Icon } from "./Icon";
 import { t } from "../lib/i18n";
@@ -412,7 +413,7 @@ export function Activity({
             maxLength={4000}
             onChange={(event) => setDraft(event.target.value)}
           />
-          <kbd aria-hidden="true">↩</kbd>
+          <kbd aria-hidden="true">{shortcutLabel(["enter"])}</kbd>
         </label>
         <p id="note-hint" className="note-hint">
           {t(

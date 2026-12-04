@@ -2,6 +2,7 @@ import { categoryIcon, isDefaultCategory } from "../lib/categories";
 import { useState, type FormEvent } from "react";
 import { searchKey } from "../hooks/usePopover";
 import { createCategory, deleteCategory, errorMessage } from "../lib/api";
+import { shortcutLabel } from "../lib/shortcuts";
 import type { Category, Project } from "../lib/types";
 import { Field } from "./Field";
 import { Icon } from "./Icon";
@@ -227,7 +228,7 @@ export function CategoryManager({
                       {t("Create category “")}
                       {fresh}”
                     </span>
-                    <kbd>↵</kbd>
+                    <kbd>{shortcutLabel(["enter"])}</kbd>
                   </button>
                 </li>
               )}

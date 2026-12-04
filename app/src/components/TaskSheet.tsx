@@ -288,7 +288,7 @@ export function TaskSheet({
                 type="button"
                 className="icon-button"
                 aria-label={t("Close task")}
-                data-tooltip={t("Close  esc")}
+                data-tooltip={t("Close  {0}", [shortcutLabel(["escape"])])}
                 data-tooltip-align="end"
                 onClick={onClose}
               >

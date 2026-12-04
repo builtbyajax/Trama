@@ -1313,7 +1313,7 @@ export function App() {
         </div>
         <Tooltips />
         <div className="hint-pill" aria-hidden="true">
-          <kbd>{isMac ? "⌘" : "Ctrl"}</kbd>
+          <kbd>{shortcutLabel(["mod"])}</kbd>
           {t("Release to hide.")} {shortcutLabel(shortcuts.help)}{" "}
           {t("shows all shortcuts.")}
         </div>
