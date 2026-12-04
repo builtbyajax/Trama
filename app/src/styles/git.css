@@ -93,7 +93,9 @@
 .history-list {
   flex: 1;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: scroll;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   padding: 4px calc(12px - var(--bar)) 16px 12px;
 }
@@ -106,7 +108,7 @@
   font-weight: 600;
   color: var(--ink-3);
 }
-.history-section:first-child h3 {
+.history-section:first-child > h3 {
   margin-top: 8px;
 }
 .history-count {
@@ -121,17 +123,18 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  /* It reaches over the list's padding, so the stuck head hides the rows passing under it. */
-  margin: 8px calc(var(--bar) - 12px) 4px -12px;
-  padding: 6px calc(12px - var(--bar)) 6px 0;
+  margin: 8px 0 4px;
+  padding-block: 6px;
   background: var(--bg-canvas);
 }
 .history-section-head h3 {
   flex: 1;
-  margin: 0 8px 0 16px;
+  min-width: 0;
+  margin: 0 0 0 8px;
 }
 .history-section-head .branch-filter {
-  max-width: 170px;
+  flex: 0 1 auto;
+  max-width: min(170px, 60%);
 }
 .history-item {
   width: 100%;
@@ -153,6 +156,9 @@
 .history-item.selected,
 .history-row.selected {
   background: var(--sel);
+}
+.history-item.selected:not([data-key="working"]),
+.history-row.selected {
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .history-item:focus-visible,
@@ -196,6 +202,7 @@
 }
 .history-sub {
   min-width: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -203,20 +210,19 @@
   color: var(--ink-3);
   white-space: nowrap;
 }
-/* One fixed slot each: the branch badge and the date keep their size, the task or author takes
-   what is left and, at the narrowest, keeps only its glyph. */
-.history-sub {
+.history-attribution {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
   overflow: hidden;
 }
 .history-sub .ref-badge {
-  flex-shrink: 0;
   max-width: 140px;
+  overflow: hidden;
 }
 .history-sub time {
   flex: none;
-}
-.history-sub .history-task {
-  min-width: 10px;
 }
 .ref-more {
   flex: none;
@@ -268,17 +274,22 @@
   color: var(--ink-3);
 }
 .history-row time {
-  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
 .history-task,
 .history-author {
   min-width: 0;
+  color: var(--ink-2);
+}
+.history-task {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--ink-2);
+  overflow: hidden;
 }
 .commit-peek {
   position: fixed;
@@ -540,7 +551,6 @@
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   padding: 12px 8px;
-  border: 1px solid var(--line-subtle);
   border-radius: var(--radius-card);
   background: var(--bg-raised);
 }
@@ -866,7 +876,13 @@
 }
 .sidebar-history .history-tools {
   padding-inline: 0;
+  border-bottom: 0;
 }
 .sidebar-history .history-list {
-  padding-inline: 0;
+  /* Extend through the sidebar's right inset, with the scrollbar inside that space. */
+  margin-inline-end: calc(-1 * var(--sidebar-inset));
+  padding-inline: 0 calc(var(--sidebar-inset) - var(--bar));
+}
+.sidebar-history .history-section-head {
+  background: var(--bg-window);
 }

@@ -382,7 +382,8 @@ export const ptBR = {
   Expand: "Expandir",
   "File renamed with no content changes.":
     "Arquivo renomeado sem mudanças de conteúdo.",
-  "Files next to the changed text  ↵": "Arquivos ao lado do texto alterado  ↵",
+  "Files next to the changed text  {0}":
+    "Arquivos ao lado do texto alterado  {0}",
   "Hash copied": "Hash copiado",
   "In {0}": "Em {0}",
   "in the commit": "no commit",

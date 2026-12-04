@@ -28,7 +28,7 @@ import {
   when,
 } from "./parts";
 import { t, type Key } from "../../lib/i18n";
-import { isMac } from "../../lib/shortcuts";
+import { isMac, shortcutLabel } from "../../lib/shortcuts";
 
 export type Selected =
   | { kind: "working" }
@@ -431,7 +431,9 @@ export function HistoryDetail({
               <button
                 type="button"
                 className="button small"
-                data-tooltip={t("Files next to the changed text  ↵")}
+                data-tooltip={t("Files next to the changed text  {0}", [
+                  shortcutLabel(["enter"]),
+                ])}
                 onClick={() => actions.onExpand(list)}
               >
                 <Icon name="expand" size={13} />

@@ -413,26 +413,28 @@ export function HistoryNav({
                           {c.subject}
                         </span>
                         <span className="history-sub">
-                          <RefBadges
-                            refs={c.refs}
-                            tint={color(row.color)}
-                            local={local}
-                            main={data.mainBranch}
-                            limit={1}
-                          />
-                          {task ? (
-                            <span className="history-task" title={task.title}>
-                              <Glyph
-                                who={task.assignee}
-                                profileId={task.agentProfileId}
-                              />
-                              <span className="truncate">{task.title}</span>
-                            </span>
-                          ) : (
-                            <span className="history-author truncate">
-                              {c.author}
-                            </span>
-                          )}
+                          <span className="history-attribution">
+                            <RefBadges
+                              refs={c.refs}
+                              tint={color(row.color)}
+                              local={local}
+                              main={data.mainBranch}
+                              limit={1}
+                            />
+                            {task ? (
+                              <span className="history-task" title={task.title}>
+                                <Glyph
+                                  who={task.assignee}
+                                  profileId={task.agentProfileId}
+                                />
+                                <span className="truncate">{task.title}</span>
+                              </span>
+                            ) : (
+                              <span className="history-author truncate">
+                                {c.author}
+                              </span>
+                            )}
+                          </span>
                           <time>{when(c.date)}</time>
                         </span>
                       </span>
