@@ -192,13 +192,14 @@ button.crumb:hover {
 
 /* ───── sidebar ───── */
 .sidebar {
+  --sidebar-inset: 10px;
   position: relative;
   flex: none;
   width: var(--sidebar-w);
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 4px 10px 4px;
+  padding: 4px var(--sidebar-inset);
 }
 /* The grip on the sidebar's right edge, over the island's own edge: it draws no line of its own,
    only the resize cursor shows it. It only exists while the sidebar is expanded. */

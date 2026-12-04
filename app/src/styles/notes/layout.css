@@ -56,6 +56,7 @@
 }
 .sidebar-notes .notes-tree {
   flex: 1;
+  overflow: visible;
   border-right: 0;
   background: transparent;
 }
@@ -66,7 +67,19 @@
   padding: 4px 0 8px;
 }
 .sidebar-notes .notes-list {
-  padding: 0 0 16px;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  margin-inline-end: calc(-1 * var(--sidebar-inset));
+  padding: 0 calc(var(--sidebar-inset) - var(--bar)) 4px 0;
+}
+.sidebar-notes .notes-list::-webkit-scrollbar-track:vertical {
+  margin-block: 0;
+}
+.sidebar-notes .notes-list::-webkit-scrollbar-thumb:vertical {
+  border-block-width: 0;
+}
+.sidebar-notes .tree-row:focus-visible {
+  outline-offset: -2px;
 }
 .sidebar-notes .notes-lists button {
   padding: 0 8px;
