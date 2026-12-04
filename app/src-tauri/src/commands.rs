@@ -251,12 +251,20 @@ pub fn execute(command: &str, args: Value) -> store::Result<Value> {
     }
 }
 
-/// The browser preview has no Tauri dialog; the development bridge asks macOS for a folder.
-#[cfg(feature = "dev-bridge")]
+/// The development bridge opens the native folder picker for the browser preview.
+#[cfg(all(feature = "dev-bridge", windows))]
 fn choose_directory(title: &str, default: Option<&str>) -> store::Result<Option<String>> {
-    if !cfg!(target_os = "macos") {
-        return Err("The browser's folder picker only exists on macOS.".into());
+    let mut dialog = rfd::FileDialog::new().set_title(title);
+    if let Some(path) = default.filter(|path| std::path::Path::new(path).is_dir()) {
+        dialog = dialog.set_directory(path);
     }
+    Ok(dialog
+        .pick_folder()
+        .map(|path| path.to_string_lossy().into_owned()))
+}
+
+#[cfg(all(feature = "dev-bridge", target_os = "macos"))]
+fn choose_directory(title: &str, default: Option<&str>) -> store::Result<Option<String>> {
     let quote = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
     let location = default
         .filter(|d| std::path::Path::new(d).is_dir())
@@ -276,6 +284,11 @@ fn choose_directory(title: &str, default: Option<&str>) -> store::Result<Option<
     }
     let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
     Ok((!path.is_empty()).then(|| path.trim_end_matches('/').to_string()))
+}
+
+#[cfg(all(feature = "dev-bridge", not(any(windows, target_os = "macos"))))]
+fn choose_directory(_: &str, _: Option<&str>) -> store::Result<Option<String>> {
+    Err("The browser's folder picker is unavailable on this platform.".into())
 }
 
 /// The browser preview's stand-in for the app's file dialog: a database file from Finder.

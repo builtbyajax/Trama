@@ -29,9 +29,12 @@ chrono = { version = "0.4", default-features = false, features = ["std"] }
 trash = "5"
 tauri-plugin-updater = "2.14.0"
 
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "0.16", default-features = false, optional = true }
+
 [features]
 agent-cli = []
-dev-bridge = []
+dev-bridge = ["dep:rfd"]
 diagnostic = ["tauri/devtools"]
 
 [dev-dependencies]

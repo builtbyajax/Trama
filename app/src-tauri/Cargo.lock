@@ -4627,6 +4627,7 @@ version = "0.4.1"
 dependencies = [
  "chrono",
  "dirs",
+ "rfd",
  "rusqlite",
  "serde",
  "serde_json",

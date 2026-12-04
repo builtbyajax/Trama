@@ -1410,8 +1410,8 @@ export const errors: Record<string, string> = {
     "A anotação não existe nesta tarefa.",
   "The branch {0} doesn't exist in the local repository. Local branches: {1}.":
     "A branch {0} não existe no repositório local. Branches locais: {1}.",
-  "The browser's folder picker only exists on macOS.":
-    "O seletor de pastas do navegador só existe no macOS.",
+  "The browser's folder picker is unavailable on this platform.":
+    "O seletor de pastas do navegador não está disponível nesta plataforma.",
   "The category doesn't exist in this project.":
     "A categoria não existe neste projeto.",
   "The category name can be up to 80 characters.":
