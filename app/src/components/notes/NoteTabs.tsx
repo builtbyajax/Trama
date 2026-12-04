@@ -1,7 +1,14 @@
-import type { MouseEvent } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type MouseEvent,
+} from "react";
 import { errorMessage, revealLabel, revealPath } from "../../lib/api";
 import { ariaKeys, shortcutLabel } from "../../lib/shortcuts";
 import { noteName } from "../../lib/markdown";
+import { attachScrollFade } from "../../hooks/scrollFade";
 import type { DocumentFile } from "../../lib/types";
 import { Icon } from "../Icon";
 import { saveText, type SaveState } from "./useNoteFile";
@@ -19,6 +26,9 @@ export function NoteTabs({
   onOpen,
   onClose,
   onMenu,
+  onMove,
+  archiveOpen,
+  onShowArchive,
   onEdit,
   notify,
 }: {
@@ -32,9 +42,51 @@ export function NoteTabs({
   onOpen: (note: string) => void;
   onClose: (note: string) => void;
   onMenu: (event: MouseEvent<HTMLElement>, note: string) => void;
+  onMove: (note: string, target: string, after: boolean) => void;
+  archiveOpen: boolean;
+  onShowArchive: (trigger: HTMLButtonElement) => void;
   onEdit: () => void;
   notify: (text: string, error?: boolean) => void;
 }) {
+  const list = useRef<HTMLDivElement>(null);
+  const dragging = useRef<string | null>(null);
+  const [drop, setDrop] = useState<{ tab: string; after: boolean } | null>(
+    null,
+  );
+
+  useLayoutEffect(() => attachScrollFade(list.current, "horizontal"), []);
+
+  useLayoutEffect(() => {
+    const strip = list.current;
+    const active = strip
+      ?.querySelector('[aria-selected="true"]')
+      ?.closest(".note-tab");
+    if (!strip || !active) return;
+    const reveal = () => {
+      const viewport = strip.getBoundingClientRect();
+      const tab = active.getBoundingClientRect();
+      const inset = Math.max(0, Math.min(32, (viewport.width - tab.width) / 2));
+      if (tab.left < viewport.left + inset)
+        strip.scrollLeft += tab.left - viewport.left - inset;
+      else if (tab.right > viewport.right - inset)
+        strip.scrollLeft += tab.right - viewport.right + inset;
+    };
+    reveal();
+    const observer = new ResizeObserver(reveal);
+    observer.observe(strip);
+    return () => observer.disconnect();
+  }, [path]);
+
+  function clearDrag() {
+    dragging.current = null;
+    setDrop(null);
+  }
+
+  function isAfter(event: DragEvent<HTMLElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return event.clientX >= rect.left + rect.width / 2;
+  }
+
   return (
     <header className="note-tabs">
       <button
@@ -45,14 +97,70 @@ export function NoteTabs({
       >
         <Icon name="sidebar" size={15} />
       </button>
-      <div className="note-tablist" role="tablist" aria-label={t("Open notes")}>
-        {tabs.map((tab) => {
+      <div
+        ref={list}
+        className="note-tablist"
+        role="tablist"
+        aria-label={t("Open notes")}
+        onDragOver={(event) => {
+          if (!dragging.current) return;
+          const strip = event.currentTarget;
+          const rect = strip.getBoundingClientRect();
+          if (event.clientX < rect.left + 24) strip.scrollLeft -= 20;
+          if (event.clientX > rect.right - 24) strip.scrollLeft += 20;
+        }}
+        onDragLeave={(event) => {
+          if (
+            !(event.relatedTarget instanceof Node) ||
+            !event.currentTarget.contains(event.relatedTarget)
+          )
+            setDrop(null);
+        }}
+      >
+        {tabs.map((tab, index) => {
           const on = tab === path;
           return (
             <div
               key={tab}
               className={`note-tab ${on ? "on" : ""}`}
+              data-drop={
+                drop?.tab === tab
+                  ? drop.after
+                    ? "after"
+                    : "before"
+                  : undefined
+              }
               title={tab}
+              draggable={tabs.length > 1}
+              onDragStart={(event) => {
+                if ((event.target as HTMLElement).closest(".note-tab-close")) {
+                  event.preventDefault();
+                  return;
+                }
+                dragging.current = tab;
+                event.dataTransfer.effectAllowed = "move";
+                event.dataTransfer.setData("application/x-trama-note-tab", "");
+              }}
+              onDragEnd={clearDrag}
+              onDragOver={(event) => {
+                if (!dragging.current) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "move";
+                const after = isAfter(event);
+                setDrop((current) =>
+                  dragging.current === tab
+                    ? null
+                    : current?.tab === tab && current.after === after
+                      ? current
+                      : { tab, after },
+                );
+              }}
+              onDrop={(event) => {
+                if (!dragging.current) return;
+                event.preventDefault();
+                onMove(dragging.current, tab, isAfter(event));
+                clearDrag();
+              }}
               onContextMenu={(event) => onMenu(event, tab)}
               onAuxClick={(event) => {
                 if (event.button === 1) onClose(tab);
@@ -62,8 +170,23 @@ export function NoteTabs({
                 type="button"
                 role="tab"
                 aria-selected={on}
+                aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight"
                 className="note-tab-name"
                 onClick={() => onOpen(tab)}
+                onKeyDown={(event) => {
+                  if (
+                    !event.shiftKey ||
+                    (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
+                  )
+                    return;
+                  event.preventDefault();
+                  const after = event.key === "ArrowRight";
+                  const target = tabs[index + (after ? 1 : -1)];
+                  if (!target) return;
+                  const button = event.currentTarget;
+                  onMove(tab, target, after);
+                  requestAnimationFrame(() => button.focus());
+                }}
               >
                 <Icon name={on && editing ? "pencil" : "file"} size={13} />
                 <span className="truncate">{noteName(tab)}</span>
@@ -81,6 +204,19 @@ export function NoteTabs({
         })}
       </div>
       <div className="note-tabs-tail">
+        {tabs.length > 0 && (
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={t("Open tabs")}
+            data-tooltip={t("Open tabs")}
+            aria-haspopup="dialog"
+            aria-expanded={archiveOpen}
+            onClick={(event) => onShowArchive(event.currentTarget)}
+          >
+            <Icon name="files" size={15} />
+          </button>
+        )}
         {file && (editing || save !== "saved") && (
           <span className={`save-state note-save ${save}`} role="status">
             <span className="save-dot" aria-hidden="true" />

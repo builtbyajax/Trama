@@ -1,17 +1,24 @@
-/** Fade the clipped edges of a vertical scroll area without moving its scrollbar. */
-export function attachScrollFade(node: HTMLElement | null) {
+/** Fade the clipped edges of a scroll area while preserving its scrollbar. */
+export function attachScrollFade(
+  node: HTMLElement | null,
+  axis: "vertical" | "horizontal" = "vertical",
+) {
   if (!node) return;
-  node.classList.add("scroll-fade");
+  const horizontal = axis === "horizontal";
+  node.classList.add(horizontal ? "scroll-fade-x" : "scroll-fade");
   const update = () => {
-    const maxScroll = node.scrollHeight - node.clientHeight;
+    const maxScroll = horizontal
+      ? node.scrollWidth - node.clientWidth
+      : node.scrollHeight - node.clientHeight;
+    const offset = horizontal ? node.scrollLeft : node.scrollTop;
     node.toggleAttribute("data-fade-overflow", maxScroll > 0);
     node.style.setProperty(
-      "--fade-top",
-      `${Math.max(0, Math.min(32, node.scrollTop))}px`,
+      horizontal ? "--fade-left" : "--fade-top",
+      `${Math.max(0, Math.min(32, offset))}px`,
     );
     node.style.setProperty(
-      "--fade-bottom",
-      `${Math.max(0, Math.min(32, maxScroll - node.scrollTop))}px`,
+      horizontal ? "--fade-right" : "--fade-bottom",
+      `${Math.max(0, Math.min(32, maxScroll - offset))}px`,
     );
   };
   const resize =

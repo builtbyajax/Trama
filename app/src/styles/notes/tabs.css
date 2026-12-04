@@ -6,11 +6,17 @@
 }
 /* Open notes as pill tabs; the active one lifted in neutral. */
 .note-tabs {
+  --note-tab-scrollbar-inset: 2px;
   flex: none;
   display: flex;
   align-items: stretch;
-  height: 40px;
+  height: calc(40px + var(--note-tab-scrollbar-inset) + var(--bar));
+  padding-block-start: var(--note-tab-scrollbar-inset);
   border-bottom: 1px solid var(--line-subtle);
+}
+.note-tabs > .tree-toggle {
+  align-self: center;
+  margin-block-end: var(--bar);
 }
 .note-tablist {
   flex: 1;
@@ -19,13 +25,19 @@
   align-items: center;
   gap: 4px;
   padding: 0 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
+  overflow-x: scroll;
+  overflow-y: hidden;
+}
+.note-tablist::-webkit-scrollbar-track:horizontal {
+  margin-inline: 0;
+}
+.note-tablist::-webkit-scrollbar-thumb:horizontal {
+  border-block-width: var(--note-tab-scrollbar-inset);
 }
 .note-tab {
   position: relative;
-  flex: 0 1 auto;
-  min-width: 96px;
+  flex: 0 0 auto;
+  min-width: 132px;
   max-width: 220px;
   height: 30px;
   display: flex;
@@ -35,6 +47,21 @@
   transition:
     background-color 0.12s,
     color 0.12s;
+}
+.note-tab[data-drop]::after {
+  content: "";
+  position: absolute;
+  inset-block: 4px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.note-tab[data-drop="before"]::after {
+  inset-inline-start: -2px;
+}
+.note-tab[data-drop="after"]::after {
+  inset-inline-end: -2px;
 }
 .note-tab:hover {
   color: var(--ink-2);
@@ -61,6 +88,9 @@
 }
 .note-tab-name > .icon {
   color: var(--ink-off);
+}
+.note-tab-name:focus-visible {
+  outline-offset: -2px;
 }
 .note-tab.on.editing .note-tab-name > .icon,
 .notes.editing .note-tab.on .note-tab-name > .icon {
@@ -99,6 +129,7 @@
   align-items: center;
   gap: 6px;
   padding: 0 10px 0 8px;
+  padding-block-end: var(--bar);
 }
 .button-kbd {
   margin-left: 2px;

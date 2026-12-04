@@ -34,12 +34,14 @@ export function trapDialogTab(event: KeyboardEvent<HTMLDialogElement>) {
 export function Modal({
   title,
   children,
+  headerActions,
   onClose,
   className = "",
   hideClose = false,
 }: {
   title: string;
   children: ReactNode;
+  headerActions?: ReactNode;
   onClose: () => void;
   className?: string;
   hideClose?: boolean;
@@ -120,6 +122,7 @@ export function Modal({
     >
       <header className="modal-head">
         <h2>{title}</h2>
+        {headerActions}
         {!hideClose && (
           <button
             type="button"

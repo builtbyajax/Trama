@@ -797,6 +797,16 @@ input[type="checkbox"]:checked::after {
   inherits: false;
   initial-value: 0px;
 }
+@property --fade-left {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-right {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
 .scroll-fade[data-fade-overflow] {
   /* Keep the scrollbar gutter opaque while the content dissolves. */
   mask:
@@ -809,10 +819,26 @@ input[type="checkbox"]:checked::after {
       transparent
     );
 }
+.scroll-fade-x[data-fade-overflow] {
+  mask:
+    linear-gradient(#000, #000) bottom / 100% var(--bar) no-repeat,
+    linear-gradient(
+      to right,
+      transparent,
+      #000 min(var(--fade-left), 20%),
+      #000 calc(100% - min(var(--fade-right), 20%)),
+      transparent
+    );
+}
 @media (prefers-reduced-motion: no-preference) {
   .scroll-fade[data-fade-overflow] {
     transition:
       --fade-top 140ms ease-out,
       --fade-bottom 140ms ease-out;
+  }
+  .scroll-fade-x[data-fade-overflow] {
+    transition:
+      --fade-left 140ms ease-out,
+      --fade-right 140ms ease-out;
   }
 }

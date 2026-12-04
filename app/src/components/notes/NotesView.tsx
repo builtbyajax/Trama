@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { errorMessage, listDocuments, readDocument } from "../../lib/api";
 import { noteName, parseMarkdown, slug, toggleTodo } from "../../lib/markdown";
 import {
+  type DocumentFile,
   type DocumentListing,
   type Task,
   type TaskDocument,
@@ -20,6 +21,7 @@ import { NoteList, type List } from "./NoteList";
 import { NoteMarks } from "./NoteMarks";
 import { NotePage, NoteReader } from "./NotePage";
 import { NoteTabs } from "./NoteTabs";
+import { NoteArchive } from "./NoteArchive";
 import { NameEntry } from "./NoteTree";
 import { RemoveNote } from "./RemoveNote";
 import { stored } from "../../lib/storage";
@@ -89,6 +91,8 @@ export function NotesView({
   const [listing, setListing] = useState<DocumentListing | null>(null);
   const [listError, setListError] = useState("");
   const [editing, setEditing] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const archiveTrigger = useRef<HTMLButtonElement>(null);
   const editingRef = useRef(editing);
   editingRef.current = editing;
   // Edit screen: the text with the page beside it, or the text alone.
@@ -158,6 +162,7 @@ export function NotesView({
   }, [loadList, loadFile]);
 
   const notes = useMemo(() => listing?.notes ?? [], [listing]);
+  const openSequence = useRef(0);
   const open = useCallback(
     async (
       target: string,
@@ -165,14 +170,32 @@ export function NotesView({
       text: string | null = null,
       newTab = false,
     ) => {
+      const sequence = ++openSequence.current;
       const from = latest.current.path;
-      if (!(await flush())) {
-        notify(
-          t("Save or discard your changes before opening another note."),
-          true,
+      // Each explicit new tab stays open, even if another is requested while it loads.
+      if (newTab && latest.current.draft === null)
+        setTabs((current) =>
+          current.includes(target) ? current : [...current, target],
         );
+      let loaded: DocumentFile | null = null;
+      let loadError = "";
+      if (target !== from) {
+        try {
+          loaded = await readDocument(projectId, target);
+        } catch (error) {
+          loadError = errorMessage(error);
+        }
+      }
+      if (sequence !== openSequence.current) return;
+      if (!(await flush())) {
+        if (sequence === openSequence.current)
+          notify(
+            t("Save or discard your changes before opening another note."),
+            true,
+          );
         return;
       }
+      if (sequence !== openSequence.current) return;
       setTreeOpen(false);
       // A note opens in its tab when it has one, else in place of the current note.
       setTabs((current) => {
@@ -181,25 +204,28 @@ export function NotesView({
         if (newTab || at < 0) return [...current, target];
         return current.map((t, i) => (i === at ? target : t));
       });
-      if (target !== latest.current.path) {
-        latest.current = { file: null, draft: null, path: target };
+      if (target !== from) {
+        latest.current = { file: loaded, draft: null, path: target };
         setPath(target);
-        setFile(null);
+        setFile(loaded);
         setDraft(null);
         setSave("saved");
         setSaveError("");
-        setFileError("");
+        setFileError(loadError);
         remember(projectId, target);
         reader.current?.scrollTo({ top: 0 });
+      } else {
+        await loadFile(target);
       }
-      await loadFile(target);
+      if (sequence !== openSequence.current) return;
       if (text) setFind({ path: target, text, at: Date.now() });
       if (heading)
-        requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          if (sequence !== openSequence.current) return;
           reader.current
             ?.querySelector(`#${CSS.escape(slug(heading))}`)
-            ?.scrollIntoView({ block: "start" }),
-        );
+            ?.scrollIntoView({ block: "start" });
+        });
     },
     [flush, loadFile, notify, projectId],
   );
@@ -208,7 +234,8 @@ export function NotesView({
   // Closing every tab later leaves the page empty.
   const started = useRef(false);
   useEffect(() => {
-    if (!listing || path || started.current) return;
+    if (!listing || path || started.current || openSequence.current !== 0)
+      return;
     started.current = true;
     const last = stored(lastKey(projectId));
     const first =
@@ -217,27 +244,49 @@ export function NotesView({
       notes[0];
     if (first) void open(first);
   }, [listing, notes, path, open, projectId]);
+  function closeArchive() {
+    setArchiveOpen(false);
+    requestAnimationFrame(() =>
+      archiveTrigger.current?.focus({ preventScroll: true }),
+    );
+  }
+  function moveTab(tab: string, target: string, after: boolean) {
+    if (tab === target) return;
+    setTabs((current) => {
+      const from = current.indexOf(tab);
+      const to = current.indexOf(target);
+      if (from < 0 || to < 0) return current;
+      const destination = to + Number(after) - Number(from < to);
+      if (destination === from) return current;
+      const next = [...current];
+      next.splice(from, 1);
+      next.splice(destination, 0, tab);
+      return next;
+    });
+  }
   async function closeTab(target: string) {
+    ++openSequence.current;
     const at = tabs.indexOf(target);
     const rest = tabs.filter((t) => t !== target);
     if (target !== path) {
       setTabs(rest);
-      return;
+      return true;
     }
     if (!(await flush())) {
       notify(t("Save or discard your changes before closing the note."), true);
-      return;
+      return false;
     }
     setTabs(rest);
     const next = rest[Math.max(0, at - 1)];
     if (next) {
-      void open(next);
-      return;
+      await open(next);
+      return true;
     }
     latest.current = { file: null, draft: null, path: null };
     setPath(null);
     setFile(null);
     setEditing(false);
+    return true;
   }
   const {
     creating,
@@ -293,9 +342,16 @@ export function NotesView({
     if (!openRequest || handled.current === openRequest.at) return;
     handled.current = openRequest.at;
     const edit = openRequest.edit;
-    void open(openRequest.path, null, openRequest.find ?? null).then(
-      () => edit && setEditing(true),
-    );
+    const opening = open(openRequest.path, null, openRequest.find ?? null);
+    const sequence = openSequence.current;
+    void opening.then(() => {
+      if (
+        edit &&
+        openSequence.current === sequence &&
+        latest.current.file?.path === openRequest.path
+      )
+        setEditing(true);
+    });
   }, [openRequest, open]);
 
   const text = draft ?? file?.text ?? "";
@@ -465,9 +521,29 @@ export function NotesView({
           onOpen={(t) => void open(t)}
           onClose={(t) => void closeTab(t)}
           onMenu={tabMenu}
+          onMove={moveTab}
+          archiveOpen={archiveOpen}
+          onShowArchive={(trigger) => {
+            archiveTrigger.current = trigger;
+            setArchiveOpen(true);
+          }}
           onEdit={() => setEditing(true)}
           notify={notify}
         />
+        {archiveOpen && (
+          <NoteArchive
+            projectId={projectId}
+            tabs={tabs}
+            activePath={path}
+            activeText={file?.path === path ? text : null}
+            onClose={closeArchive}
+            onCloseTab={closeTab}
+            onOpen={(note) => {
+              closeArchive();
+              void open(note);
+            }}
+          />
+        )}
         <NoteAlert
           save={save}
           saveError={saveError}
