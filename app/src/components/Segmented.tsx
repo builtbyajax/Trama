@@ -70,6 +70,7 @@ export function Segmented<T extends string | boolean>({
     if (!box) return;
     const place = () => {
       const item = box.querySelectorAll<HTMLElement>('[role="radio"]')[current];
+      if (item && !item.offsetWidth) return;
       setThumb(
         item
           ? {
