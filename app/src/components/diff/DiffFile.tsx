@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { changeLetter, changeTitle, pairLines } from "../../lib/diff";
 import type { FileDiff } from "../../lib/types";
 import { DiffBlocks } from "../git/parts";
-import { Icon } from "../Icon";
+import { CopyIcon, Icon } from "../Icon";
 import { DiffHunks } from "./DiffHunks";
 import { t } from "../../lib/i18n";
 import { Segmented } from "../Segmented";
@@ -42,6 +42,7 @@ export function DiffFile({
   root,
   onToggle,
   onLayout,
+  copied,
   onCopy,
 }: {
   file: FileDiff;
@@ -52,6 +53,7 @@ export function DiffFile({
   root: RefObject<HTMLElement | null>;
   onToggle: () => void;
   onLayout: (layout: "side" | "inline") => void;
+  copied: boolean;
   onCopy: () => void;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -129,7 +131,7 @@ export function DiffFile({
           data-tooltip-align="end"
           onClick={onCopy}
         >
-          <Icon name="copy" size={13} />
+          <CopyIcon copied={copied} size={13} />
         </button>
       </header>
       {!collapsed && (

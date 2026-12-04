@@ -45,33 +45,8 @@
   font-size: var(--fs-md);
   font-weight: 600;
 }
-.diff-filter {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 28px;
-  padding: 0 9px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-control);
-  background: var(--field);
-  color: var(--ink-3);
-}
-.diff-filter:focus-within {
-  border-color: var(--accent);
-}
-.diff-filter input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  box-shadow: none;
-  outline: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  font-size: var(--fs-sm);
-}
-.diff-filter input::placeholder {
-  color: var(--ink-off);
+.diff-files-head .notes-search {
+  margin: 0;
 }
 .diff-tree {
   flex: 1;
@@ -114,6 +89,9 @@
   gap: 8px;
   padding: 0 8px 0 calc(4px + var(--depth, 0) * 12px);
   font-size: var(--fs-md);
+}
+.diff-tree :is(.file-item, .diff-folder):focus-visible {
+  outline-offset: -2px;
 }
 .diff-tree .file-name {
   flex: 1;
@@ -181,7 +159,6 @@
   display: grid;
   gap: 10px;
   padding: 20px calc(24px - var(--bar)) 18px 24px;
-  border-bottom: 1px solid var(--line-subtle);
 }
 .diff-context-top {
   display: flex;
@@ -214,21 +191,7 @@
   border-radius: 50%;
 }
 .diff-hash {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 9px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-control);
-  background: var(--bg-raised);
-  color: var(--ink-2);
-  font: var(--fs-sm) / 1 var(--mono);
-}
-.diff-hash:hover {
-  background: var(--control-hover);
-  color: var(--ink);
+  font-family: var(--mono);
 }
 .diff-meta,
 .diff-body {

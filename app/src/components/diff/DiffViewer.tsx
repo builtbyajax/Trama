@@ -8,10 +8,11 @@ import {
 } from "react";
 import { copyText } from "../../lib/api";
 import { changeTitle, totals } from "../../lib/diff";
+import { keycaps } from "../../lib/shortcuts";
 import type { FileDiff, GitCommit, Task } from "../../lib/types";
 import { DiffBlocks, when } from "../git/parts";
 import { Glyph } from "../BoardFilters";
-import { Icon } from "../Icon";
+import { CopyIcon, Icon } from "../Icon";
 import { DiffFile, splitFolder } from "./DiffFile";
 import { t } from "../../lib/i18n";
 
@@ -58,6 +59,8 @@ export function DiffViewer({
   const [layout, setLayout] = useState<"side" | "inline">("side");
   const [collapsed, setCollapsed] = useState<Set<number>>(() => new Set());
   const [filter, setFilter] = useState("");
+  const [copiedButton, setCopiedButton] = useState("");
+  const copyTimer = useRef<number | undefined>(undefined);
   const [closedFolders, setClosedFolders] = useState<Set<string>>(
     () => new Set(),
   );
@@ -91,6 +94,7 @@ export function DiffViewer({
     mainRef.current?.focus({ preventScroll: true });
     if (initialFile) goRef.current(currentRef.current);
   }, []);
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
   // Keys act while the focus is in the diff, so a dialog opened over it keeps its own Escape.
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape" && !e.defaultPrevented) {
@@ -209,9 +213,14 @@ export function DiffViewer({
     </ul>
   );
 
-  const copy = (value: string, done: string) =>
+  const copy = (value: string, done: string, button: string) =>
     void copyText(value)
-      .then(() => notify(done))
+      .then(() => {
+        notify(done);
+        setCopiedButton(button);
+        window.clearTimeout(copyTimer.current);
+        copyTimer.current = window.setTimeout(() => setCopiedButton(""), 1400);
+      })
       .catch(() => notify(t("Couldn't copy."), true));
 
   // Every file head carries the switch; it changes all files and keeps the clicked one in place.
@@ -245,7 +254,7 @@ export function DiffViewer({
             <h3>{t("Files")}</h3>
             <span className="section-count">{files.length}</span>
           </div>
-          <label className="diff-filter">
+          <label className="notes-search">
             <Icon name="search" size={13} />
             <input
               type="text"
@@ -267,9 +276,9 @@ export function DiffViewer({
           {renderLevel(tree, 0)}
         </div>
         <footer className="diff-files-foot">
-          <kbd>⌥</kbd>
-          <kbd>↑</kbd>
-          <kbd>↓</kbd>
+          {keycaps(["alt", "up", "down"]).map((key) => (
+            <kbd key={key}>{key}</kbd>
+          ))}
           <span>{t("switch files")}</span>
         </footer>
       </nav>
@@ -286,11 +295,16 @@ export function DiffViewer({
             {commit && (
               <button
                 type="button"
-                className="button diff-hash"
+                className="button small diff-hash"
                 aria-label={t("Copy hash {0}", [commit.shortId])}
-                onClick={() => copy(commit.id, t("Hash copied."))}
+                onClick={() =>
+                  copy(commit.id, t("Hash copied."), `hash:${commit.id}`)
+                }
               >
-                <Icon name="copy" size={12} />
+                <CopyIcon
+                  copied={copiedButton === `hash:${commit.id}`}
+                  size={12}
+                />
                 {commit.shortId}
               </button>
             )}
@@ -338,7 +352,10 @@ export function DiffViewer({
               root={mainRef}
               onToggle={() => toggle(i)}
               onLayout={(next) => switchLayout(next, i)}
-              onCopy={() => copy(file.path, t("Path copied."))}
+              copied={copiedButton === `path:${file.path}`}
+              onCopy={() =>
+                copy(file.path, t("Path copied."), `path:${file.path}`)
+              }
             />
           ))}
         </div>
