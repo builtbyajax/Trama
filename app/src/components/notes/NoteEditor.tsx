@@ -16,6 +16,7 @@ import {
 import type { DocumentFile } from "../../lib/types";
 import { NoteTools } from "./NoteTools";
 import { store } from "../../lib/storage";
+import { shortcutLabel } from "../../lib/shortcuts";
 import { dualKey, followKey } from "./noteStorage";
 import type { SaveState } from "./useNoteFile";
 import { t } from "../../lib/i18n";
@@ -344,21 +345,9 @@ export function NoteEditor({
                 "data-tooltip": t("Side by side"),
               } as ButtonHTMLAttributes<HTMLButtonElement>,
             },
-            {
-              value: "preview",
-              label: <Icon name="eye" size={14} />,
-              props: {
-                "aria-label": t("Preview|note"),
-                "data-tooltip": t("Preview|note"),
-              } as ButtonHTMLAttributes<HTMLButtonElement>,
-            },
           ]}
           value={dual ? "split" : "source"}
           onChange={(value) => {
-            if (value === "preview") {
-              onDone();
-              return;
-            }
             const next = value === "split";
             onDual(next);
             store(dualKey, next ? "on" : "off");
@@ -370,7 +359,7 @@ export function NoteEditor({
           onClick={onDone}
         >
           {t("Complete")}
-          <kbd className="button-kbd">{t("esc")}</kbd>
+          <kbd className="button-kbd">{shortcutLabel(["escape"])}</kbd>
         </button>
       </div>
       <div className={`note-edit-body ${dual ? "dual" : ""}`}>

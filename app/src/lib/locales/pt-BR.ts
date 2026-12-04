@@ -81,7 +81,6 @@ export const ptBR = {
   "Your approval": "Sua aprovação",
   Release: "Lançamento",
   Delivered: "Entregue",
-  "Preview|note": "Prévia",
   "Delivered|tasks": "Entregues",
   "Agent working on 1 task": "Agente trabalhando em 1 tarefa",
   "Enter the current goal": "Entrar no objetivo atual",
