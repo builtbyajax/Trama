@@ -15,17 +15,22 @@ import { t } from "../../lib/i18n";
 export function ProjectNotesSetup({
   project,
   onSaved,
+  notify,
 }: {
   project: Project;
   onSaved: () => void;
+  notify: (message: string, error?: boolean) => void;
 }) {
   const [path, setPath] = useState("");
-  const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  async function use(folder: string) {
+  async function selectFolder(typedPath?: string) {
+    if (busy) return;
     setBusy(true);
-    setError("");
     try {
+      const folder =
+        typedPath ??
+        (await chooseDirectory(t("Notes folder for {0}", [project.name])));
+      if (!folder) return;
       await saveProject(
         project.name,
         project.repositoryPath,
@@ -35,19 +40,9 @@ export function ProjectNotesSetup({
       );
       onSaved();
     } catch (e) {
-      setError(errorMessage(e));
+      notify(errorMessage(e), true);
     } finally {
       setBusy(false);
-    }
-  }
-  async function choose() {
-    try {
-      const chosen = await chooseDirectory(
-        t("Notes folder for {0}", [project.name]),
-      );
-      if (chosen) await use(chosen);
-    } catch (e) {
-      setError(errorMessage(e));
     }
   }
   return (
@@ -65,7 +60,7 @@ export function ProjectNotesSetup({
         className="input-row"
         onSubmit={(event: FormEvent) => {
           event.preventDefault();
-          if (path.trim()) void use(path.trim());
+          if (path.trim()) void selectFolder(path.trim());
         }}
       >
         <input
@@ -79,7 +74,7 @@ export function ProjectNotesSetup({
           type="button"
           className="button primary"
           disabled={busy}
-          onClick={() => void choose()}
+          onClick={() => void selectFolder()}
         >
           <Icon name="folder" size={14} />
           {t("Choose…")}
@@ -90,11 +85,6 @@ export function ProjectNotesSetup({
           ? t("Choose in Finder, or type the path and press ↩.")
           : t("Choose in Explorer, or type the path and press Enter.")}
       </p>
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
     </div>
   );
 }

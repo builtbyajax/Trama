@@ -1066,6 +1066,7 @@ export function App() {
                     <ProjectNotesSetup
                       project={project}
                       onSaved={() => void refresh()}
+                      notify={notify}
                     />
                   )
                 ) : project ? (
