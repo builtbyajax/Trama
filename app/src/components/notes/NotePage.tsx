@@ -1,6 +1,8 @@
 import { useOverlayExit } from "../../hooks/useOverlayExit";
 import {
   useCallback,
+  useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -24,50 +26,86 @@ import { Markdown, type NoteContext } from "../Markdown";
 import type { Rect } from "./textSearch";
 import { locale, t } from "../../lib/i18n";
 
-function Properties({ properties }: { properties: [string, string[]][] }) {
+function Properties({
+  properties,
+  align = "center",
+}: {
+  properties: [string, string[]][];
+  align?: "start" | "center";
+}) {
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(panel);
   const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const { style, container } = usePopover(open, trigger, panel, close, {
+    minWidth: 272,
+    maxHeight: 280,
+    align,
+  });
+  useLayoutEffect(() => {
+    if (open && container) panel.current?.focus({ preventScroll: true });
+  }, [open, container]);
+
   if (!properties.length) return null;
+  const label = t("Properties");
   return (
-    <div className={`note-props ${open ? "open" : ""}`}>
+    <>
       <button
+        ref={trigger}
         type="button"
         aria-expanded={open}
-        className="note-props-head"
+        aria-controls={open ? id : undefined}
+        className={`note-task note-props-trigger ${open ? "active" : ""}`}
         onClick={() => setOpen(!open)}
       >
-        <Icon name="chevronRight" size={12} />
-        {t("Properties")}
-        {!open && (
-          <span className="note-props-summary">
-            {properties.slice(0, 4).map(([key, values]) => (
-              <span key={key} className="pill" title={key}>
-                {values.join(", ") || key}
-              </span>
-            ))}
-          </span>
-        )}
+        <Icon name="list" size={12} />
+        {label}
       </button>
-      {open && (
-        <dl>
-          {properties.map(([key, values]) => (
-            <div key={key}>
-              <dt>{key}</dt>
-              <dd>
-                {values.length ? (
-                  values.map((v, i) => (
-                    <span key={i} className="pill">
-                      {v}
-                    </span>
-                  ))
-                ) : (
-                  <span className="muted">{t("empty")}</span>
-                )}
-              </dd>
-            </div>
-          ))}
-        </dl>
-      )}
-    </div>
+      {open &&
+        container &&
+        createPortal(
+          <div
+            ref={overlayRef}
+            id={id}
+            role="region"
+            aria-label={label}
+            tabIndex={0}
+            className="popover-list note-props"
+            style={style}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" && event.key !== "Tab") return;
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+              }
+              trigger.current?.focus({ preventScroll: true });
+              close();
+            }}
+          >
+            <dl>
+              {properties.map(([key, values]) => (
+                <div key={key}>
+                  <dt>{key}</dt>
+                  <dd>
+                    {values.length ? (
+                      values.map((value, index) => (
+                        <span key={index} className="pill">
+                          {value}
+                        </span>
+                      ))
+                    ) : (
+                      <span className="muted">{t("empty")}</span>
+                    )}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>,
+          container,
+        )}
+    </>
   );
 }
 
@@ -226,6 +264,7 @@ export function NotePage({
           <span>
             {t("Edited")} {ago(file.modified)}
           </span>
+          <Properties key={file.path} properties={doc.properties} />
           {attachedTo.length > inlineTasks ? (
             <AttachedTasks tasks={attachedTo} onOpenTask={onOpenTask} />
           ) : (
@@ -245,7 +284,15 @@ export function NotePage({
           )}
         </div>
       )}
-      <Properties key={file.path} properties={doc.properties} />
+      {editing && doc.properties.length > 0 && (
+        <div className="note-where">
+          <Properties
+            key={file.path}
+            properties={doc.properties}
+            align="start"
+          />
+        </div>
+      )}
       <Markdown doc={doc} context={context} />
       {!doc.blocks.length && (
         <p className="note-empty">
