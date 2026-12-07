@@ -6,6 +6,7 @@ import {
 import {
   addTransitionType,
   startTransition,
+  ViewTransition,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -254,6 +255,9 @@ export function App() {
     destination.kind === "project"
       ? data?.projects.find((p) => p.id === destination.id)
       : undefined;
+  const openProjectId = project?.id;
+  const previousProjectId = useRef(openProjectId);
+  const projectContent = useRef<HTMLDivElement>(null);
   const boardView: BoardView =
     project && boardViews[project.id] === "list" ? "list" : "kanban";
   const setBoardView = (view: BoardView | ((view: BoardView) => BoardView)) => {
@@ -624,6 +628,40 @@ export function App() {
     if (mode === "project" && target?.mode === mode)
       revealBoardPreview(target.id);
   }, [mode]);
+  useLayoutEffect(() => {
+    const previous = previousProjectId.current;
+    const content = projectContent.current;
+    previousProjectId.current = openProjectId;
+    if (
+      !previous ||
+      !openProjectId ||
+      previous === openProjectId ||
+      !content ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
+
+    const blocks = content.querySelectorAll(
+      ".project-page > .page-inner > :not(.project-goals), .project-goals > *",
+    );
+    const animations = blocks.length
+      ? Array.from(blocks, (block, index) =>
+          block.animate(
+            [
+              { opacity: 0, translate: "0 8px" },
+              { opacity: 1, translate: "0 0" },
+            ],
+            {
+              duration: 210,
+              delay: index * 90,
+              easing: "ease-out",
+              fill: "backwards",
+            },
+          ),
+        )
+      : [content.animate([{ opacity: 0 }, { opacity: 1 }], 210)];
+    return () => animations.forEach((animation) => animation.cancel());
+  }, [openProjectId, mode]);
   useEffect(() => {
     if (mode !== "board" || destination.kind !== "project") return;
     const id = filters[destination.id]?.goal;
@@ -1136,231 +1174,236 @@ export function App() {
                   onManageCategories={() => setCategoriesOpen(true)}
                 />
               )}
-              <div className="content">
-                {project && mode === "notes" ? (
-                  project.documentsFolder ? (
-                    <NotesView
-                      key={`${project.id}:${project.documentsFolder}`}
-                      projectId={project.id}
-                      root={project.documentsFolder}
-                      documents={data.documents.filter((d) =>
-                        data.tasks.some(
-                          (t) =>
-                            t.id === d.taskId && t.projectId === project.id,
-                        ),
-                      )}
-                      tasks={data.tasks}
-                      revision={revision}
-                      openRequest={noteRequest}
-                      listHost={notesAside ? notesHost : undefined}
-                      treeHidden={notesTreeHidden}
-                      onTreeHidden={hideNotesTree}
-                      treePeek={peek}
-                      onTreeHover={showPeek}
-                      onTreeLeave={hidePeek}
-                      onTreePeekEnd={endPeek}
-                      onOpenTask={openTask}
-                      onChanged={() => void refresh()}
-                      notify={notify}
-                    />
-                  ) : (
-                    <ProjectNotesSetup
-                      project={project}
-                      onSaved={() => void refresh()}
-                      notify={notify}
-                    />
-                  )
-                ) : project ? (
-                  mode === "project" ? (
-                    <ProjectPage
-                      tasks={boardTasks}
-                      goals={projectGoals}
-                      stages={projectStages}
-                      boardView={boardView}
-                      names={boardTasks.flatMap((task) => task.area ?? [])}
-                      onOpenTask={openTask}
-                      onSendTask={(task) => assignTask(task, "agent")}
-                      onOpenGoal={enterGoal}
-                      onOpenStatus={openProjectStatus}
-                      onNewGoal={newGoal}
-                      onEditGoal={(goal) =>
-                        setGoalComposer({ projectId: project.id, goal })
-                      }
-                      onCompleteGoal={setGoalComplete}
-                      onReopenGoal={reopenGoal}
-                      onDeleteGoal={setGoalDelete}
-                      onArchive={() => navigate({ kind: "archive" })}
-                    />
-                  ) : mode === "board" ? (
-                    <GoalBoardTransition goalId={goalBoardId}>
-                      <div className="goal-board-surface">
-                        {recapGoal ? (
-                          <GoalRecap
-                            goal={recapGoal}
-                            tasks={concludedTasks}
-                            filter={filter}
-                            onOpen={openTask}
-                            onArchive={() => navigate({ kind: "archive" })}
-                            onFilter={changeFilter}
-                          />
-                        ) : boardView === "list" ? (
-                          <BoardList
-                            controlsHost={listControlsHost}
-                            key={project.id}
-                            projectId={project.id}
-                            stages={projectStages}
-                            activeGoal={activeGoal ?? undefined}
-                            allAreaNames={boardTasks.flatMap(
-                              (task) => task.area ?? [],
-                            )}
-                            tasks={visibleTasks}
-                            goals={projectGoals}
-                            landedId={landedId}
-                            selectedId={selectedTask?.id}
-                            menuId={taskMenu?.task.id}
-                            onMenu={setTaskMenu}
-                            onOpen={openTask}
-                          />
-                        ) : (
-                          <Board
-                            key={project.id}
-                            allAreaNames={boardTasks.flatMap(
-                              (task) => task.area ?? [],
-                            )}
-                            matches={matches}
-                            projectId={project.id}
-                            tasks={scopeTasks}
-                            stages={projectStages}
-                            branches={branches}
-                            goals={activeGoal ? [] : projectGoals}
-                            landedId={landedId}
-                            selectedId={selectedTask?.id}
-                            menuId={taskMenu?.task.id}
-                            onMenu={setTaskMenu}
-                            onMove={moveBoardTask}
-                            onOpen={openTask}
-                            concluded={concludedTasks}
-                            onArchive={() => navigate({ kind: "archive" })}
-                            onColumnMenu={(stage, trigger) =>
-                              setStageTool((current) =>
-                                (current?.kind === "menu" ||
-                                  current?.kind === "status") &&
-                                current.stage.id === stage.id
-                                  ? null
-                                  : { kind: "menu", stage, trigger },
-                              )
-                            }
-                            columnMenuId={
-                              stageTool?.kind === "menu" ||
-                              stageTool?.kind === "status"
-                                ? stageTool.stage.id
-                                : null
-                            }
-                            onNewTask={() => newTask()}
-                            onEditFlow={() => setStageTool({ kind: "flow" })}
-                          />
+              <ViewTransition
+                default="none"
+                update={{ "project-switch": "project-switch", default: "none" }}
+              >
+                <div className="content" ref={projectContent}>
+                  {project && mode === "notes" ? (
+                    project.documentsFolder ? (
+                      <NotesView
+                        key={`${project.id}:${project.documentsFolder}`}
+                        projectId={project.id}
+                        root={project.documentsFolder}
+                        documents={data.documents.filter((d) =>
+                          data.tasks.some(
+                            (t) =>
+                              t.id === d.taskId && t.projectId === project.id,
+                          ),
                         )}
-                      </div>
-                    </GoalBoardTransition>
-                  ) : mode === "git" ? (
-                    <GitProject
-                      key={project.id}
-                      project={project}
+                        tasks={data.tasks}
+                        revision={revision}
+                        openRequest={noteRequest}
+                        listHost={notesAside ? notesHost : undefined}
+                        treeHidden={notesTreeHidden}
+                        onTreeHidden={hideNotesTree}
+                        treePeek={peek}
+                        onTreeHover={showPeek}
+                        onTreeLeave={hidePeek}
+                        onTreePeekEnd={endPeek}
+                        onOpenTask={openTask}
+                        onChanged={() => void refresh()}
+                        notify={notify}
+                      />
+                    ) : (
+                      <ProjectNotesSetup
+                        project={project}
+                        onSaved={() => void refresh()}
+                        notify={notify}
+                      />
+                    )
+                  ) : project ? (
+                    mode === "project" ? (
+                      <ProjectPage
+                        tasks={boardTasks}
+                        goals={projectGoals}
+                        stages={projectStages}
+                        boardView={boardView}
+                        names={boardTasks.flatMap((task) => task.area ?? [])}
+                        onOpenTask={openTask}
+                        onSendTask={(task) => assignTask(task, "agent")}
+                        onOpenGoal={enterGoal}
+                        onOpenStatus={openProjectStatus}
+                        onNewGoal={newGoal}
+                        onEditGoal={(goal) =>
+                          setGoalComposer({ projectId: project.id, goal })
+                        }
+                        onCompleteGoal={setGoalComplete}
+                        onReopenGoal={reopenGoal}
+                        onDeleteGoal={setGoalDelete}
+                        onArchive={() => navigate({ kind: "archive" })}
+                      />
+                    ) : mode === "board" ? (
+                      <GoalBoardTransition goalId={goalBoardId}>
+                        <div className="goal-board-surface">
+                          {recapGoal ? (
+                            <GoalRecap
+                              goal={recapGoal}
+                              tasks={concludedTasks}
+                              filter={filter}
+                              onOpen={openTask}
+                              onArchive={() => navigate({ kind: "archive" })}
+                              onFilter={changeFilter}
+                            />
+                          ) : boardView === "list" ? (
+                            <BoardList
+                              controlsHost={listControlsHost}
+                              key={project.id}
+                              projectId={project.id}
+                              stages={projectStages}
+                              activeGoal={activeGoal ?? undefined}
+                              allAreaNames={boardTasks.flatMap(
+                                (task) => task.area ?? [],
+                              )}
+                              tasks={visibleTasks}
+                              goals={projectGoals}
+                              landedId={landedId}
+                              selectedId={selectedTask?.id}
+                              menuId={taskMenu?.task.id}
+                              onMenu={setTaskMenu}
+                              onOpen={openTask}
+                            />
+                          ) : (
+                            <Board
+                              key={project.id}
+                              allAreaNames={boardTasks.flatMap(
+                                (task) => task.area ?? [],
+                              )}
+                              matches={matches}
+                              projectId={project.id}
+                              tasks={scopeTasks}
+                              stages={projectStages}
+                              branches={branches}
+                              goals={activeGoal ? [] : projectGoals}
+                              landedId={landedId}
+                              selectedId={selectedTask?.id}
+                              menuId={taskMenu?.task.id}
+                              onMenu={setTaskMenu}
+                              onMove={moveBoardTask}
+                              onOpen={openTask}
+                              concluded={concludedTasks}
+                              onArchive={() => navigate({ kind: "archive" })}
+                              onColumnMenu={(stage, trigger) =>
+                                setStageTool((current) =>
+                                  (current?.kind === "menu" ||
+                                    current?.kind === "status") &&
+                                  current.stage.id === stage.id
+                                    ? null
+                                    : { kind: "menu", stage, trigger },
+                                )
+                              }
+                              columnMenuId={
+                                stageTool?.kind === "menu" ||
+                                stageTool?.kind === "status"
+                                  ? stageTool.stage.id
+                                  : null
+                              }
+                              onNewTask={() => newTask()}
+                              onEditFlow={() => setStageTool({ kind: "flow" })}
+                            />
+                          )}
+                        </div>
+                      </GoalBoardTransition>
+                    ) : mode === "git" ? (
+                      <GitProject
+                        key={project.id}
+                        project={project}
+                        tasks={data.tasks}
+                        revision={revision}
+                        focus={gitFocus}
+                        listHost={historyAside ? historyHost : undefined}
+                        listHidden={historyHidden}
+                        diffOpen={diffTitle !== null}
+                        diffFilesHidden={diffFilesHidden}
+                        onDiff={setDiffTitle}
+                        notify={notify}
+                        onEditProject={() => setProjectComposer({ project })}
+                        onOpenTask={openTask}
+                        onRefresh={() => void refresh()}
+                      />
+                    ) : null
+                  ) : destination.kind === "archive" ? (
+                    <ArchivePage
                       tasks={data.tasks}
-                      revision={revision}
-                      focus={gitFocus}
-                      listHost={historyAside ? historyHost : undefined}
-                      listHidden={historyHidden}
-                      diffOpen={diffTitle !== null}
-                      diffFilesHidden={diffFilesHidden}
-                      onDiff={setDiffTitle}
-                      notify={notify}
-                      onEditProject={() => setProjectComposer({ project })}
-                      onOpenTask={openTask}
-                      onRefresh={() => void refresh()}
+                      goals={data.goals}
+                      projects={data.projects}
+                      view={archiveView}
+                      onView={(patch) =>
+                        setArchiveView((v) => ({ ...v, ...patch }))
+                      }
+                      selectedId={selectedTask?.id}
+                      menuId={taskMenu?.task.id}
+                      onMenu={setTaskMenu}
+                      onOpen={openTask}
                     />
-                  ) : null
-                ) : destination.kind === "archive" ? (
-                  <ArchivePage
-                    tasks={data.tasks}
-                    goals={data.goals}
-                    projects={data.projects}
-                    view={archiveView}
-                    onView={(patch) =>
-                      setArchiveView((v) => ({ ...v, ...patch }))
-                    }
-                    selectedId={selectedTask?.id}
-                    menuId={taskMenu?.task.id}
-                    onMenu={setTaskMenu}
-                    onOpen={openTask}
-                  />
-                ) : destination.kind === "agents" ? (
-                  <AgentsPage
-                    profiles={data.agentProfiles}
-                    tasks={data.tasks}
-                    projects={data.projects}
-                    highlight={destination.id}
-                    onOpen={openTask}
-                    onChanged={() => void refresh()}
-                    onSetup={() =>
-                      navigate({ kind: "preferences", section: "agent" })
-                    }
-                    onPick={(id) =>
-                      setPlace({ destination: { kind: "agents", id }, mode })
-                    }
-                    notify={notify}
-                  />
-                ) : destination.kind === "notes" ? (
-                  <Vaults
-                    projects={data.projects}
-                    tasks={data.tasks}
-                    documents={data.documents}
-                    revision={revision}
-                    onOpen={openNote}
-                  />
-                ) : destination.kind === "preferences" ? (
-                  <Preferences
-                    section={destination.section ?? "general"}
-                    data={data}
-                    workspaces={workspaces.list}
-                    onEditWorkspace={(workspace) =>
-                      workspaces.setComposer({ workspace })
-                    }
-                    onLeaveWorkspace={(workspace, mode) =>
-                      setWorkspaceLeave({ workspace, mode })
-                    }
-                    notify={notify}
-                    cardFields={cardFields}
-                    onCardFields={setCardFields}
-                    onEdit={(project) => setProjectComposer({ project })}
-                    onAddProject={() => setProjectComposer({})}
-                    updater={updater}
-                  />
-                ) : data.projects.length === 0 ? (
-                  <div className="empty-state">
-                    <BrandMark size={44} />
-                    <strong>{t("No projects yet")}</strong>
-                    <p>
-                      {t(
-                        "Each project has its own task queue and, if you want, a Git repository to look into.",
-                      )}
-                    </p>
-                    <button
-                      className="button primary"
-                      onClick={() => setProjectComposer({})}
-                    >
-                      {t("Add project")}
-                    </button>
-                  </div>
-                ) : (
-                  <Overview
-                    projects={data.projects}
-                    tasks={data.tasks}
-                    onOpenProject={(id) => navigate({ kind: "project", id })}
-                    onOpenTask={openTask}
-                  />
-                )}
-              </div>
+                  ) : destination.kind === "agents" ? (
+                    <AgentsPage
+                      profiles={data.agentProfiles}
+                      tasks={data.tasks}
+                      projects={data.projects}
+                      highlight={destination.id}
+                      onOpen={openTask}
+                      onChanged={() => void refresh()}
+                      onSetup={() =>
+                        navigate({ kind: "preferences", section: "agent" })
+                      }
+                      onPick={(id) =>
+                        setPlace({ destination: { kind: "agents", id }, mode })
+                      }
+                      notify={notify}
+                    />
+                  ) : destination.kind === "notes" ? (
+                    <Vaults
+                      projects={data.projects}
+                      tasks={data.tasks}
+                      documents={data.documents}
+                      revision={revision}
+                      onOpen={openNote}
+                    />
+                  ) : destination.kind === "preferences" ? (
+                    <Preferences
+                      section={destination.section ?? "general"}
+                      data={data}
+                      workspaces={workspaces.list}
+                      onEditWorkspace={(workspace) =>
+                        workspaces.setComposer({ workspace })
+                      }
+                      onLeaveWorkspace={(workspace, mode) =>
+                        setWorkspaceLeave({ workspace, mode })
+                      }
+                      notify={notify}
+                      cardFields={cardFields}
+                      onCardFields={setCardFields}
+                      onEdit={(project) => setProjectComposer({ project })}
+                      onAddProject={() => setProjectComposer({})}
+                      updater={updater}
+                    />
+                  ) : data.projects.length === 0 ? (
+                    <div className="empty-state">
+                      <BrandMark size={44} />
+                      <strong>{t("No projects yet")}</strong>
+                      <p>
+                        {t(
+                          "Each project has its own task queue and, if you want, a Git repository to look into.",
+                        )}
+                      </p>
+                      <button
+                        className="button primary"
+                        onClick={() => setProjectComposer({})}
+                      >
+                        {t("Add project")}
+                      </button>
+                    </div>
+                  ) : (
+                    <Overview
+                      projects={data.projects}
+                      tasks={data.tasks}
+                      onOpenProject={(id) => navigate({ kind: "project", id })}
+                      onOpenTask={openTask}
+                    />
+                  )}
+                </div>
+              </ViewTransition>
             </div>
             {selectedTask && (
               <TaskSheet

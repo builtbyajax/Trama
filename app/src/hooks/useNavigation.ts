@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { addTransitionType, startTransition, useState } from "react";
 import type { ProjectMode } from "../components/BoardFilters";
 import type { Destination } from "../components/Sidebar";
 
@@ -22,11 +22,24 @@ export function useNavigation(leave: () => boolean, arrived: () => void) {
     back: [],
     forward: [],
   });
+  function open(target: Place) {
+    if (
+      place.destination.kind === "project" &&
+      target.destination.kind === "project" &&
+      place.destination.id !== target.destination.id &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      startTransition(() => {
+        addTransitionType("project-switch");
+        setPlace(target);
+      });
+    } else setPlace(target);
+  }
   /** Moves to `target`, keeping the place left behind for Back. */
   const visit = (target: Place) => {
     if (samePlace(target, place)) return;
     setHistory((h) => ({ back: [...h.back.slice(-49), place], forward: [] }));
-    setPlace(target);
+    open(target);
   };
   function go(next: Place) {
     if (!leave()) return;
@@ -42,7 +55,7 @@ export function useNavigation(leave: () => boolean, arrived: () => void) {
       forward: [place, ...h.forward],
     }));
     arrived();
-    setPlace(previous);
+    open(previous);
   }
   function forward() {
     const next = history.forward[0];
@@ -52,7 +65,7 @@ export function useNavigation(leave: () => boolean, arrived: () => void) {
       forward: h.forward.slice(1),
     }));
     arrived();
-    setPlace(next);
+    open(next);
   }
   /** Drops a deleted project from the history and leaves it if it is open. */
   function forget(projectId: string) {

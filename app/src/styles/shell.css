@@ -617,6 +617,30 @@ body.resizing-sidebar {
   display: flex;
   flex-direction: column;
 }
+html:active-view-transition-type(project-switch)::view-transition-old(root) {
+  display: none;
+}
+html:active-view-transition-type(project-switch)::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-group(.project-switch) {
+  animation-duration: 140ms;
+}
+::view-transition-old(.project-switch) {
+  z-index: 1;
+  background: var(--bg-canvas);
+  mix-blend-mode: normal;
+  animation: 140ms ease-out both project-switch-away;
+}
+::view-transition-new(.project-switch) {
+  mix-blend-mode: normal;
+  animation: none;
+}
+@keyframes project-switch-away {
+  to {
+    opacity: 0;
+  }
+}
 /* Project tabs are centered in the window bar, formats and search stay right. */
 .topbar.has-project-pages {
   position: relative;
