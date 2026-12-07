@@ -436,6 +436,93 @@ async function drag(
   await page.mouse.up();
 }
 
+test("card drags scroll past the board edges and keep the viewport on release", async ({
+  page,
+  request,
+}) => {
+  await command(request, "create_workspace", { name: `Drag ${Date.now()}` });
+  const project = await command<{ id: string }>(request, "save_project", {
+    projectId: null,
+    name: "Wide Board",
+    repositoryPath: null,
+    color: 0,
+    documentsFolder: null,
+  });
+  for (const name of ["Review A", "Review B", "Review C", "Review D"])
+    await command(request, "save_flow_stage", {
+      projectId: project.id,
+      stageId: null,
+      name,
+      status: "review",
+    });
+  const category = (await command<Snapshot>(request, "load_snapshot"))
+    .categories[0].name;
+  await command(request, "save_task", {
+    taskId: null,
+    input: {
+      projectId: project.id,
+      title: "Scroll with me",
+      details: "",
+      category,
+      assignee: "user",
+      status: "todo",
+      goalId: null,
+    },
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Wide Board/ }).click();
+  await openBoard(page);
+
+  const board = page.getByRole("main").locator(".board");
+  const scrollLeft = () => board.evaluate((node) => node.scrollLeft);
+  const bounds = (await board.boundingBox())!;
+  const card = board
+    .locator(".card[data-task-id]")
+    .filter({ hasText: "Scroll with me" });
+  const source = (await card.boundingBox())!;
+  const y = source.y + source.height / 2;
+  const outsideRight = bounds.x + bounds.width + 2;
+  async function scrollPastRight() {
+    await board.evaluate((node) => {
+      node.scrollLeft = 0;
+    });
+    await page.mouse.move(source.x + source.width / 2, y);
+    await page.mouse.down();
+    await page.mouse.move(outsideRight, y, { steps: 8 });
+    await expect.poll(scrollLeft).toBeGreaterThan(source.x + source.width);
+  }
+
+  await scrollPastRight();
+  await page.mouse.up();
+  await expect(page.locator(".drag-overlay")).toHaveCount(0);
+  await expect(card).toHaveCount(1);
+  await expect.poll(scrollLeft).toBeGreaterThan(source.x + source.width);
+
+  await scrollPastRight();
+  const rightPosition = await scrollLeft();
+  await page.mouse.move(bounds.x - 2, y);
+  await expect.poll(scrollLeft).toBeLessThan(rightPosition - 100);
+  await page.mouse.move(outsideRight, y);
+  await expect
+    .poll(() =>
+      board.evaluate(
+        (node) => node.scrollWidth - node.clientWidth - node.scrollLeft,
+      ),
+    )
+    .toBeLessThan(2);
+  const target = board.getByRole("region", { name: "Review D" });
+  const destination = (await target.boundingBox())!;
+  await page.mouse.move(destination.x + destination.width / 2, y);
+  await expect(target.locator(".drop-slot")).toHaveCount(1);
+  const landingPosition = await scrollLeft();
+  await page.mouse.up();
+  await expect(page.locator(".drag-overlay")).toHaveCount(0);
+  await expect(target.locator(".card[data-task-id]")).toContainText(
+    "Scroll with me",
+  );
+  await expect.poll(scrollLeft).toBe(landingPosition);
+});
+
 test("concluding from the board and the list, and reopening from the Archive", async ({
   page,
   request,

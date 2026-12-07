@@ -91,14 +91,6 @@ interface Drop {
   index: number;
 }
 
-// Only the pointer chooses a destination; outside the columns the card returns home.
-// The bar to conclude takes priority when the pointer is actually inside it.
-const collision: CollisionDetection = (args) => {
-  const hits = pointerWithin(args);
-  const done = hits.find((hit) => hit.id === "done");
-  if (done) return [done];
-  return hits;
-};
 // A card let go outside any column flies back upright into its outline, which it then replaces
 // at once: no tilt left at the end, no fade in after it, no jump. The end is measured from where
 // both cards really are, since dnd-kit's own measure can be a few pixels off and the card would
@@ -181,6 +173,7 @@ export function Board({
   const [drop, setDrop] = useState<Drop | null>(null);
   // Set when a drop changes the card's place: the overlay must vanish instead of flying back.
   const [landing, setLanding] = useState(false);
+  const [sourceOffscreen, setSourceOffscreen] = useState(false);
   const [waitingMove, setWaitingMove] = useState(false);
   const box = useRef<SVGSVGElement>(null);
   const zone = useRef<HTMLDivElement>(null);
@@ -200,6 +193,16 @@ export function Board({
     sameColumn: boolean;
   } | null>(null);
   const board = useRef<HTMLDivElement>(null);
+  const collision: CollisionDetection = (args) => {
+    const bounds = board.current?.getBoundingClientRect();
+    const point = args.pointerCoordinates;
+    // Columns beyond the board's visible edge can still report a hit while scrolling.
+    if (bounds && point && (point.x < bounds.left || point.x >= bounds.right))
+      return [];
+    const hits = pointerWithin(args);
+    const done = hits.find((hit) => hit.id === "done");
+    return done ? [done] : hits;
+  };
   const landingTarget = useRef<DOMRect | null>(null);
   const flyingCard = useRef<string | null>(null);
   const releasedTask = useRef<Task | null>(null);
@@ -380,10 +383,8 @@ export function Board({
         const right = rect.right - point.x;
         const pace = (gap: number) =>
           Math.ceil((Math.min(reach, reach - gap) / reach) * 28);
-        if (withinColumns && left >= 0 && left < reach)
-          node.scrollLeft -= pace(left);
-        else if (withinColumns && right >= 0 && right < reach)
-          node.scrollLeft += pace(right);
+        if (withinColumns && left < reach) node.scrollLeft -= pace(left);
+        else if (withinColumns && right < reach) node.scrollLeft += pace(right);
       }
       const id = dropRef.current?.columnId;
       const body = id ? bodies.current.get(id) : undefined;
@@ -456,6 +457,23 @@ export function Board({
     locate((event.over?.id as string | undefined) ?? null);
   }
   function finish() {
+    const viewport = board.current?.getBoundingClientRect();
+    const source =
+      drag &&
+      board.current
+        ?.querySelector(`[data-task-id="${CSS.escape(drag.task.id)}"]`)
+        ?.getBoundingClientRect();
+    // dnd-kit scrolls the source into view before running a drop animation.
+    setSourceOffscreen(
+      Boolean(
+        viewport &&
+        source &&
+        (source.right <= viewport.left ||
+          source.left >= viewport.right ||
+          source.bottom <= viewport.top ||
+          source.top >= viewport.bottom),
+      ),
+    );
     setDrag(null);
     setDropTo(null);
     pointer.current = null;
@@ -551,6 +569,7 @@ export function Board({
               releasedTask.current = null;
               keyboard.cancel();
               setLanding(false);
+              setSourceOffscreen(false);
               const task =
                 tasks.find((item) => item.id === active.id) ??
                 concluded?.find((item) => item.id === active.id);
@@ -700,7 +719,7 @@ export function Board({
               // Keep the origin colour until the card enters another column.
               style={laneOf(drop?.status ?? drag?.task.status)}
               dropAnimation={
-                reduceMotion
+                reduceMotion || sourceOffscreen
                   ? null
                   : landing
                     ? landingTarget.current
