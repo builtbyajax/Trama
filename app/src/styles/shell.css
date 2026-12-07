@@ -795,7 +795,7 @@ body.resizing-sidebar {
   top: auto;
   bottom: -14px;
   right: 50%;
-  padding: 3px;
+  padding-inline: 4px;
   transform: translateX(50%);
 }
 .topbar .forward-button .key-hint {
@@ -1569,9 +1569,6 @@ body.resizing-sidebar {
   align-items: center;
   gap: 4px;
   min-width: 0;
-}
-.topbar-leading {
-  overflow: hidden;
 }
 .topbar-leading > button {
   flex: none;
