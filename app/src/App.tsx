@@ -4,7 +4,10 @@ import {
   type CardFields,
 } from "./lib/taskCards";
 import {
+  addTransitionType,
+  startTransition,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -49,7 +52,8 @@ import {
 import { AgentsPage } from "./components/AgentsPage";
 import { BoardList } from "./components/BoardList";
 import { ProjectPage } from "./components/ProjectPage";
-import { overviewGoals, openOverviewGoals } from "./lib/versions";
+import { GoalBoardTransition } from "./components/GoalBoardTransition";
+import { goalStage, overviewGoals, openOverviewGoals } from "./lib/versions";
 import { useStoredState } from "./hooks/useStoredState";
 import { Overview } from "./components/Overview";
 import { Sidebar, projectHues, type Destination } from "./components/Sidebar";
@@ -105,6 +109,7 @@ import {
   type MenuRequest,
 } from "./components/TaskMenu";
 import { isMac, shortcutLabel, shortcuts } from "./lib/shortcuts";
+import { store, stored } from "./lib/storage";
 import {
   boardStatuses,
   byPosition,
@@ -116,10 +121,26 @@ import {
   type Goal,
   type Project,
   type Task,
+  type TaskAssignee,
   type TaskStatus,
   type Workspace,
 } from "./lib/types";
 import { t } from "./lib/i18n";
+
+const lastGoalKey = (projectId: string) =>
+  `trama.project.last-goal.${projectId}`;
+
+function revealBoardPreview(goalId: string) {
+  const frame = document.querySelector(
+    `.project-page [data-goal-board-anchor="${CSS.escape(goalId)}"]`,
+  );
+  frame?.scrollIntoView({
+    block: "nearest",
+    inline: "nearest",
+    behavior: "instant",
+  });
+  return frame !== null;
+}
 
 export function App() {
   const { toast, notify, dismiss, hold, release } = useToast();
@@ -131,6 +152,9 @@ export function App() {
       () => setGitFocus(null),
     );
   const { destination, mode } = place;
+  const goalZoom = useRef<{ id: string; mode: "project" | "board" } | null>(
+    null,
+  );
   const { snapshot, error, revision, refresh } = useSnapshot((loaded) => {
     if (loaded.projects[0])
       setPlace({
@@ -331,7 +355,37 @@ export function App() {
   }
   function setProjectMode(next: ProjectMode) {
     if (reading) setDiffTitle(null);
-    if (project) go({ destination: place.destination, mode: next });
+    if (!project) return;
+    const destination = { destination: place.destination, mode: next };
+    if (goalZoom.current?.mode !== next) goalZoom.current = null;
+    if (
+      mode === "board" &&
+      next === "project" &&
+      goalBoardId !== null &&
+      !selectedTask
+    )
+      zoomGoal(goalBoardId, "project", () => go(destination));
+    else go(destination);
+  }
+  function zoomGoal(
+    id: string,
+    next: "project" | "board",
+    navigate: () => void,
+  ) {
+    if (goalZoom.current?.mode === next) return;
+    if (
+      matchMedia("(prefers-reduced-motion: reduce)").matches ||
+      typeof document.startViewTransition !== "function" ||
+      (next === "board" && !revealBoardPreview(id))
+    ) {
+      navigate();
+      return;
+    }
+    goalZoom.current = { id, mode: next };
+    startTransition(() => {
+      addTransitionType("goal-overview");
+      navigate();
+    });
   }
   /** Leaves the board for the project page, where the goals are. */
   function showProjectPage() {
@@ -393,6 +447,19 @@ export function App() {
       if (selectedTask) closeDetails();
     },
   });
+  function assignTask(task: Task, assignee: TaskAssignee) {
+    return editTask({ projectId: task.projectId, assignee }, task.id)
+      .then(() => refresh())
+      .then(() =>
+        notify(
+          assignee === "agent"
+            ? t("Task handed to the agent.")
+            : t("The task is now yours."),
+        ),
+      )
+      .catch((e) => notify(errorMessage(e), true));
+  }
+
   function openTask(task: Task) {
     // From the project page or the Archive the task opens over it; anywhere else, over its board.
     const onPage =
@@ -485,17 +552,7 @@ export function App() {
       )
         ? () => taskMenu && setTaskGoalMenu(taskMenu)
         : undefined,
-      onAssign: (assignee) =>
-        void editTask({ projectId: task.projectId, assignee }, task.id)
-          .then(() => refresh())
-          .then(() =>
-            notify(
-              assignee === "agent"
-                ? t("Task handed to the agent.")
-                : t("The task is now yours."),
-            ),
-          )
-          .catch((e) => notify(errorMessage(e), true)),
+      onAssign: (assignee) => void assignTask(task, assignee),
       onCopy: (value, done) =>
         void copyText(value).then(
           () => notify(done),
@@ -534,29 +591,22 @@ export function App() {
         event.preventDefault();
         event.stopImmediatePropagation();
         if (out) showProjectPage();
-        else
-          enterGoal(
-            storedFilter.goal === "*"
-              ? (overviewGoals(projectGoals).find(
-                  (goal) => goal.completedAt === null,
-                )?.id ?? "")
-              : storedFilter.goal,
-          );
+        else enterLastGoal();
       }
     };
     const wheel = (event: WheelEvent) => {
-      // Option/Alt + scroll down leaves the board for the project page. Nothing else does:
-      // plain scroll keeps scrolling the board, and Command/Control + scroll is left alone.
       if (
-        mode !== "board" ||
         !event.altKey ||
-        event.deltaY <= 0 ||
         selectedTask ||
-        document.querySelector("dialog[open]")
+        document.querySelector('dialog[open],[role="menu"]')
       )
         return;
+      const out = mode === "board" && event.deltaY > 0;
+      const into = mode === "project" && event.deltaY < 0;
+      if (!out && !into) return;
       event.preventDefault();
-      showProjectPage();
+      if (out) showProjectPage();
+      else enterLastGoal();
     };
     window.addEventListener("keydown", key, true);
     const content = document.querySelector(".content");
@@ -568,6 +618,17 @@ export function App() {
       content?.removeEventListener("wheel", wheel as EventListener);
     };
   });
+  useLayoutEffect(() => {
+    const target = goalZoom.current;
+    goalZoom.current = null;
+    if (mode === "project" && target?.mode === mode)
+      revealBoardPreview(target.id);
+  }, [mode]);
+  useEffect(() => {
+    if (mode !== "board" || destination.kind !== "project") return;
+    const id = filters[destination.id]?.goal;
+    if (id !== undefined && id !== "*") store(lastGoalKey(destination.id), id);
+  }, [destination, filters, mode]);
   if (!data)
     return (
       // The window has no top bar here, so the whole screen moves it.
@@ -628,6 +689,12 @@ export function App() {
   const matches = (t: Task) =>
     matchesFilter(t, filter, projectStages, profiles);
   const scopeTasks = projectTasks.filter(inScope);
+  const goalBoardId =
+    activeGoal && goalStage(activeGoal, boardTasks) === "started"
+      ? activeGoal.id
+      : filter.goal === "" || filter.goal === "*"
+        ? filter.goal
+        : null;
   const visibleTasks = scopeTasks.filter(matches);
   const concludedTasks = boardTasks
     .filter((t) => t.status === "done" && inScope(t) && matches(t))
@@ -665,22 +732,56 @@ export function App() {
       return;
     setFilters((v) => ({ ...v, [project.id]: { ...filter, ...patch } }));
   };
-  /** Opens the board filtered by one stage of the flow. */
-  function openStage(stageId: string) {
+  function openProjectStatus(status: TaskStatus) {
     if (!project || !closeDetails()) return;
+    if (status === "done") {
+      setArchiveView({ ...defaultArchiveView, projectId: project.id });
+      navigate({ kind: "archive" });
+      return;
+    }
+    const stages = projectStages
+      .filter((stage) => stage.status === status)
+      .map((stage) => stage.id);
     setFilters((value) => ({
       ...value,
-      [project.id]: { ...defaultFilter, stages: [stageId] },
+      [project.id]: {
+        ...defaultFilter,
+        stages: stages.length ? stages : [`status:${status}`],
+      },
     }));
     setProjectMode("board");
   }
   function enterGoal(id: string) {
     if (!project || !closeDetails()) return;
-    setFilters((value) => ({
-      ...value,
-      [project.id]: { ...filter, goal: id },
-    }));
-    setProjectMode("board");
+    const open = () => {
+      if (id === "*") store(lastGoalKey(project.id), id);
+      setFilters((value) => ({
+        ...value,
+        [project.id]: {
+          ...(id === "*" || id === "" ? defaultFilter : filter),
+          goal: id,
+        },
+      }));
+      setProjectMode("board");
+    };
+    if (mode === "project") zoomGoal(id, "board", open);
+    else open();
+  }
+  function enterLastGoal() {
+    if (!project) return;
+    const current = filter.goal === "*" ? null : filter.goal;
+    const last = stored(lastGoalKey(project.id));
+    const remembered =
+      last === "*" || last === ""
+        ? last
+        : projectGoals.find((item) => item.id === last)?.id;
+    enterGoal(
+      current ??
+        remembered ??
+        overviewGoals(projectGoals).find((item) => item.completedAt === null)
+          ?.id ??
+        (projectTasks.some((task) => task.goalId === null) ? "" : "*"),
+    );
   }
   const topbarGoal: TopbarGoal | undefined =
     project && mode === "board" && activeGoal
@@ -1078,8 +1179,10 @@ export function App() {
                       boardView={boardView}
                       names={boardTasks.flatMap((task) => task.area ?? [])}
                       onOpenTask={openTask}
+                      onSendTask={(task) => assignTask(task, "agent")}
                       onOpenGoal={enterGoal}
-                      onOpenStage={openStage}
+                      onOpenStatus={openProjectStatus}
+                      onNewGoal={newGoal}
                       onEditGoal={(goal) =>
                         setGoalComposer({ projectId: project.id, goal })
                       }
@@ -1089,72 +1192,76 @@ export function App() {
                       onArchive={() => navigate({ kind: "archive" })}
                     />
                   ) : mode === "board" ? (
-                    recapGoal ? (
-                      <GoalRecap
-                        goal={recapGoal}
-                        tasks={concludedTasks}
-                        filter={filter}
-                        onOpen={openTask}
-                        onArchive={() => navigate({ kind: "archive" })}
-                        onFilter={changeFilter}
-                      />
-                    ) : boardView === "list" ? (
-                      <BoardList
-                        controlsHost={listControlsHost}
-                        key={project.id}
-                        projectId={project.id}
-                        stages={projectStages}
-                        activeGoal={activeGoal ?? undefined}
-                        allAreaNames={boardTasks.flatMap(
-                          (task) => task.area ?? [],
+                    <GoalBoardTransition goalId={goalBoardId}>
+                      <div className="goal-board-surface">
+                        {recapGoal ? (
+                          <GoalRecap
+                            goal={recapGoal}
+                            tasks={concludedTasks}
+                            filter={filter}
+                            onOpen={openTask}
+                            onArchive={() => navigate({ kind: "archive" })}
+                            onFilter={changeFilter}
+                          />
+                        ) : boardView === "list" ? (
+                          <BoardList
+                            controlsHost={listControlsHost}
+                            key={project.id}
+                            projectId={project.id}
+                            stages={projectStages}
+                            activeGoal={activeGoal ?? undefined}
+                            allAreaNames={boardTasks.flatMap(
+                              (task) => task.area ?? [],
+                            )}
+                            tasks={visibleTasks}
+                            goals={projectGoals}
+                            landedId={landedId}
+                            selectedId={selectedTask?.id}
+                            menuId={taskMenu?.task.id}
+                            onMenu={setTaskMenu}
+                            onOpen={openTask}
+                          />
+                        ) : (
+                          <Board
+                            key={project.id}
+                            allAreaNames={boardTasks.flatMap(
+                              (task) => task.area ?? [],
+                            )}
+                            matches={matches}
+                            projectId={project.id}
+                            tasks={scopeTasks}
+                            stages={projectStages}
+                            branches={branches}
+                            goals={activeGoal ? [] : projectGoals}
+                            landedId={landedId}
+                            selectedId={selectedTask?.id}
+                            menuId={taskMenu?.task.id}
+                            onMenu={setTaskMenu}
+                            onMove={moveBoardTask}
+                            onOpen={openTask}
+                            concluded={concludedTasks}
+                            onArchive={() => navigate({ kind: "archive" })}
+                            onColumnMenu={(stage, trigger) =>
+                              setStageTool((current) =>
+                                (current?.kind === "menu" ||
+                                  current?.kind === "status") &&
+                                current.stage.id === stage.id
+                                  ? null
+                                  : { kind: "menu", stage, trigger },
+                              )
+                            }
+                            columnMenuId={
+                              stageTool?.kind === "menu" ||
+                              stageTool?.kind === "status"
+                                ? stageTool.stage.id
+                                : null
+                            }
+                            onNewTask={() => newTask()}
+                            onEditFlow={() => setStageTool({ kind: "flow" })}
+                          />
                         )}
-                        tasks={visibleTasks}
-                        goals={projectGoals}
-                        landedId={landedId}
-                        selectedId={selectedTask?.id}
-                        menuId={taskMenu?.task.id}
-                        onMenu={setTaskMenu}
-                        onOpen={openTask}
-                      />
-                    ) : (
-                      <Board
-                        key={project.id}
-                        allAreaNames={boardTasks.flatMap(
-                          (task) => task.area ?? [],
-                        )}
-                        matches={matches}
-                        projectId={project.id}
-                        tasks={scopeTasks}
-                        stages={projectStages}
-                        branches={branches}
-                        goals={activeGoal ? [] : projectGoals}
-                        landedId={landedId}
-                        selectedId={selectedTask?.id}
-                        menuId={taskMenu?.task.id}
-                        onMenu={setTaskMenu}
-                        onMove={moveBoardTask}
-                        onOpen={openTask}
-                        concluded={concludedTasks}
-                        onArchive={() => navigate({ kind: "archive" })}
-                        onColumnMenu={(stage, trigger) =>
-                          setStageTool((current) =>
-                            (current?.kind === "menu" ||
-                              current?.kind === "status") &&
-                            current.stage.id === stage.id
-                              ? null
-                              : { kind: "menu", stage, trigger },
-                          )
-                        }
-                        columnMenuId={
-                          stageTool?.kind === "menu" ||
-                          stageTool?.kind === "status"
-                            ? stageTool.stage.id
-                            : null
-                        }
-                        onNewTask={() => newTask()}
-                        onEditFlow={() => setStageTool({ kind: "flow" })}
-                      />
-                    )
+                      </div>
+                    </GoalBoardTransition>
                   ) : mode === "git" ? (
                     <GitProject
                       key={project.id}

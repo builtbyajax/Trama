@@ -830,24 +830,19 @@ body.resizing-sidebar {
 .goal-bar > span {
   border-radius: 3.5px;
 }
-:is(.goal-dots, .goal-bar) > .s-done,
-.project-pulse .dot.s-done {
+:is(.goal-dots, .goal-bar) > .s-done {
   background: var(--s-done);
 }
-:is(.goal-dots, .goal-bar) > .s-review,
-.project-pulse .dot.s-review {
+:is(.goal-dots, .goal-bar) > .s-review {
   background: var(--s-review);
 }
-:is(.goal-dots, .goal-bar) > .s-inProgress,
-.project-pulse .dot.s-inProgress {
+:is(.goal-dots, .goal-bar) > .s-inProgress {
   background: var(--s-inProgress);
 }
-:is(.goal-dots, .goal-bar) > .s-todo,
-.project-pulse .dot.s-todo {
+:is(.goal-dots, .goal-bar) > .s-todo {
   background: var(--ink-off);
 }
-:is(.goal-dots, .goal-bar) > .s-backlog,
-.project-pulse .dot.s-backlog {
+:is(.goal-dots, .goal-bar) > .s-backlog {
   background: var(--s-backlog);
   opacity: 0.55;
 }

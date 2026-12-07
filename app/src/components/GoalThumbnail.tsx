@@ -3,10 +3,11 @@ import { t } from "../lib/i18n";
 import type { BoardView, FlowStage, Goal, Task } from "../lib/types";
 import { Board } from "./Board";
 import { BoardList } from "./BoardList";
+import { GoalBoardTransition } from "./GoalBoardTransition";
 import { GoalProgressBar, goalDay, overdue } from "./Goals";
 
 /** The size the board is drawn at before it is scaled into the thumbnail. */
-const PREVIEW = { width: 1200, height: 700 };
+const PREVIEW = { width: 800, height: 212 };
 const none = () => {};
 const emptyGoals: Goal[] = [];
 
@@ -24,7 +25,7 @@ export const GoalThumbnail = memo(function GoalThumbnail({
   onEnter,
   onMenu,
 }: {
-  goal?: Goal;
+  goal: Goal;
   tasks: Task[];
   stages: FlowStage[];
   view: BoardView;
@@ -38,29 +39,33 @@ export const GoalThumbnail = memo(function GoalThumbnail({
   useLayoutEffect(() => {
     const element = frame.current;
     if (!element) return;
-    const observer = new ResizeObserver(() => setWidth(element.clientWidth));
+    const measure = () => setWidth(element.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
   const open = tasks.filter((task) => task.status !== "done");
-  const done = tasks.length - open.length;
+  const done = tasks.filter((task) => task.status === "done");
+  const { id } = goal;
+  const previewWidth = Math.max(PREVIEW.width, width);
+  const scale = width / previewWidth;
   return (
     // Not a <button>: the board drawn inside has buttons of its own.
     <div
       role="button"
       tabIndex={0}
-      data-goal-thumbnail={goal?.id ?? ""}
+      data-goal-thumbnail={id}
       className="goal-thumbnail"
-      onClick={() => onEnter(goal?.id ?? "")}
+      onClick={() => onEnter(id)}
       onContextMenu={(event) => {
-        if (!goal) return;
         event.preventDefault();
         onMenu?.(event.clientX, event.clientY, event.currentTarget, goal);
       }}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
           event.preventDefault();
-          onEnter(goal?.id ?? "");
+          onEnter(id);
         }
         if (event.shiftKey && event.key === "F10" && goal) {
           event.preventDefault();
@@ -88,65 +93,61 @@ export const GoalThumbnail = memo(function GoalThumbnail({
       }}
     >
       <span className="goal-thumbnail-heading">
-        {goal?.version && <span className="version-tag">{goal.version}</span>}
-        <strong className="truncate">
-          {goal?.name ?? t("Tasks without a goal")}
-        </strong>
-        <span className="count">{t("{0} of {1}", [done, tasks.length])}</span>
-      </span>
-      {goal && (
-        <span className="goal-thumbnail-progress">
-          <GoalProgressBar bar goal={goal} tasks={tasks} />
-          {goal.targetDate ? (
-            <span
-              className={`goal-thumbnail-date ${overdue(goal) ? "late" : ""}`}
-            >
-              {t("Due {0}", [goalDay(goal.targetDate)])}
-            </span>
-          ) : (
-            <span
-              className="goal-thumbnail-date placeholder"
-              aria-hidden="true"
-            />
-          )}
+        {goal.version && <span className="version-tag">{goal.version}</span>}
+        <strong className="truncate">{goal.name}</strong>
+        <span className="count">
+          {t("{0} of {1}", [done.length, tasks.length])}
         </span>
-      )}
-      <span
-        className="goal-thumbnail-frame"
-        ref={frame}
-        style={{ aspectRatio: `${PREVIEW.width} / ${PREVIEW.height}` }}
-      >
+      </span>
+      <span className="goal-thumbnail-progress">
+        <GoalProgressBar bar goal={goal} tasks={tasks} />
+        {goal.targetDate && (
+          <span
+            className={`goal-thumbnail-date ${overdue(goal) ? "late" : ""}`}
+          >
+            {t("Due {0}", [goalDay(goal.targetDate)])}
+          </span>
+        )}
+      </span>
+      <GoalBoardTransition goalId={id}>
         <span
-          className="goal-preview-content"
-          inert
-          style={{
-            width: PREVIEW.width,
-            height: PREVIEW.height,
-            transform: `scale(${width / PREVIEW.width})`,
-          }}
+          className="goal-thumbnail-frame"
+          data-goal-board-anchor={id}
+          ref={frame}
+          style={{ height: Math.ceil(PREVIEW.height * scale) + 2 }}
         >
-          {view === "list" ? (
-            <BoardList
-              projectId=""
-              stages={stages}
-              activeGoal={goal}
-              allAreaNames={names}
-              tasks={open}
-              goals={emptyGoals}
-              onOpen={none}
-            />
-          ) : (
-            <Board
-              allAreaNames={names}
-              tasks={open}
-              stages={stages}
-              concluded={tasks.filter((task) => task.status === "done")}
-              onMove={none}
-              onOpen={none}
-            />
-          )}
+          <span
+            className="goal-preview-content"
+            inert
+            style={{
+              width: previewWidth,
+              height: PREVIEW.height,
+              transform: `scale(${scale})`,
+            }}
+          >
+            {view === "list" ? (
+              <BoardList
+                projectId=""
+                stages={stages}
+                activeGoal={goal}
+                allAreaNames={names}
+                tasks={open}
+                goals={emptyGoals}
+                onOpen={none}
+              />
+            ) : (
+              <Board
+                allAreaNames={names}
+                tasks={open}
+                stages={stages}
+                concluded={done.length ? done : undefined}
+                onMove={none}
+                onOpen={none}
+              />
+            )}
+          </span>
         </span>
-      </span>
+      </GoalBoardTransition>
     </div>
   );
 });

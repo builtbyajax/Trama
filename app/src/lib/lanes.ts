@@ -53,18 +53,3 @@ export function laneSections(
 export const STALLED = 86_400;
 export const isStalled = (task: Task, now = Date.now() / 1000) =>
   task.status !== "done" && now - task.updatedAt > STALLED;
-
-/**
- * Who holds the stage's tasks when they all share one: you, or one agent. Mixed or empty, nobody
- * owns it yet.
- */
-export function stageOwner(tasks: Task[]) {
-  const who = new Set(
-    tasks.map((task) =>
-      task.assignee === "agent" ? `agent:${task.agentProfileId ?? ""}` : "user",
-    ),
-  );
-  if (who.size !== 1) return null;
-  const task = tasks[0];
-  return { assignee: task.assignee, profileId: task.agentProfileId ?? null };
-}

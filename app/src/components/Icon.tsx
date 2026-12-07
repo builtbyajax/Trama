@@ -56,6 +56,7 @@ const paths = {
   chevronUpDown: "M5 6l3-3 3 3M5 10l3 3 3-3",
   arrowLeft: "M13 8H3.5M7.5 4L3.5 8l4 4",
   arrowRight: "M3 8h9.5M8.5 4l4 4-4 4",
+  arrowUpRight: "M4 12l8-8M6 4h6v6",
   arrowUp: "M8 13V3.5M4 7.5l4-4 4 4",
   download: "M8 2v8M4.5 6.5L8 10l3.5-3.5M2.5 10.5V14h11v-3.5",
   arrowDown: "M8 3v9.5M4 8.5l4 4 4-4",
@@ -70,6 +71,7 @@ const paths = {
   dice: "M4 2.5h8A1.5 1.5 0 0 1 13.5 4v8a1.5 1.5 0 0 1-1.5 1.5H4A1.5 1.5 0 0 1 2.5 12V4A1.5 1.5 0 0 1 4 2.5zM5.8 5.8h.01M10.2 5.8h.01M8 8h.01M5.8 10.2h.01M10.2 10.2h.01",
   trash: "M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.6 9h5.8l.6-9",
   archive: "M2.5 3h11v3h-11zM3.5 6v7.5h9V6M6.5 8.5h3",
+  inbox: "M2.5 8.5 5 3.5h6l2.5 5v4h-11zM2.5 8.5H6l1 1.5h2l1-1.5h3.5",
   pullRequest:
     "M4.5 5v6M11.5 11V6.5a2 2 0 0 0-2-2H7.5M9 3L7.5 4.5 9 6M6.0 3.5a1.5 1.5 0 1 1-3 0a1.5 1.5 0 1 1 3 0zM6.0 12.5a1.5 1.5 0 1 1-3 0a1.5 1.5 0 1 1 3 0zM13.0 12.5a1.5 1.5 0 1 1-3 0a1.5 1.5 0 1 1 3 0z",
   file: "M4 2.5h5.5L12 5v8.5H4zM9.5 2.5V5H12",

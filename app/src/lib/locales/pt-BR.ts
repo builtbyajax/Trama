@@ -90,6 +90,7 @@ export const ptBR = {
   "Previous and next goal in the board, back and forward elsewhere":
     "Objetivo anterior e próximo no Quadro, voltar e avançar nas outras telas",
   "Tasks without a goal": "Tarefas sem objetivo",
+  "No tasks without a goal": "Nenhuma tarefa sem objetivo",
   "Show all goals": "Ver todos os objetivos",
   // app
   "Add project  {0}": "Adicionar projeto  {0}",
@@ -249,6 +250,7 @@ export const ptBR = {
   Heading: "Título",
   History: "Histórico",
   "In progress": "Em andamento",
+  Goals: "Metas",
   "In review": "Em revisão",
   "Invalid URL.": "URL inválida.",
   "Keyboard shortcuts": "Atalhos de teclado",
@@ -571,7 +573,7 @@ export const ptBR = {
   "Find open notes…": "Buscar abas abertas…",
   "Open tabs": "Abas abertas",
   "Tab view": "Visualização das abas",
-  "Grid": "Grade",
+  Grid: "Grade",
   "Open tab": "Abrir aba",
   "Open {0}": "Abrir {0}",
   "Preview {0}": "Prévia de {0}",
@@ -641,6 +643,19 @@ export const ptBR = {
   "{0} tasks are waiting for your review, and the oldest has been waiting for {1}.":
     "{0} tarefas esperam sua revisão, e a mais antiga está assim há {1}.",
   "Agent's queue": "Na fila do agente",
+  "With you · review": "Com você · revisão",
+  "With the agent · working": "Com o agente · em andamento",
+  "Nothing to review": "Nada para revisar",
+  "Waiting {0}": "Aguardando há {0}",
+  "None right now": "Nenhuma agora",
+  "Last update {0}": "Última atualização {0}",
+  "The agent is idle and ready for a task":
+    "O agente está disponível para uma tarefa",
+  "Empty|agent queue": "Vazia",
+  "Next in line for you: {0}": "Sua próxima tarefa: {0}",
+  "Send to agent": "Enviar ao agente",
+  "No deliveries yet": "Nenhuma entrega ainda",
+  "Tasks by status": "Tarefas por status",
   "Back to “{0}”": "Voltou para “{0}”",
   "Click a thread to see where it went.":
     "Clique num fio para ver por onde ele passou.",
@@ -1073,6 +1088,7 @@ export const ptBR = {
   "No goal matches “{0}”.": "Nenhum objetivo com “{0}”.",
   "New goal": "Novo objetivo",
   Concluded: "Concluídos",
+  "Recently delivered": "Entregues recentemente",
   "See all {0} in the Archive": "Ver as {0} no Arquivo",
   "Conclude goal": "Concluir objetivo",
   "Edit goal": "Editar objetivo",
@@ -1146,9 +1162,10 @@ export const ptBR = {
   "Done yesterday": "Concluída ontem",
   "Done on {0}": "Concluída em {0}",
   "{0} waiting for you": "{0} esperando você",
-  "No goals yet. Create one to follow a group of tasks.":
-    "Nenhum objetivo ainda. Crie um para acompanhar um grupo de tarefas.",
-  "No goal has started yet.": "Nenhum objetivo começou ainda.",
+  "Your first goal": "Seu primeiro objetivo",
+  "See the goal's tasks on their own board.":
+    "Veja as tarefas do objetivo em um quadro próprio.",
+  "Not started": "Ainda não iniciados",
   "Concluded on {0}, {1}": "Concluído em {0}, {1}",
   "Concluded on {0}": "Concluído em {0}",
   "on the target day": "no dia do alvo",
