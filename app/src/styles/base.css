@@ -127,6 +127,14 @@ pre {
 }
 
 /* ───── tooltips and shortcut hints ───── */
+.tooltip,
+.hint-pill {
+  border-radius: 999px;
+  background: #2a2a2f;
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.6),
+    0 8px 24px rgba(0, 0, 0, 0.5);
+}
 /* Drawn by <Tooltips/> in a fixed layer; "Label  ⌘K" puts the shortcut in a key. */
 .tooltip {
   position: fixed;
@@ -138,12 +146,6 @@ pre {
   width: max-content;
   max-width: 260px;
   padding: 5px 11px;
-  border-radius: 999px;
-  background: #2a2a2f;
-  /* No border: the shadow and a dark hairline set it apart from what is under it. */
-  box-shadow:
-    0 0 0 0.5px rgba(0, 0, 0, 0.6),
-    0 8px 24px rgba(0, 0, 0, 0.5);
   color: var(--ink);
   font-size: var(--fs-sm);
   font-weight: 500;
@@ -157,34 +159,31 @@ pre {
   color: #d6d6da;
   font-weight: 450;
 }
-.tooltip kbd {
+.tooltip kbd,
+.hint-pill kbd,
+.key-hint {
   flex: none;
-  display: inline-flex;
   align-items: center;
   height: 18px;
-  margin-right: -5px;
   padding: 0 6px;
   border-radius: 999px;
   background: #3a3a40;
   color: var(--ink-2);
   font: 500 11px/1 var(--font);
+  letter-spacing: 0;
   white-space: nowrap;
+}
+.tooltip kbd {
+  margin-right: -5px;
 }
 /* Shortcut badges: hidden until the hint key is held (useHintKey sets data-hints). */
 .key-hint {
   display: none;
-  flex: none;
-  padding: 3px 4px;
-  border-radius: 5px;
-  background: var(--control-hover);
-  border: 1px solid var(--line);
-  color: var(--ink);
-  font: 600 10.5px/1 var(--font);
-  letter-spacing: 0;
-  white-space: nowrap;
 }
+.tooltip kbd,
+.hint-pill kbd,
 [data-hints] .key-hint {
-  display: inline-block;
+  display: inline-flex;
 }
 .hint-pill {
   position: fixed;
@@ -196,10 +195,6 @@ pre {
   gap: 8px;
   padding: 7px 14px 7px 8px;
   transform: translateX(-50%);
-  border-radius: 999px;
-  background: var(--bg-menu);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-pop);
   color: var(--ink-2);
   font-size: var(--fs-sm);
   white-space: nowrap;
@@ -208,12 +203,6 @@ pre {
 [data-hints] .hint-pill {
   display: flex;
   animation: fade-in 0.12s both;
-}
-.hint-pill kbd {
-  padding: 2px 6px;
-  border-radius: 5px;
-  border: 1px solid var(--line);
-  color: var(--ink);
 }
 @keyframes fade-in {
   from {
