@@ -660,7 +660,6 @@ button.holder:hover {
 .search-modal .search-result {
   align-items: center;
   padding: 8px;
-  cursor: pointer;
 }
 .search-modal .search-result.selected {
   background: var(--accent-soft);
@@ -1329,7 +1328,6 @@ button.pulse-title {
   border: 0;
   padding: 0;
   background: transparent;
-  cursor: pointer;
   text-decoration: underline transparent;
   transition: text-decoration-color var(--project-hover-duration) ease;
 }
@@ -1358,9 +1356,6 @@ button.pulse-title:hover {
 .project-goal-group > .button,
 .project-goals-empty .button {
   transition-duration: var(--project-hover-duration);
-}
-.pulse-actions .pulse-action:enabled {
-  cursor: pointer;
 }
 .project-pulse-card:is([data-status="review"], [data-status="done"])
   .pulse-action {
@@ -1420,7 +1415,6 @@ button.pulse-title:hover {
 }
 .project-goals-empty .button {
   margin-top: var(--sp-3);
-  cursor: pointer;
 }
 .project-goals-empty .button .icon {
   margin-inline-start: 0;
@@ -1514,7 +1508,6 @@ button.pulse-title:hover {
   color: var(--ink);
   font-size: var(--fs-md);
   text-align: left;
-  cursor: pointer;
 }
 .project-status:hover {
   background-color: color-mix(in srgb, var(--ink) 7%, var(--status-surface));
@@ -1543,7 +1536,6 @@ button.pulse-title:hover {
   background: var(--view-surface);
   color: var(--ink);
   text-align: left;
-  cursor: pointer;
 }
 .project-task-triage {
   --view-ink: var(--s-review);
@@ -1688,7 +1680,6 @@ button.pulse-title:hover {
   background: transparent;
   color: var(--ink-2);
   text-align: left;
-  cursor: pointer;
 }
 .goal-row:hover {
   background: var(--hover);

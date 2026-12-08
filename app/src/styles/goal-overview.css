@@ -34,7 +34,6 @@ html:active-view-transition-type(goal-overview)::view-transition-new(root) {
   color: var(--ink);
   background: transparent;
   border: 0;
-  cursor: pointer;
 }
 .goal-thumbnail-heading {
   display: flex;

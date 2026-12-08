@@ -77,9 +77,6 @@
   color: var(--ink-2);
   font-size: var(--fs-sm);
 }
-.entry-details summary {
-  cursor: pointer;
-}
 .entry-details ul {
   margin: 5px 0;
   padding-left: 20px;

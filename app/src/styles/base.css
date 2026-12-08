@@ -31,7 +31,8 @@ textarea {
   font: inherit;
   color: inherit;
 }
-/* Controls keep the arrow, as in native macOS apps; only links show the pointing hand. */
+/* Controls and links keep the system arrow. */
+:any-link,
 button,
 label,
 summary,
