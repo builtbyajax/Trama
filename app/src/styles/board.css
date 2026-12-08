@@ -9,7 +9,7 @@
   display: flex;
   flex-direction: column;
 }
-/* Four stages fit the available width; additional stages scroll sideways. */
+/* Keep stages readable first, then fit four across when the available width allows. */
 .board {
   flex: 1;
   min-height: 0;
@@ -22,7 +22,7 @@
   overscroll-behavior-x: contain;
 }
 .board > .column {
-  flex: 0 0 min(400px, calc((100% - 24px) / 4));
+  flex: 0 0 clamp(184px, calc((100% - 24px) / 4), 400px);
 }
 .board::-webkit-scrollbar {
   height: 8px;

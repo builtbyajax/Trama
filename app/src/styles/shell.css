@@ -1719,12 +1719,17 @@ html:is(
 }
 .goal-crumb .crumb-sep {
   margin: 0;
+  flex: none;
 }
 .goal-context {
+  flex: none;
+  min-width: 0;
   font-weight: 400;
   color: var(--ink-2);
-  max-width: 140px;
-  flex-shrink: 2;
+  max-width: min(140px, 60%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 @media (max-width: 1100px) {
   .topbar {

@@ -232,11 +232,13 @@ function GoalCrumb({ goal, project }: { goal: TopbarGoal; project: Project }) {
         }}
       >
         <ProjectMark project={project} />
-        <span className="truncate">{project.name}</span>
+        <span className="truncate" data-tooltip={project.name}>
+          {project.name}
+        </span>
         <span className="crumb-sep" aria-hidden="true">
           ·
         </span>
-        <span className="goal-context truncate" data-tooltip={goal.name}>
+        <span className="goal-context" data-tooltip={goal.name}>
           {goal.version ?? goal.name}
         </span>
         <Icon name="chevronDown" size={13} />
