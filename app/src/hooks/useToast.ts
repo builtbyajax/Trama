@@ -10,7 +10,7 @@ export interface Toast {
   /** Changes with each message, so a repeated one starts its time again. */
   id: number;
   text: string;
-  error?: boolean;
+  tone: "success" | "info" | "error";
   action?: ToastAction;
   /** How long it stays, in milliseconds. */
   duration: number;
@@ -32,13 +32,17 @@ export function useToast() {
   const left = useRef(0);
   const started = useRef(0);
   const holds = useRef(0);
-  const notify = (text: string, error = false, action?: ToastAction) =>
+  const notify = (
+    text: string,
+    status: boolean | "info" = false,
+    action?: ToastAction,
+  ) =>
     setToast({
       id: ++next,
       text,
-      error,
+      tone: status === "info" ? "info" : status ? "error" : "success",
       action,
-      duration: error || action ? 6000 : 3200,
+      duration: status === true || action ? 6000 : 3200,
     });
   const dismiss = () =>
     setToast((current) => current && { ...current, leaving: true });

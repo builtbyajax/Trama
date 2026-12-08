@@ -542,7 +542,7 @@ export function App() {
   function newTask(status?: TaskStatus) {
     if (!snapshot) return;
     if (!snapshot.projects.length) {
-      notify(t("Add a project first."));
+      notify(t("Add a project first."), "info");
       return;
     }
     setComposer({
@@ -1663,21 +1663,25 @@ export function App() {
         {toast && (
           <div
             key={toast.id}
-            className={[
-              "toast",
-              toast.error && "error",
-              toast.leaving && "leaving",
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            role={toast.error ? "alert" : "status"}
+            className={toast.leaving ? "toast leaving" : "toast"}
+            data-tone={toast.tone}
+            role={toast.tone === "error" ? "alert" : "status"}
             onMouseEnter={hold}
             onMouseLeave={release}
             onFocus={hold}
             onBlur={release}
           >
-            {toast.error && <Icon name="warning" size={14} />}
-            {toast.text}
+            <Icon
+              name={
+                toast.tone === "error"
+                  ? "warning"
+                  : toast.tone === "info"
+                    ? "info"
+                    : "check"
+              }
+              size={14}
+            />
+            <span className="toast-message">{toast.text}</span>
             {toast.action && (
               <button
                 type="button"

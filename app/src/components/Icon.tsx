@@ -78,6 +78,7 @@ const paths = {
   files: "M3 11V2.5h6M5.5 5h5L13 7.5v6H5.5zM10.5 5v2.5H13",
   keyboard: "M2 4.5h12v7H2zM4.5 6.5h1M7.5 6.5h1M10.5 6.5h1M4.5 9.2h7",
   warning: "M8 2.5l6 10.5H2zM8 6.5v3M8 11.2v.1",
+  info: "M14 8a6 6 0 1 1-12 0 6 6 0 1 1 12 0ZM8 7.5v3M8 5.1v.1",
   chevronLeft: "M10 3.5L5.5 8l4.5 4.5",
   chevronRight: "M6 3.5L10.5 8 6 12.5",
   expand: "M9.5 2.5h4v4M13.5 2.5L9 7M6.5 13.5h-4v-4M2.5 13.5L7 9",

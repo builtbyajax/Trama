@@ -718,37 +718,60 @@ input[type="checkbox"]:checked::after {
   top: calc(var(--topbar-h) + 10px);
   overflow: hidden;
   z-index: 300;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  width: max-content;
   max-width: min(560px, calc(100vw - 40px));
   transform: translateX(-50%);
-  padding: 9px 14px;
-  border-radius: 9px;
+  padding: 10px 12px;
+  border-radius: 16px;
   background: var(--bg-menu);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-pop);
-  font-size: 12.5px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  font-size: var(--fs-md);
+  line-height: 1.45;
   animation: toast-in 0.2s var(--ease);
 }
+.toast:has(> .toast-action) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.toast-message {
+  overflow-wrap: anywhere;
+}
 .toast-action {
-  margin: -4px -6px -4px 6px;
-  padding: 4px 8px;
+  margin-block: -4px;
+  padding: 4px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 999px;
   background: none;
   font-size: inherit;
   font-weight: 600;
   color: var(--accent-text);
+  white-space: nowrap;
 }
 .toast-action:hover {
   background: var(--hover);
+  color: var(--accent-text);
 }
-.toast.error {
-  border-color: var(--danger-line);
+.toast[data-tone] {
+  --toast-tone: var(--accent);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--toast-tone) 18%, var(--bg-sheet)),
+    var(--bg-sheet)
+  );
 }
-.toast.error .icon {
-  color: var(--danger);
+.toast[data-tone="success"] {
+  --toast-tone: var(--success);
+}
+.toast[data-tone="error"] {
+  --toast-tone: var(--danger);
+}
+.toast[data-tone] > .icon {
+  align-self: start;
+  margin-top: 2px;
+  color: var(--toast-tone);
 }
 /* The time left for the action, which stops while the toast is pointed at or focused. */
 .toast-time {
