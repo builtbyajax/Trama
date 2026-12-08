@@ -183,16 +183,6 @@ export function App() {
   } | null>(null);
   const taskPreviewOrigin = useRef<HTMLElement | null>(null);
   const [sheetMode, setSheetMode] = useState<SheetMode>("sheet");
-  const closeGuard = useRef<(() => boolean) | null>(null);
-  const [search, setSearch] = useState(false);
-  const [switcher, setSwitcher] = useState(false);
-  const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [categoriesOpen, setCategoriesOpen] = useState(false);
-  const [composer, setComposer] = useState<{
-    projectId: string;
-    status: TaskStatus;
-  } | null>(null);
-  const [projectComposer, setProjectComposer] = useState<{
   function changeSheetMode(next: SheetMode) {
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
       setSheetMode(next);
@@ -203,6 +193,16 @@ export function App() {
       setSheetMode(next);
     });
   }
+  const closeGuard = useRef<(() => boolean) | null>(null);
+  const [search, setSearch] = useState(false);
+  const [switcher, setSwitcher] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [composer, setComposer] = useState<{
+    projectId: string;
+    status: TaskStatus;
+  } | null>(null);
+  const [projectComposer, setProjectComposer] = useState<{
     project?: Project;
   } | null>(null);
   const [projectDelete, setProjectDelete] = useState<Project | null>(null);
@@ -344,22 +344,6 @@ export function App() {
   /** Closes the open task unless it has unsaved edits; returns whether it closed. */
   function closeDetails(animate = false) {
     if (selectedTask && closeGuard.current?.()) return false;
-    setSelected(null);
-    setSheetMode("sheet");
-    return true;
-  }
-  /**
-   * Another project opens on the same tab; the open project again returns to its page.
-   * A task from another project closes first, and stays when it has unsaved edits.
-   */
-  const navigate = (next: Destination) => {
-    if (
-      next.kind === "project" &&
-      selectedTask &&
-      selectedTask.projectId !== next.id &&
-      !closeDetails()
-    )
-      return;
     const motion =
       animate && !matchMedia("(prefers-reduced-motion: reduce)").matches;
     const card = taskPreviewOrigin.current;
@@ -384,6 +368,22 @@ export function App() {
       });
       return true;
     }
+    setSelected(null);
+    setSheetMode("sheet");
+    return true;
+  }
+  /**
+   * Another project opens on the same tab; the open project again returns to its page.
+   * A task from another project closes first, and stays when it has unsaved edits.
+   */
+  const navigate = (next: Destination) => {
+    if (
+      next.kind === "project" &&
+      selectedTask &&
+      selectedTask.projectId !== next.id &&
+      !closeDetails()
+    )
+      return;
     const keep =
       next.kind === "project" &&
       destination.kind === "project" &&
@@ -1474,6 +1474,7 @@ export function App() {
               <TaskSheet
                 key={`${selectedTask.id}:${selected?.activityEntry?.openedAt ?? ""}`}
                 task={selectedTask}
+                activityEntry={selected?.activityEntry?.id}
                 project={data.projects.find(
                   (p) => p.id === selectedTask.projectId,
                 )}
@@ -1490,6 +1491,7 @@ export function App() {
                   if (closeDetails()) openNote(selectedTask.projectId, path);
                 }}
                 mode={sheetMode}
+                cardPreview={selected?.cardPreview}
                 backLabel={
                   !project && destination.kind === "archive"
                     ? t("Archive")
@@ -1502,7 +1504,6 @@ export function App() {
                 }
                 closeGuard={closeGuard}
                 onPrevious={step(-1)}
-                activityEntry={selected?.activityEntry?.id}
                 onNext={step(1)}
                 onMode={changeSheetMode}
                 onClose={() => closeDetails(true)}
@@ -1519,7 +1520,6 @@ export function App() {
                     destination: {
                       kind: "project",
                       id: selectedTask.projectId,
-                cardPreview={selected?.cardPreview}
                     },
                     mode: "git",
                   });
