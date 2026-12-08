@@ -1,5 +1,6 @@
 import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { LoadingMark, SkeletonLine, SkeletonRows } from "../Loading";
 import {
   copyText,
   errorMessage,
@@ -397,7 +398,7 @@ export function GitProject({
       </div>
     );
   if (!data || !fronts || !reach)
-    return <div className="empty-state">{t("Loading Git history…")}</div>;
+    return <GitLoading listHost={listHost} listHidden={listHidden} />;
 
   const tools = (
     <>
@@ -533,6 +534,73 @@ export function GitProject({
 }
 
 /** Commits reachable from `branch`, in the loaded order; every commit without one. */
+function GitLoading({
+  listHost,
+  listHidden,
+}: {
+  listHost?: HTMLElement | null;
+  listHidden: boolean;
+}) {
+  const list = (
+    <nav className="history-nav" aria-label={t("History")}>
+      <div className="history-tools">
+        <label className="notes-search">
+          <Icon name="search" size={13} />
+          <input
+            disabled
+            aria-label={t("Search commits, tasks or branches")}
+            placeholder={t("Search commits, tasks or branches")}
+          />
+        </label>
+      </div>
+      <div className="history-list scroll">
+        <section className="history-section">
+          <h3>{t("Now")}</h3>
+          <div className="history-loading-local">
+            <span>{t("Local changes")}</span>
+            <SkeletonLine width="88px" />
+          </div>
+        </section>
+        <section className="history-section">
+          <div className="history-section-head loading-head">
+            <h3>{t("Timeline")}</h3>
+            <LoadingMark label={t("Loading Git history…")} />
+          </div>
+          <SkeletonRows count={6} detail className="history-loading-commits" />
+        </section>
+      </div>
+    </nav>
+  );
+  return (
+    <>
+      {!listHidden && listHost && createPortal(list, listHost)}
+      <div className="git-page">
+        <div
+          className={`git-split ${listHidden || listHost !== undefined ? "list-hidden" : ""}`}
+        >
+          {!listHidden && listHost === undefined && list}
+          <section className="history-detail" aria-label={t("Details")}>
+            <header className="detail-head history-loading-title">
+              <SkeletonLine width="64%" />
+              <SkeletonLine width="28%" />
+              <SkeletonLine width="78%" />
+            </header>
+            <div className="detail-files scroll">
+              <div className="detail-files-head loading-head">
+                <strong>{t("Files")}</strong>
+                {(listHidden || listHost === null) && (
+                  <LoadingMark label={t("Loading Git history…")} />
+                )}
+              </div>
+              <SkeletonRows className="history-loading-files" />
+            </div>
+          </section>
+        </div>
+      </div>
+    </>
+  );
+}
+
 function filterByBranch(data: GitSnapshot, branch: string | null) {
   if (!branch) return data.commits;
   const head = data.branches.find((b) => b.name === branch)?.commitId;

@@ -1,3 +1,4 @@
+import { LoadingMark, SkeletonLine } from "./Loading";
 import type { CardFields } from "../lib/taskCards";
 import { CardPreferences } from "./CardPreferences";
 import { useEffect, useState, type ReactNode } from "react";
@@ -379,7 +380,7 @@ function AgentSection({
   projects: Project[];
   copyButton: CopyButton;
 }) {
-  const [agent, setAgent] = useState<string | null>(null);
+  const [agent, setAgent] = useState<string | null>();
   useEffect(() => {
     void agentPath()
       .then(setAgent)
@@ -397,8 +398,17 @@ function AgentSection({
           )}
         </p>
         <div className="settings-row">
-          <code className="selectable">{command}</code>
-          {copyButton(command, t("Copy command"), t("Command copied."))}
+          {agent === undefined ? (
+            <>
+              <SkeletonLine width="76%" />
+              <LoadingMark label={t("Loading…")} />
+            </>
+          ) : (
+            <>
+              <code className="selectable">{command}</code>
+              {copyButton(command, t("Copy command"), t("Command copied."))}
+            </>
+          )}
         </div>
       </section>
       <section className="settings-group">
@@ -450,17 +460,19 @@ function UpdatesSection({
         <li className="settings-row">
           <div className="settings-text" role="status" aria-live="polite">
             <span>
-              {updater.status === "checking"
-                ? t("Checking for updates…")
-                : updater.availableUpdate
-                  ? t("Version {0} is available.", [
-                      updater.availableUpdate.version,
-                    ])
-                  : updater.status === "current"
-                    ? t("Trama is up to date.")
-                    : updater.status === "error"
-                      ? t("Couldn't check for updates. Try again later.")
-                      : t("Check for a newer version of Trama.")}
+              {updater.status === "checking" ? (
+                <LoadingMark label={t("Checking for updates…")} />
+              ) : updater.availableUpdate ? (
+                t("Version {0} is available.", [
+                  updater.availableUpdate.version,
+                ])
+              ) : updater.status === "current" ? (
+                t("Trama is up to date.")
+              ) : updater.status === "error" ? (
+                t("Couldn't check for updates. Try again later.")
+              ) : (
+                t("Check for a newer version of Trama.")
+              )}
             </span>
             {updater.availableUpdate && (
               <span className="muted small">

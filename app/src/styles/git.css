@@ -77,6 +77,48 @@
   flex-direction: column;
   border-right: 1px solid var(--line-subtle);
 }
+.history-loading-local {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-2);
+  margin-inline: var(--sp-2);
+  background: var(--bg-raised);
+  border-radius: 8px;
+}
+.history-loading-commits {
+  position: relative;
+  --skeleton-row-height: 46px;
+}
+.history-loading-commits::before {
+  content: "";
+  position: absolute;
+  background: var(--line);
+  inset: 23px auto 23px 11px;
+  width: 1px;
+}
+.history-loading-commits .skeleton-icon {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.history-loading-commits .skeleton-row:first-child .skeleton-icon {
+  background: var(--accent);
+}
+.history-loading-title {
+  display: grid;
+  gap: var(--sp-3);
+}
+.history-loading-title .skeleton-line:first-child {
+  height: 14px;
+}
+.history-loading-files {
+  gap: var(--sp-1);
+}
+.history-loading-files .skeleton-row {
+  background: var(--bg-raised);
+  border-radius: 8px;
+}
 .history-tools {
   flex: none;
   display: flex;

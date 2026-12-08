@@ -1,3 +1,4 @@
+import { LoadingMark } from "../Loading";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { errorMessage, listDocuments, readDocument } from "../../lib/api";
@@ -91,6 +92,7 @@ export function NotesView({
   const [listing, setListing] = useState<DocumentListing | null>(null);
   const [listError, setListError] = useState("");
   const [editing, setEditing] = useState(false);
+  const [openingNote, setOpeningNote] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const archiveTrigger = useRef<HTMLButtonElement>(null);
   const editingRef = useRef(editing);
@@ -171,6 +173,7 @@ export function NotesView({
       newTab = false,
     ) => {
       const sequence = ++openSequence.current;
+      setOpeningNote(true);
       const from = latest.current.path;
       // Each explicit new tab stays open, even if another is requested while it loads.
       if (newTab && latest.current.draft === null)
@@ -188,11 +191,13 @@ export function NotesView({
       }
       if (sequence !== openSequence.current) return;
       if (!(await flush())) {
-        if (sequence === openSequence.current)
+        if (sequence === openSequence.current) {
+          setOpeningNote(false);
           notify(
             t("Save or discard your changes before opening another note."),
             true,
           );
+        }
         return;
       }
       if (sequence !== openSequence.current) return;
@@ -218,6 +223,7 @@ export function NotesView({
         await loadFile(target);
       }
       if (sequence !== openSequence.current) return;
+      setOpeningNote(false);
       if (text) setFind({ path: target, text, at: Date.now() });
       if (heading)
         requestAnimationFrame(() => {
@@ -266,6 +272,7 @@ export function NotesView({
   }
   async function closeTab(target: string) {
     ++openSequence.current;
+    setOpeningNote(false);
     const at = tabs.indexOf(target);
     const rest = tabs.filter((t) => t !== target);
     if (target !== path) {
@@ -436,6 +443,7 @@ export function NotesView({
       reader={reader}
       flash={flash}
       fileError={fileError}
+      loading={openingNote && !file}
       path={path}
       onScroll={
         editing && dual
@@ -510,6 +518,11 @@ export function NotesView({
         className="note-pane"
         aria-label={path ? noteName(path) : t("Note")}
       >
+        {openingNote && file && (
+          <div className="note-open-mark">
+            <LoadingMark label={t("Reading…")} />
+          </div>
+        )}
         <NoteTabs
           tabs={tabs}
           path={path}

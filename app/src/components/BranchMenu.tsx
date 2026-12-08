@@ -1,3 +1,4 @@
+import { LoadingMark, SkeletonRows } from "./Loading";
 import { useOverlayExit } from "../hooks/useOverlayExit";
 import {
   useCallback,
@@ -183,7 +184,10 @@ export function BranchMenu({
               {error ? (
                 <p className="popover-empty">{error}</p>
               ) : !known ? (
-                <p className="popover-empty">{t("Reading branches…")}</p>
+                <>
+                  <LoadingMark label={t("Reading branches…")} />
+                  <SkeletonRows />
+                </>
               ) : (
                 key &&
                 options.length === 0 && (

@@ -1,3 +1,4 @@
+import { LoadingMark, SkeletonLine } from "../Loading";
 import {
   useCallback,
   useEffect,
@@ -487,11 +488,17 @@ export function NoteArchive({
                       <strong>{noteName(tab)}</strong>
                       {current && (
                         <span className="note-archive-excerpt">
-                          {excerpt === undefined
-                            ? t("Loading…")
-                            : excerpt === null
-                              ? t("Preview unavailable")
-                              : excerpt || t("Empty note.")}
+                          {excerpt === undefined ? (
+                            <>
+                              <LoadingMark label={t("Loading…")} />
+                              <SkeletonLine width="88%" />
+                              <SkeletonLine width="64%" />
+                            </>
+                          ) : excerpt === null ? (
+                            t("Preview unavailable")
+                          ) : (
+                            excerpt || t("Empty note.")
+                          )}
                         </span>
                       )}
                     </span>

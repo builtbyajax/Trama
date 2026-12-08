@@ -1,3 +1,4 @@
+import { LoadingMark, SkeletonLine } from "./Loading";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { errorMessage, handoffEvents } from "../lib/api";
 import {
@@ -249,6 +250,9 @@ export function Overview({
             <h2 id="loom-title" className="block-title">
               {t("Last 7 days")}
             </h2>
+            {events === null && !failure && (
+              <LoadingMark label={t("Reading the history…")} />
+            )}
             <p>
               {shown.length ? t("Click a thread to see where it went.") : ""}
             </p>
@@ -272,7 +276,25 @@ export function Overview({
               {t("Couldn't read the tasks' history.")} {failure}
             </p>
           ) : events === null ? (
-            <p className="block-empty">{t("Reading the history…")}</p>
+            <div className="loom-grid scroll-x loom-loading" aria-hidden="true">
+              <div className="loom-head">
+                <span />
+                <SkeletonLine width="92%" />
+                <span />
+              </div>
+              {["62%", "79%", "51%", "67%"].map((width) => (
+                <div className="loom-row" key={width}>
+                  <div className="loom-title">
+                    <SkeletonLine width="68%" />
+                    <SkeletonLine width="40%" />
+                  </div>
+                  <SkeletonLine width={width} />
+                  <span className="loom-state">
+                    <SkeletonLine width="63%" />
+                  </span>
+                </div>
+              ))}
+            </div>
           ) : !shown.length ? (
             <p className="block-empty">
               {t(

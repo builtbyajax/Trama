@@ -15,6 +15,8 @@ import {
   type PullRequest,
   type Task,
 } from "../../lib/types";
+import { FormError } from "../FormError";
+import { LoadingMark, SkeletonRows } from "../Loading";
 import { Glyph } from "../BoardFilters";
 import { Icon, StatusIcon } from "../Icon";
 import {
@@ -415,12 +417,13 @@ export function HistoryDetail({
         {summary}
       </header>
       <div className="detail-files scroll">
-        <div className="detail-files-head">
+        <div className="detail-files-head loading-head">
           <strong>
             {files.loading
               ? t("Files")
               : plural(list.length, "1 file", "{0} files")}
           </strong>
+          {files.loading && <LoadingMark label={t("Loading files…")} />}
           {!files.loading && list.length > 0 && (
             <>
               <span>{label}</span>
@@ -443,11 +446,9 @@ export function HistoryDetail({
           )}
         </div>
         {files.error ? (
-          <p className="form-error" role="alert">
-            {files.error}
-          </p>
+          <FormError message={files.error} />
         ) : files.loading ? (
-          <p className="section-empty">{t("Loading files…")}</p>
+          <SkeletonRows className="history-loading-files" />
         ) : list.length ? (
           <FileRows
             files={list}

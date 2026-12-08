@@ -1,3 +1,4 @@
+import { LoadingMark, SkeletonRows } from "../Loading";
 import {
   useEffect,
   useMemo,
@@ -163,7 +164,7 @@ export function NoteList({
         if (event.target === event.currentTarget) onTreePeekEnd();
       }}
     >
-      <label className="notes-search">
+      <label className="notes-search note-tree-search">
         <Icon name="search" size={13} />
         <input
           aria-label={t("Search notes")}
@@ -182,6 +183,11 @@ export function NoteList({
             }
           }}
         />
+        {(!listing || (hits === null && query.trim().length >= 2)) && (
+          <LoadingMark
+            label={t(!listing ? "Reading the folder…" : "Searching…")}
+          />
+        )}
       </label>
       {!query.trim() && (
         <div className="notes-lists" role="tablist" aria-label={t("Lists")}>
@@ -199,7 +205,7 @@ export function NoteList({
           ))}
         </div>
       )}
-      <div className="notes-list scroll">
+      <div className="notes-list scroll" aria-busy={!listing}>
         {query.trim() || list === "files" ? (
           <>
             {named ? (
@@ -252,11 +258,11 @@ export function NoteList({
                     </button>
                   ))}
                 </>
+              ) : hits === null && query.trim().length >= 2 ? (
+                <SkeletonRows detail />
               ) : (
                 <p className="tree-empty">
-                  {hits === null && query.trim().length >= 2
-                    ? t("Searching…")
-                    : t("No notes with that name or text.")}
+                  {t("No notes with that name or text.")}
                 </p>
               )
             ) : notes.length || folders.length || creating ? (
@@ -277,9 +283,11 @@ export function NoteList({
             ) : listing ? (
               <p className="tree-empty">{t("No .md notes in this folder.")}</p>
             ) : (
-              <p className="tree-empty">{t("Reading the folder…")}</p>
+              <SkeletonRows count={5} />
             )}
           </>
+        ) : !listing ? (
+          <SkeletonRows count={4} detail />
         ) : list === "recent" ? (
           listing?.recent.length ? (
             listing.recent

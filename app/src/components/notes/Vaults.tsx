@@ -1,3 +1,4 @@
+import { LoadingMark, SkeletonLine } from "../Loading";
 import { useEffect, useState } from "react";
 import { searchKey } from "../../hooks/usePopover";
 import { errorMessage, listDocuments, searchDocuments } from "../../lib/api";
@@ -129,6 +130,8 @@ export function Vaults({
   });
 
   const needle = searchKey(query);
+  const searching =
+    Boolean(needle) && hits === null && query.trim().length >= 2;
   const rows: (Row & { excerpt?: string })[] = shownVaults.flatMap(
     (project) => {
       const listing = listings[project.id];
@@ -186,13 +189,14 @@ export function Vaults({
       <div className="page-inner wide">
         <header className="vaults-head">
           <h1>{t("Vaults")}</h1>
-          {vaults.length > 0 && (
-            <span role="status">
-              {reading
-                ? t("Reading the folder…")
-                : failed.length === 0 && noteTotalLabel}
-            </span>
-          )}
+          {vaults.length > 0 &&
+            (reading || searching ? (
+              <LoadingMark
+                label={reading ? t("Reading the folder…") : t("Searching…")}
+              />
+            ) : (
+              <span role="status">{failed.length === 0 && noteTotalLabel}</span>
+            ))}
         </header>
 
         {vaults.length === 0 ? (
@@ -347,17 +351,32 @@ export function Vaults({
                   </button>
                 );
               })}
-              {rows.length === 0 && (reading || hasReadableVault) && (
-                <p className="vault-empty">
-                  {reading
-                    ? t("Reading the folder…")
-                    : needle
-                      ? hits === null && query.trim().length >= 2
-                        ? t("Searching…")
-                        : t("No notes with that name or text.")
+              {rows.length === 0 &&
+                (reading || searching || hasReadableVault) &&
+                (reading || searching ? (
+                  Array.from({ length: 4 }, (_, index) => (
+                    <div
+                      className="vault-tr vault-loading-row"
+                      key={index}
+                      aria-hidden="true"
+                    >
+                      <span className="vault-note-name">
+                        <span className="skeleton-icon" />
+                        <SkeletonLine width={index % 2 ? "60%" : "82%"} />
+                      </span>
+                      <SkeletonLine width="65%" />
+                      <SkeletonLine width="75%" />
+                      <SkeletonLine width="58%" />
+                      <SkeletonLine width="70%" />
+                    </div>
+                  ))
+                ) : (
+                  <p className="vault-empty">
+                    {needle
+                      ? t("No notes with that name or text.")
                       : t("No .md notes in this folder.")}
-                </p>
-              )}
+                  </p>
+                ))}
               {failed.map((project) => (
                 <div
                   key={project.id}

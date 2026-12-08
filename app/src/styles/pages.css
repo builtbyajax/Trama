@@ -184,6 +184,10 @@ button.holder:hover {
 .line.wait {
   border-top-style: dotted;
 }
+.loom-loading .loom-title {
+  display: grid;
+  gap: 6px;
+}
 .loom-grid {
   overflow-x: auto;
   border-top: 1px solid var(--line-subtle);

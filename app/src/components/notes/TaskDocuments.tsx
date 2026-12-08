@@ -1,3 +1,4 @@
+import { LoadingMark, SkeletonRows } from "../Loading";
 import { useOverlayExit } from "../../hooks/useOverlayExit";
 import {
   useEffect,
@@ -51,6 +52,7 @@ export function TaskDocuments({
 }) {
   const [viewing, setViewing] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [listingError, setListingError] = useState("");
   const [listing, setListing] = useState<DocumentListing | null>(null);
   const [picking, setPicking] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -58,9 +60,10 @@ export function TaskDocuments({
   useEffect(() => {
     if (!root || (!picking && !viewing)) return;
     let active = true;
+    setListingError("");
     listDocuments(task.projectId).then(
       (l) => active && setListing(l),
-      (e) => active && setError(errorMessage(e)),
+      (e) => active && setListingError(errorMessage(e)),
     );
     return () => {
       active = false;
@@ -194,6 +197,7 @@ export function TaskDocuments({
         <Picker
           trigger={trigger}
           listing={listing}
+          listingError={listingError}
           taken={documents.map((d) => d.path)}
           onClose={() => setPicking(false)}
           onPick={(path) => {
@@ -240,7 +244,13 @@ function Peek({
     [text],
   );
   if (error) return <p className="doc-peek form-error">{error}</p>;
-  if (!doc) return <p className="doc-peek muted">{t("Reading…")}</p>;
+  if (!doc)
+    return (
+      <div className="doc-peek">
+        <LoadingMark label={t("Reading…")} />
+        <SkeletonRows count={4} />
+      </div>
+    );
   return (
     <div className="doc-peek scroll">
       <Markdown
@@ -260,12 +270,14 @@ function Peek({
 function Picker({
   trigger,
   listing,
+  listingError,
   taken,
   onClose,
   onPick,
 }: {
   trigger: RefObject<HTMLButtonElement | null>;
   listing: DocumentListing | null;
+  listingError: string;
   taken: string[];
   onClose: () => void;
   onPick: (path: string) => void;
@@ -350,7 +362,14 @@ function Picker({
           </div>
         ))}
         {!listing ? (
-          <p className="popover-empty">{t("Reading the notes folder…")}</p>
+          listingError ? (
+            <FormError message={listingError} />
+          ) : (
+            <>
+              <LoadingMark label={t("Reading the notes folder…")} />
+              <SkeletonRows detail />
+            </>
+          )
         ) : (
           options.length === 0 && (
             <p className="popover-empty">

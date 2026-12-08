@@ -1,3 +1,4 @@
+import { SkeletonRows } from "../Loading";
 import { useOverlayExit } from "../../hooks/useOverlayExit";
 import {
   useCallback,
@@ -312,6 +313,7 @@ export function NoteReader({
   reader,
   flash,
   fileError,
+  loading = false,
   path,
   onScroll,
   onDoubleClick,
@@ -321,6 +323,7 @@ export function NoteReader({
   reader: RefObject<HTMLDivElement | null>;
   flash: { at: number; rects: Rect[] } | null;
   fileError: string;
+  loading?: boolean;
   path: string | null;
   onScroll?: () => void;
   onDoubleClick: (target: HTMLElement) => void;
@@ -346,7 +349,13 @@ export function NoteReader({
           ))}
         </div>
       )}
-      {fileError ? (
+      {loading ? (
+        <SkeletonRows
+          label={t("Reading…")}
+          count={5}
+          className="note-content-loading"
+        />
+      ) : fileError ? (
         <div className="empty-state">
           <Icon name="warning" size={22} />
           <strong>{t("The note didn't open")}</strong>

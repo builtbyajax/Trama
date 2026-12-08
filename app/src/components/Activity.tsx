@@ -1,3 +1,4 @@
+import { LoadingMark, SkeletonRows } from "./Loading";
 import {
   Fragment,
   useEffect,
@@ -310,6 +311,7 @@ export function Activity({
   return (
     <section className="activity" aria-label={t("Task activity")}>
       <header className="activity-head">
+        {!details && !error && <LoadingMark label={t("Task activity")} />}
         <Segmented
           size="small"
           label={t("Filter activity")}
@@ -439,6 +441,11 @@ export function Activity({
             </div>
           </li>
         ))}
+        {!details && !error && (
+          <li>
+            <SkeletonRows detail />
+          </li>
+        )}
         {details && entries.length === 0 && (
           <li className="activity-empty">
             {filter === "notes"

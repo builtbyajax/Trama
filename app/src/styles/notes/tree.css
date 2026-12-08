@@ -11,6 +11,25 @@
   flex: none;
   margin: 10px 10px 6px;
 }
+.notes-search > .loading-mark {
+  position: absolute;
+  top: calc(50% - 1px);
+  right: 10px;
+}
+.notes-search.note-tree-search input {
+  padding-right: 33px;
+}
+.note-open-mark {
+  position: absolute;
+  right: 18px;
+  top: 48px;
+  z-index: 1;
+  pointer-events: none;
+}
+.note-content-loading {
+  width: min(760px, 90%);
+  margin: 36px auto 0;
+}
 /* Files, the notes changed last and those attached to tasks. */
 .notes-lists {
   flex: none;
