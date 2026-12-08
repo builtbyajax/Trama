@@ -85,13 +85,14 @@ export function Topbar({
   const sidebarLabel = t(
     sidebarExpanded ? "Collapse sidebar" : "Expand sidebar",
   );
+  const showWindowControls = usesWindowControls();
   return (
     <header
       className={`topbar ${pages ? "has-project-pages" : ""}`}
-      data-tauri-drag-region
+      data-tauri-drag-region="deep"
     >
       <div className="topbar-leading">
-        <span className="traffic-space" data-tauri-drag-region />
+        <span className="traffic-space" />
         {!sidebarFixed && (
           <button
             type="button"
@@ -139,7 +140,7 @@ export function Topbar({
           <KeyHint keys={shortcuts.forward} />
         </button>
         <span className="topbar-divider" aria-hidden="true" />
-        <nav className="crumbs" aria-label={t("Local")} data-tauri-drag-region>
+        <nav className="crumbs" aria-label={t("Local")}>
           {goal && goalProject && (
             <GoalCrumb goal={goal} project={goalProject} />
           )}
@@ -185,8 +186,13 @@ export function Topbar({
       <div className="topbar-actions">
         {views}
         {!hideSearch && <TopbarSearch onSearch={onSearch} />}
-        <MoreMenu entries={createMenu} label={t("Create")} icon="plus" />
-        {usesWindowControls() && (
+        <MoreMenu
+          entries={createMenu}
+          label={t("Create")}
+          icon="plus"
+          align={showWindowControls ? "end" : "start"}
+        />
+        {showWindowControls && (
           <>
             <span className="topbar-divider" aria-hidden="true" />
             <WindowControls />
@@ -265,10 +271,12 @@ export function MoreMenu({
   entries,
   label = t("More options"),
   icon = "more",
+  align = "start",
 }: {
   entries: MenuEntry[];
   label?: string;
   icon?: IconName;
+  align?: "start" | "end";
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -277,6 +285,7 @@ export function MoreMenu({
   const [active, setActive] = useState(0);
   const close = useCallback(() => setOpen(false), []);
   const { style, container } = usePopover(open, trigger, list, close, {
+    align,
     minWidth: 230,
   });
   function pick(index: number) {

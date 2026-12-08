@@ -16,6 +16,7 @@ import { AppearancePicker } from "./AppearancePicker";
 import { WorkspaceMark } from "./ProjectMark";
 import { ContextMenu, projectHues, type MenuItem } from "./Sidebar";
 import { t } from "../lib/i18n";
+import { isWindows } from "../lib/shortcuts";
 
 /** The workspace's name; the one Trama creates on its own has none saved. */
 export const workspaceName = (workspace?: Workspace) =>
@@ -314,7 +315,10 @@ export function FirstWorkspace({
     setBusy(false);
   }
   return (
-    <main className="first-workspace" data-tauri-drag-region>
+    <main
+      className="first-workspace"
+      data-tauri-drag-region={isWindows ? undefined : true}
+    >
       <form
         className="first-workspace-form"
         aria-labelledby="first-workspace-title"

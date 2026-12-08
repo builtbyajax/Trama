@@ -8,7 +8,7 @@ export const usesWindowControls = () => isWindows && inTauri();
 export function WindowCaption() {
   if (!usesWindowControls()) return null;
   return (
-    <header className="topbar" data-tauri-drag-region>
+    <header className="topbar" data-tauri-drag-region="deep">
       <div className="topbar-actions">
         <WindowControls />
       </div>
