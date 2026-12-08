@@ -1,6 +1,4 @@
-/* Task sheet: drops over the dimmed content island; as a page it fills the island.
-   The sheet stacks title, chips and briefing over the activity, which alone scrolls; the page
-   puts the briefing editor beside the activity. */
+/* The task sheet keeps its size while its briefing or history scrolls. */
 .sheet-scrim {
   position: absolute;
   inset: 0;
@@ -14,7 +12,7 @@
   position: absolute;
   z-index: 21;
   top: 12px;
-  bottom: 16px;
+  height: min(548px, calc(100% - 28px));
   left: 50%;
   width: min(760px, calc(100% - 40px));
   transform: translateX(-50%);
@@ -22,7 +20,6 @@
   flex-direction: column;
   min-height: 0;
   background: var(--bg-sheet);
-  border: 1px solid var(--line);
   border-radius: 14px;
   box-shadow: var(--shadow-sheet);
   overflow: hidden;
@@ -41,16 +38,163 @@
 .sheet.page {
   inset: 0;
   width: auto;
+  height: auto;
   transform: none;
   border: 0;
   border-radius: 0;
   box-shadow: none;
   background: var(--bg-canvas);
-  animation: page-in 0.18s var(--ease);
+  animation: none;
 }
-@keyframes page-in {
+/* The card and sheet take turns providing the same transition element. */
+html:active-view-transition-type(task-open, task-close):not(:has(.sheet))
+  .board
+  .card[data-task-preview-origin] {
+  view-transition-name: task-preview;
+  view-transition-class: preview-zoom;
+}
+:is(.sheet, .sheet-scrim)[data-skip-entry] {
+  animation: none;
+}
+html:active-view-transition-type(
+    task-open,
+    task-close,
+    task-expand,
+    task-collapse,
+    task-dismiss
+  )::view-transition-old(root) {
+  display: none;
+}
+html:active-view-transition-type(
+    task-open,
+    task-close,
+    task-expand,
+    task-collapse,
+    task-dismiss
+  )::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-group(.task-preview),
+::view-transition-group(.task-scrim) {
+  animation-duration: var(--preview-zoom-duration);
+  animation-timing-function: var(--ease);
+}
+::view-transition-group(.task-preview) {
+  z-index: 1;
+}
+html:active-view-transition-type(task-open, task-close)::view-transition-group(
+    .preview-zoom
+  ) {
+  z-index: 1;
+}
+html:active-view-transition-type(task-open)::view-transition-image-pair(
+    .preview-zoom
+  ) {
+  animation:
+    var(--preview-zoom-duration) var(--ease) both task-open-corners,
+    var(--preview-zoom-duration) ease-in-out both task-sheet-shadow;
+}
+html:active-view-transition-type(task-open)::view-transition-old(.preview-zoom),
+html:active-view-transition-type(task-open)::view-transition-new(
+    .preview-zoom
+  ) {
+  animation: 80ms linear both task-card-fade;
+  mix-blend-mode: normal;
+}
+html:active-view-transition-type(task-open)::view-transition-old(
+    .preview-zoom
+  ) {
+  animation-direction: reverse;
+}
+@keyframes task-open-corners {
+  from {
+    border-radius: var(--radius-card);
+    background-color: transparent;
+  }
+  25%,
+  to {
+    background-color: var(--bg-sheet);
+  }
+  to {
+    border-radius: 14px;
+  }
+}
+@keyframes task-sheet-shadow {
+  from {
+    box-shadow: none;
+  }
+  to {
+    box-shadow: var(--shadow-sheet);
+  }
+}
+::view-transition-image-pair(.task-preview) {
+  overflow: clip;
+  isolation: isolate;
+}
+html:active-view-transition-type(
+    task-expand,
+    task-collapse
+  )::view-transition-image-pair(.task-preview) {
+  animation:
+    var(--preview-zoom-duration) var(--ease) both task-expand-corners,
+    var(--preview-zoom-duration) ease-in-out both reverse task-sheet-shadow;
+}
+html:active-view-transition-type(task-collapse)::view-transition-image-pair(
+    .task-preview
+  ) {
+  animation-direction: reverse, normal;
+}
+@keyframes task-expand-corners {
+  from {
+    border-radius: 14px;
+    background-color: var(--bg-sheet);
+  }
+  to {
+    border-radius: 0;
+    background-color: var(--bg-canvas);
+  }
+}
+::view-transition-old(.task-preview),
+::view-transition-new(.task-preview) {
+  width: 100%;
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+  mix-blend-mode: normal;
+}
+html:active-view-transition-type(
+    task-expand,
+    task-collapse
+  )::view-transition-old(.task-preview),
+html:active-view-transition-type(
+    task-expand,
+    task-collapse
+  )::view-transition-new(.task-preview) {
+  animation: 115ms linear 45ms both task-card-fade;
+}
+html:active-view-transition-type(
+    task-expand,
+    task-collapse
+  )::view-transition-old(.task-preview) {
+  animation-direction: reverse;
+}
+html:active-view-transition-type(task-dismiss)::view-transition-image-pair(
+    .task-preview
+  ) {
+  animation: var(--preview-zoom-duration) var(--ease) both task-card-fade
+    reverse;
+}
+html:active-view-transition-type(task-dismiss)::view-transition-old(
+    .task-preview
+  ) {
+  animation: none;
+}
+@keyframes task-card-fade {
   from {
     opacity: 0;
+  }
+  to {
+    opacity: 1;
   }
 }
 .sheet-head {
@@ -60,23 +204,10 @@
   gap: 8px;
   height: 48px;
   padding: 0 10px 0 18px;
-  border-bottom: 1px solid var(--line-subtle);
   font-size: var(--fs-md);
 }
 .sheet-head .back {
   margin-right: 6px;
-}
-.sheet-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  color: var(--ink-2);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.sheet-state .status-dot {
-  width: 7px;
-  height: 7px;
 }
 .sheet-position {
   color: var(--ink-3);
@@ -135,53 +266,53 @@
 .save-state.error .save-dot {
   background: var(--danger);
 }
-@container sheet (max-width: 560px) {
-  .save-state {
-    display: none;
-  }
-}
-
 .sheet-body {
+  --sheet-padding: 22px;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
 }
+.sheet-identity {
+  flex: 0 1 auto;
+  max-height: 36%;
+  overflow-y: auto;
+}
+.sheet-tabs {
+  align-self: flex-start;
+  margin: 0 var(--sheet-padding) 6px;
+}
+.sheet-tabs button[aria-selected="true"] {
+  background: var(--control-active);
+  color: var(--ink);
+}
+.sheet-main,
+.sheet-history {
+  flex: 1;
+  min-height: 0;
+}
 .sheet-main {
-  flex: none;
-  max-height: 58%;
-  overflow-y: scroll;
+  overflow-y: auto;
   overscroll-behavior: contain;
+}
+.sheet-history {
+  display: flex;
+  flex-direction: column;
+}
+.sheet-body [hidden] {
+  display: none;
 }
 .sheet-main-inner {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 16px calc(28px - var(--bar)) 16px 28px;
+  padding: 10px var(--sheet-padding) 16px;
 }
 .sheet.page .sheet-body {
-  flex-direction: row;
-}
-.sheet.page .sheet-main {
-  flex: 1;
-  max-height: none;
-  min-width: 0;
+  --sheet-padding: max(clamp(22px, 5cqi, 56px), calc((100cqi - 1040px) / 2));
 }
 .sheet.page .sheet-main-inner {
-  max-width: 760px;
   gap: 18px;
-  padding: 40px calc(56px - var(--bar)) 64px 56px;
-}
-@container sheet (max-width: 820px) {
-  .sheet.page .sheet-body {
-    flex-direction: column;
-  }
-  .sheet.page .sheet-main {
-    flex: 1 1 55%;
-  }
-  .sheet.page .sheet-main-inner {
-    padding: 28px calc(24px - var(--bar)) 32px 24px;
-  }
 }
 .sheet-title {
   margin: 0 -8px;
@@ -189,7 +320,7 @@
   padding: 4px 8px;
   border-color: transparent;
   background: transparent;
-  font-size: 21px;
+  font-size: 24px;
   font-weight: 690;
   line-height: 27px;
   letter-spacing: -0.012em;
@@ -223,8 +354,8 @@
   padding: 0 10px;
   border: 0;
   border-radius: 999px;
-  box-shadow: inset 0 0 0 1px var(--edge, var(--line));
-  background: transparent;
+  box-shadow: none;
+  background: var(--field-fill);
   color: var(--ink);
   font-size: 12.5px;
   white-space: nowrap;
@@ -251,10 +382,9 @@
 .prop-chip-key {
   color: var(--ink-3);
 }
-/* A dashed line can't be a shadow, so this one keeps a real border. */
 .prop-chip.ref {
   padding: 0 9px;
-  border: 1px dashed var(--line);
+  border: 0;
   box-shadow: none;
   color: var(--ink-2);
 }

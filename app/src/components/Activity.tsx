@@ -1,4 +1,11 @@
-import { Fragment, useState, type FormEvent, type ReactNode } from "react";
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   ago,
   dateTime,
@@ -10,7 +17,6 @@ import {
 } from "../lib/types";
 import { agentName, useAgentProfiles } from "../lib/agents";
 import { noteName } from "../lib/markdown";
-import { shortcutLabel } from "../lib/shortcuts";
 import { Glyph } from "./BoardFilters";
 import { Icon } from "./Icon";
 import { t } from "../lib/i18n";
@@ -205,7 +211,10 @@ export function activityEntries(
       id: key,
       kind: agent ? "agent" : "system",
       at: events[0].createdAt,
-      meta: agent && summary ? "resumo" : undefined,
+      meta:
+        agent && (summary || events.some(reference))
+          ? t("Delivery")
+          : undefined,
       text: agent ? (summary ?? undefined) : undefined,
       changes: events
         .map((e) => (agent ? agentChange : personChange)(e, profiles))
@@ -221,7 +230,8 @@ export function activityEntries(
       id: m.id,
       kind: m.author === "agent" ? "agent" : "user",
       at: m.createdAt,
-      meta: m.author === "agent" ? t("comment") : t("message to the agent"),
+      meta:
+        m.author === "agent" ? t("Agent message") : t("message to the agent"),
       text: m.body,
       changes: [],
       refs: [],
@@ -232,7 +242,7 @@ export function activityEntries(
       id: n.id,
       kind: "note",
       at: n.createdAt,
-      meta: t("only yours"),
+      meta: t("Private annotation"),
       text: n.body,
       changes: [],
       refs: [],
@@ -257,11 +267,13 @@ const filters: { value: ActivityFilter; label: string }[] = [
  */
 export function Activity({
   details,
+  targetEntry,
   error,
   onAddNote,
   onDeleteNote,
 }: {
   details: TaskDetails | null;
+  targetEntry?: string;
   error?: string;
   onAddNote: (body: string) => Promise<boolean>;
   onDeleteNote: (id: string) => void;
@@ -270,6 +282,12 @@ export function Activity({
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<string | null>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const target = useRef<HTMLLIElement>(null);
+  const loaded = details !== null;
+  useEffect(() => {
+    target.current?.scrollIntoView({ block: "nearest" });
+  }, [loaded, targetEntry]);
   const profiles = useAgentProfiles();
   const all = details ? activityEntries(details, profiles) : [];
   const entries = all.filter(
@@ -285,15 +303,13 @@ export function Activity({
     if (await onAddNote(body)) {
       setDraft("");
       if (filter === "agent") setFilter("all");
+      list.current?.scrollTo({ top: 0 });
     }
     setBusy(false);
   }
   return (
-    <section className="activity" aria-labelledby="activity-title">
+    <section className="activity" aria-label={t("Task activity")}>
       <header className="activity-head">
-        <h2 id="activity-title" className="caps">
-          {t("Activity")}
-        </h2>
         <Segmented
           size="small"
           label={t("Filter activity")}
@@ -302,14 +318,27 @@ export function Activity({
           onChange={setFilter}
         />
       </header>
-      <ol className="activity-list scroll" aria-label={t("Task activity")}>
+      <ol
+        ref={list}
+        className="activity-list scroll"
+        aria-label={t("Task activity")}
+        aria-live="polite"
+      >
         {entries.map((e) => (
-          <li key={e.id} className={`entry ${e.kind}`}>
+          <li
+            key={e.id}
+            ref={e.id === targetEntry ? target : undefined}
+            className={`entry ${e.kind}`}
+          >
             <span className="entry-node" aria-hidden="true">
-              <Glyph
-                who={e.kind === "agent" ? "agent" : "user"}
-                profileId={e.profileId}
-              />
+              {e.kind === "note" ? (
+                <Icon name="file" size={13} />
+              ) : (
+                <Glyph
+                  who={e.kind === "agent" ? "agent" : "user"}
+                  profileId={e.profileId}
+                />
+              )}
             </span>
             <div className="entry-body">
               {e.kind !== "system" && (
@@ -321,11 +350,14 @@ export function Activity({
                         )
                       : t("You")}
                   </span>
-                  <span className="entry-meta" title={dateTime(e.at)}>
-                    {" · "}
-                    {e.meta ? `${e.meta} · ` : ""}
+                  {e.meta && <span className="entry-kind">{e.meta}</span>}
+                  <time
+                    className="entry-meta"
+                    dateTime={new Date(e.at * 1000).toISOString()}
+                    title={dateTime(e.at)}
+                  >
                     {ago(e.at)}
-                  </span>
+                  </time>
                   {e.noteId &&
                     (confirm === e.noteId ? (
                       <span className="entry-confirm">
@@ -361,28 +393,48 @@ export function Activity({
                 </span>
               )}
               {e.text && <p className="entry-text">{e.text}</p>}
-              {e.changes.length > 0 && (
-                <span
-                  className={
-                    e.kind === "system" ? "entry-system" : "entry-changes"
-                  }
-                >
-                  {e.changes.map((line, i) => (
-                    <Fragment key={i}>
-                      {i > 0 && " · "}
-                      {line}
-                    </Fragment>
-                  ))}
-                  {e.kind === "system" && (
-                    <span className="entry-meta" title={dateTime(e.at)}>
-                      {" · "}
-                      {ago(e.at)}
+              {e.kind === "agent" &&
+              e.text &&
+              (e.changes.length > 0 || e.refs.length > 0) ? (
+                <details className="entry-details">
+                  <summary>{t("Details")}</summary>
+                  {e.changes.length > 0 && (
+                    <ul>
+                      {e.changes.map((line, i) => (
+                        <li key={i}>{line}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {e.refs.length > 0 && (
+                    <code className="entry-refs">{e.refs.join(" · ")}</code>
+                  )}
+                </details>
+              ) : (
+                <>
+                  {e.changes.length > 0 && (
+                    <span
+                      className={
+                        e.kind === "system" ? "entry-system" : "entry-changes"
+                      }
+                    >
+                      {e.changes.map((line, i) => (
+                        <Fragment key={i}>
+                          {i > 0 && " · "}
+                          {line}
+                        </Fragment>
+                      ))}
+                      {e.kind === "system" && (
+                        <span className="entry-meta" title={dateTime(e.at)}>
+                          {" · "}
+                          {ago(e.at)}
+                        </span>
+                      )}
                     </span>
                   )}
-                </span>
-              )}
-              {e.refs.length > 0 && (
-                <code className="entry-refs">{e.refs.join(" · ")}</code>
+                  {e.refs.length > 0 && (
+                    <code className="entry-refs">{e.refs.join(" · ")}</code>
+                  )}
+                </>
               )}
             </div>
           </li>
@@ -403,18 +455,25 @@ export function Activity({
         )}
       </ol>
       <form className="note-composer" onSubmit={submit}>
-        <label className="note-field">
-          <Glyph who="user" />
-          <input
-            aria-label={t("New annotation")}
-            aria-describedby="note-hint"
-            placeholder={t("Write something just for you…")}
-            value={draft}
-            maxLength={4000}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-          <kbd aria-hidden="true">{shortcutLabel(["enter"])}</kbd>
-        </label>
+        <div className="note-entry">
+          <label className="note-field">
+            <input
+              aria-label={t("New annotation")}
+              aria-describedby="note-hint"
+              placeholder={t("Write something just for you…")}
+              value={draft}
+              maxLength={4000}
+              onChange={(event) => setDraft(event.target.value)}
+            />
+          </label>
+          <button
+            type="submit"
+            className="button small"
+            disabled={busy || !draft.trim()}
+          >
+            {t("Add annotation")}
+          </button>
+        </div>
         <p id="note-hint" className="note-hint">
           {t(
             "Only you see these. The agent doesn't read or change annotations.",

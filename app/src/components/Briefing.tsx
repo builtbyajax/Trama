@@ -88,6 +88,25 @@ function Marker({
 const blockClass = (b: Block) =>
   `blk blk-${b.type}${b.type === "h" ? ` blk-h${b.level ?? 2}` : ""}${b.done ? " done" : ""}`;
 
+export function BriefingRead({ value }: { value: string }) {
+  return (
+    <div className="briefing-doc">
+      {parseBriefing(value).map((b, index) => (
+        <div key={index} className={blockClass(b)}>
+          <Marker block={b} />
+          <div className="blk-text">
+            {b.type === "code" ? (
+              <pre>{b.text}</pre>
+            ) : (
+              <Inline text={b.text} links={false} />
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const kinds: {
   type: BlockType;
   level?: number;

@@ -309,7 +309,7 @@
   border-color: var(--agent-line);
 }
 /* Selected, focused or just landed, a card takes its column's color. */
-.card.selected {
+.card.selected:not([data-task-preview-origin]) {
   border-color: var(--lane, var(--accent));
   box-shadow: 0 0 0 3px
     color-mix(in srgb, var(--lane, var(--accent)) 16%, transparent);
@@ -1506,11 +1506,11 @@
   }
 }
 /* Concluded cards keep the card's look, told apart by a light green outline. */
-.done-column .card.done:not(.selected) {
+.done-column .card.done:is(:not(.selected), [data-task-preview-origin]) {
   background: var(--card);
   border-color: color-mix(in srgb, var(--success) 45%, transparent);
 }
-.done-column .card.done:not(.selected):hover {
+.done-column .card.done:is(:not(.selected), [data-task-preview-origin]):hover {
   background: var(--card-hover);
   border-color: color-mix(in srgb, var(--success) 70%, transparent);
 }

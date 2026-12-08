@@ -11,19 +11,6 @@ html:active-view-transition-type(goal-overview)::view-transition-old(root) {
 html:active-view-transition-type(goal-overview)::view-transition-new(root) {
   animation: none;
 }
-::view-transition-group(.goal-board-overview) {
-  animation-duration: 360ms;
-  animation-timing-function: var(--ease);
-}
-::view-transition-image-pair(.goal-board-overview) {
-  border-radius: var(--radius-card);
-  overflow: clip;
-}
-::view-transition-old(.goal-board-overview),
-::view-transition-new(.goal-board-overview) {
-  animation-duration: 360ms;
-  object-fit: cover;
-}
 .goal-thumbnail-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));

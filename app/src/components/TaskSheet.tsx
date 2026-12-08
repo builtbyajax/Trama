@@ -2,6 +2,8 @@ import {
   useEffect,
   useRef,
   useState,
+  ViewTransition,
+  type ComponentProps,
   type KeyboardEvent,
   type MutableRefObject,
 } from "react";
@@ -11,7 +13,6 @@ import {
   type SaveState,
 } from "../hooks/useTaskAutosave";
 import { addNote, deleteNote, errorMessage, openUrl } from "../lib/api";
-import { briefingPreview, parseBriefing } from "../lib/briefing";
 import { ariaKeys, shortcutLabel, shortcuts } from "../lib/shortcuts";
 import {
   agentName,
@@ -35,11 +36,12 @@ import { AgentTrail } from "./AgentTrail";
 import { AutoTextarea } from "./AutoTextarea";
 import { Glyph } from "./BoardFilters";
 import { BranchMenu } from "./BranchMenu";
-import { BriefingEditor, Inline } from "./Briefing";
+import { BriefingEditor, BriefingRead } from "./Briefing";
 import { CategoryMenu } from "./CategoryMenu";
 import { Field } from "./Field";
 import { Icon } from "./Icon";
 import { KeyHint } from "./KeyHint";
+import { radioKeyDown } from "./Segmented";
 import { Select, type SelectOption } from "./Select";
 import { TaskDelete } from "./TaskDelete";
 import { goalOptions, statusOptions } from "./TaskFields";
@@ -52,6 +54,11 @@ const typing = (target: EventTarget | null) =>
     Boolean(
       target.closest("[role='listbox'], [role='menu'], .briefing-editor"),
     ));
+
+const taskTabs = [
+  ["briefing", "Briefing"],
+  ["history", "History"],
+] as const;
 
 export type SheetMode = "sheet" | "page";
 
@@ -92,6 +99,7 @@ const saveText: Record<SaveState, string> = {
  */
 export function TaskSheet({
   task,
+  activityEntry,
   project,
   categories,
   areas,
@@ -99,6 +107,7 @@ export function TaskSheet({
   goals,
   onOpenNote,
   mode,
+  cardPreview,
   backLabel,
   position,
   closeGuard,
@@ -111,6 +120,7 @@ export function TaskSheet({
   onGit,
 }: {
   task: Task;
+  activityEntry?: string;
   project?: Project;
   categories: string[];
   /** The project's areas, alphabetically. */
@@ -121,6 +131,7 @@ export function TaskSheet({
   goals: Goal[];
   onOpenNote: (path: string) => void;
   mode: SheetMode;
+  cardPreview?: boolean;
   /** Where the page's back button returns to. */
   backLabel: string;
   position?: { index: number; total: number };
@@ -136,11 +147,17 @@ export function TaskSheet({
 }) {
   const sheet = useRef<HTMLElement>(null);
   const page = mode === "page";
+  const [hasExpanded, setHasExpanded] = useState(page);
+  if (page && !hasExpanded) setHasExpanded(true);
+  const skipEntry = cardPreview || hasExpanded;
   const save = useTaskAutosave(task, onChanged);
   const { value } = save;
   const activity = useTaskDetails(task);
   const [activityError, setActivityError] = useState("");
   const [editBriefing, setEditBriefing] = useState(false);
+  const [tab, setTab] = useState<(typeof taskTabs)[number][0]>(
+    activityEntry ? "history" : "briefing",
+  );
   const [confirmDelete, setConfirmDelete] = useState(false);
   const failed = save.state === "error" || save.state === "invalid";
   const profiles = useAgentProfiles();
@@ -175,7 +192,13 @@ export function TaskSheet({
     if (!page) setEditBriefing(false);
   }, [page]);
   const keyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.metaKey || event.ctrlKey || event.altKey || typing(event.target))
+    if (
+      event.defaultPrevented ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      typing(event.target)
+    )
       return;
     const go =
       event.key === "ArrowUp"
@@ -191,24 +214,38 @@ export function TaskSheet({
     setEditBriefing(true);
     onMode("page");
   };
-  const blocks = parseBriefing(value.details);
-  const preview = briefingPreview(blocks);
   const repository = project?.repositoryPath;
   const states = Object.keys(statusTitle) as TaskStatus[];
   return (
     <>
       {!page && (
-        <button
-          type="button"
-          className="sheet-scrim"
-          aria-label={t("Close task")}
-          tabIndex={-1}
-          onClick={onClose}
-        />
+        <ViewTransition
+          default="none"
+          enter={{
+            "task-open": "task-scrim",
+            "task-collapse": "task-scrim",
+            default: "none",
+          }}
+          exit={{
+            "task-close": "task-scrim",
+            "task-expand": "task-scrim",
+            default: "none",
+          }}
+        >
+          <button
+            type="button"
+            className="sheet-scrim"
+            data-skip-entry={skipEntry || undefined}
+            aria-label={t("Close task")}
+            tabIndex={-1}
+            onClick={onClose}
+          />
+        </ViewTransition>
       )}
-      <section
+      <TaskSheetFrame
         ref={sheet}
         className={`sheet ${page ? "page" : ""}`}
+        data-skip-entry={skipEntry || undefined}
         aria-label={t("Task: {0}", [task.title])}
         tabIndex={-1}
         onKeyDown={keyDown}
@@ -224,14 +261,6 @@ export function TaskSheet({
               {backLabel}
             </button>
           )}
-          <span className="sheet-state">
-            <span
-              className="status-dot"
-              style={{ background: `var(--s-${value.status})` }}
-              aria-hidden="true"
-            />
-            {statusTitle[value.status]}
-          </span>
           {position && (
             <span className="sheet-position">
               {position.index + 1} {t("of")} {position.total}
@@ -283,22 +312,20 @@ export function TaskSheet({
             >
               <Icon name="trash" size={15} />
             </button>
-            {!page && (
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={t("Close task")}
-                data-tooltip={t("Close  {0}", [shortcutLabel(["escape"])])}
-                data-tooltip-align="end"
-                onClick={onClose}
-              >
-                <Icon name="close" size={14} />
-              </button>
-            )}
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={t("Close task")}
+              data-tooltip={t("Close  {0}", [shortcutLabel(["escape"])])}
+              data-tooltip-align="end"
+              onClick={onClose}
+            >
+              <Icon name="close" size={14} />
+            </button>
           </span>
         </header>
         <div className="sheet-body">
-          <div className="sheet-main scroll">
+          <div className="sheet-identity scroll">
             <div className="sheet-main-inner">
               <Field
                 label={t("Heading")}
@@ -455,6 +482,45 @@ export function TaskSheet({
                       : t("The agent is on this task")}
                 </p>
               )}
+            </div>
+          </div>
+          <div
+            className="sheet-tabs segmented small"
+            role="tablist"
+            aria-label={t("Task content")}
+          >
+            {taskTabs.map(([key, label], index) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                id={`task-tab-${key}`}
+                aria-selected={tab === key}
+                aria-controls={`task-panel-${key}`}
+                tabIndex={tab === key ? 0 : -1}
+                onClick={() => setTab(key)}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowUp" || event.key === "ArrowDown")
+                    return;
+                  const list = event.currentTarget.parentElement;
+                  radioKeyDown(event, taskTabs.length, index, (next) => {
+                    setTab(taskTabs[next][0]);
+                    list?.querySelectorAll("button")[next]?.focus();
+                  });
+                }}
+              >
+                {t(label)}
+              </button>
+            ))}
+          </div>
+          <div
+            id="task-panel-briefing"
+            className="sheet-main scroll"
+            role="tabpanel"
+            aria-labelledby="task-tab-briefing"
+            hidden={tab !== "briefing"}
+          >
+            <div className="sheet-main-inner">
               {page ? (
                 <section className="briefing" aria-labelledby="briefing-title">
                   <header className="briefing-head">
@@ -482,8 +548,7 @@ export function TaskSheet({
                   </p>
                 </section>
               ) : (
-                /* The whole card opens the full page to edit. To-dos, links and its own
-                   buttons keep their click; the keyboard reaches it through a hidden button. */
+                /* The card opens the editor; a separate button gives it a keyboard target. */
                 <section
                   className="briefing card"
                   aria-labelledby="briefing-title"
@@ -518,10 +583,8 @@ export function TaskSheet({
                     </span>
                   </header>
                   <div className="briefing-body">
-                    {preview.text ? (
-                      <p className="briefing-preview">
-                        <Inline text={preview.text} links={false} />
-                      </p>
+                    {value.details.trim() ? (
+                      <BriefingRead value={value.details} />
                     ) : (
                       <p className="briefing-empty">
                         {t(
@@ -542,31 +605,45 @@ export function TaskSheet({
                 }}
                 onOpenNote={onOpenNote}
               />
+              {activityError && (
+                <p className="form-error" role="alert">
+                  {activityError}
+                </p>
+              )}
             </div>
           </div>
-          <Activity
-            details={activity.details}
-            error={activity.error || activityError}
-            onAddNote={async (body) => {
-              try {
-                await addNote(task, body);
-                setActivityError("");
-                await activity.reload();
-                return true;
-              } catch (e) {
-                setActivityError(errorMessage(e));
-                return false;
-              }
-            }}
-            onDeleteNote={(id) =>
-              void deleteNote(task, id)
-                .then(() => {
+          <div
+            id="task-panel-history"
+            className="sheet-history"
+            role="tabpanel"
+            aria-labelledby="task-tab-history"
+            hidden={tab !== "history"}
+          >
+            <Activity
+              targetEntry={activityEntry}
+              details={activity.details}
+              error={activity.error || activityError}
+              onAddNote={async (body) => {
+                try {
+                  await addNote(task, body);
                   setActivityError("");
-                  return activity.reload();
-                })
-                .catch((e) => setActivityError(errorMessage(e)))
-            }
-          />
+                  await activity.reload();
+                  return true;
+                } catch (e) {
+                  setActivityError(errorMessage(e));
+                  return false;
+                }
+              }}
+              onDeleteNote={(id) =>
+                void deleteNote(task, id)
+                  .then(() => {
+                    setActivityError("");
+                    return activity.reload();
+                  })
+                  .catch((e) => setActivityError(errorMessage(e)))
+              }
+            />
+          </div>
         </div>
         {failed && (
           <footer className="sheet-foot">
@@ -589,7 +666,7 @@ export function TaskSheet({
             </button>
           </footer>
         )}
-      </section>
+      </TaskSheetFrame>
       {confirmDelete && (
         <TaskDelete
           task={task}
@@ -603,5 +680,27 @@ export function TaskSheet({
         />
       )}
     </>
+  );
+}
+
+function TaskSheetFrame(props: ComponentProps<"section">) {
+  return (
+    <ViewTransition
+      name="task-preview"
+      default="none"
+      enter={{ "task-open": "preview-zoom", default: "none" }}
+      exit={{
+        "task-close": "preview-zoom",
+        "task-dismiss": "task-preview",
+        default: "none",
+      }}
+      update={{
+        "task-expand": "task-preview",
+        "task-collapse": "task-preview",
+        default: "none",
+      }}
+    >
+      <section {...props} />
+    </ViewTransition>
   );
 }

@@ -16,7 +16,7 @@ export function GoalBoardTransition({
           : `goal-board-${goalId === "*" ? "all-tasks" : CSS.escape(goalId || "loose")}`
       }
       default="none"
-      share={{ default: "none", "goal-overview": "goal-board-overview" }}
+      share={{ default: "none", "goal-overview": "preview-zoom" }}
     >
       {children}
     </ViewTransition>

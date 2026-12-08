@@ -176,7 +176,12 @@ export function App() {
   );
   const [filters, setFilters] = useState<Record<string, BoardFilter>>({});
   // Whether the board's done column is open, per project and goal; unset follows the goal.
-  const [selected, setSelected] = useState<{ id: string } | null>(null);
+  const [selected, setSelected] = useState<{
+    id: string;
+    cardPreview?: boolean;
+    activityEntry?: { id: string; openedAt: number };
+  } | null>(null);
+  const taskPreviewOrigin = useRef<HTMLElement | null>(null);
   const [sheetMode, setSheetMode] = useState<SheetMode>("sheet");
   const closeGuard = useRef<(() => boolean) | null>(null);
   const [search, setSearch] = useState(false);
@@ -188,6 +193,16 @@ export function App() {
     status: TaskStatus;
   } | null>(null);
   const [projectComposer, setProjectComposer] = useState<{
+  function changeSheetMode(next: SheetMode) {
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setSheetMode(next);
+      return;
+    }
+    startTransition(() => {
+      addTransitionType(next === "page" ? "task-expand" : "task-collapse");
+      setSheetMode(next);
+    });
+  }
     project?: Project;
   } | null>(null);
   const [projectDelete, setProjectDelete] = useState<Project | null>(null);
@@ -327,7 +342,7 @@ export function App() {
   const sheetBranches =
     sheetProject?.id === project?.id ? branches : otherBranches;
   /** Closes the open task unless it has unsaved edits; returns whether it closed. */
-  function closeDetails() {
+  function closeDetails(animate = false) {
     if (selectedTask && closeGuard.current?.()) return false;
     setSelected(null);
     setSheetMode("sheet");
@@ -345,6 +360,30 @@ export function App() {
       !closeDetails()
     )
       return;
+    const motion =
+      animate && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const card = taskPreviewOrigin.current;
+    if (motion && selected?.cardPreview && card?.isConnected) {
+      const bounds = card.getBoundingClientRect();
+      const x = bounds.left + bounds.width / 2;
+      const y = bounds.top + bounds.height / 2;
+      if (document.elementsFromPoint(x, y).includes(card)) {
+        startTransition(() => {
+          addTransitionType("task-close");
+          setSelected(null);
+          setSheetMode("sheet");
+        });
+        return true;
+      }
+    }
+    if (motion && sheetMode === "page") {
+      startTransition(() => {
+        addTransitionType("task-dismiss");
+        setSelected(null);
+        setSheetMode("sheet");
+      });
+      return true;
+    }
     const keep =
       next.kind === "project" &&
       destination.kind === "project" &&
@@ -352,7 +391,7 @@ export function App() {
     go({ destination: next, mode: keep ? mode : "project" });
   };
   function back() {
-    if (selectedTask) closeDetails();
+    if (selectedTask) closeDetails(true);
     else if (reading) setDiffTitle(null);
     else if (project && mode === "board") neighboringGoal(-1);
     else nav.back();
@@ -445,10 +484,11 @@ export function App() {
     forward: () =>
       project && mode === "board" ? neighboringGoal(1) : nav.forward(),
     toggleFullPage: () => {
-      if (selectedTask) setSheetMode((v) => (v === "page" ? "sheet" : "page"));
+      if (selectedTask)
+        changeSheetMode(sheetMode === "page" ? "sheet" : "page");
     },
     closeDetails: () => {
-      if (selectedTask) closeDetails();
+      if (selectedTask) closeDetails(true);
     },
   });
   function assignTask(task: Task, assignee: TaskAssignee) {
@@ -464,7 +504,7 @@ export function App() {
       .catch((e) => notify(errorMessage(e), true));
   }
 
-  function openTask(task: Task) {
+  function openTask(task: Task, activityEntry?: string) {
     // From the project page or the Archive the task opens over it; anywhere else, over its board.
     const onPage =
       mode === "project" &&
@@ -478,7 +518,32 @@ export function App() {
       mode: onPage ? "project" : "board",
     });
     setGitFocus(null);
-    setSelected({ id: task.id });
+    const card = document.activeElement;
+    taskPreviewOrigin.current?.removeAttribute("data-task-preview-origin");
+    taskPreviewOrigin.current = null;
+    if (
+      mode === "board" &&
+      project?.id === task.projectId &&
+      !selectedTask &&
+      card instanceof HTMLElement &&
+      card.matches(".board .card") &&
+      card.dataset.taskId === task.id &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      taskPreviewOrigin.current = card;
+      card.dataset.taskPreviewOrigin = "";
+      startTransition(() => {
+        addTransitionType("task-open");
+        setSelected({ id: task.id, cardPreview: true });
+      });
+    } else {
+      setSelected({
+        id: task.id,
+        activityEntry: activityEntry
+          ? { id: activityEntry, openedAt: performance.now() }
+          : undefined,
+      });
+    }
   }
   function openTaskGit(task: Task) {
     if (!closeDetails()) return;
@@ -1407,7 +1472,7 @@ export function App() {
             </div>
             {selectedTask && (
               <TaskSheet
-                key={selectedTask.id}
+                key={`${selectedTask.id}:${selected?.activityEntry?.openedAt ?? ""}`}
                 task={selectedTask}
                 project={data.projects.find(
                   (p) => p.id === selectedTask.projectId,
@@ -1437,9 +1502,10 @@ export function App() {
                 }
                 closeGuard={closeGuard}
                 onPrevious={step(-1)}
+                activityEntry={selected?.activityEntry?.id}
                 onNext={step(1)}
-                onMode={setSheetMode}
-                onClose={closeDetails}
+                onMode={changeSheetMode}
+                onClose={() => closeDetails(true)}
                 onChanged={() => void refresh()}
                 onDeleted={(task) => {
                   closeGuard.current = null;
@@ -1453,6 +1519,7 @@ export function App() {
                     destination: {
                       kind: "project",
                       id: selectedTask.projectId,
+                cardPreview={selected?.cardPreview}
                     },
                     mode: "git",
                   });

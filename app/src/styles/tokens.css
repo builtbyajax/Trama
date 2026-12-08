@@ -103,6 +103,7 @@
   --bar-width: 8px;
   --bar: var(--bar-width);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --preview-zoom-duration: 360ms;
   --radius-card: 10px;
   --radius-control: 7px;
   --radius-panel: 12px;
