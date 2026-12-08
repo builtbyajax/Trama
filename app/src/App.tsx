@@ -12,7 +12,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type PointerEvent,
 } from "react";
 import { AgentProfilesContext } from "./lib/agents";
@@ -47,6 +46,7 @@ import { useToast } from "./hooks/useToast";
 import { useAppUpdater } from "./hooks/useAppUpdater";
 import { useWorkspaces } from "./hooks/useWorkspaces";
 import { Tooltips } from "./components/Tooltips";
+import { ToastCountdown } from "./components/ToastCountdown";
 import {
   ArchivePage,
   archiveSections,
@@ -1694,16 +1694,7 @@ export function App() {
                 {toast.action.label}
               </button>
             )}
-            {toast.action && (
-              // Fills up while the action can still be used.
-              <span
-                className="toast-time"
-                style={
-                  { "--toast-time": `${toast.duration}ms` } as CSSProperties
-                }
-                aria-hidden="true"
-              />
-            )}
+            {toast.action && <ToastCountdown duration={toast.duration} />}
           </div>
         )}
         {composer && (

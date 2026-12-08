@@ -42,7 +42,7 @@ export function useToast() {
       text,
       tone: status === "info" ? "info" : status ? "error" : "success",
       action,
-      duration: status === true || action ? 6000 : 3200,
+      duration: action ? 4500 : status === true ? 6000 : 3200,
     });
   const dismiss = () =>
     setToast((current) => current && { ...current, leaving: true });
