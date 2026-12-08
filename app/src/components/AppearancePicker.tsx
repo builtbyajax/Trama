@@ -13,7 +13,12 @@ import { Field } from "./Field";
 import { Icon } from "./Icon";
 import { ColorPicker } from "./ColorPicker";
 import { projectHues } from "./Sidebar";
-import { initialOf, projectIcons, ProjectMark } from "./ProjectMark";
+import {
+  initialOf,
+  projectIcons,
+  ProjectMark,
+  WorkspaceMark,
+} from "./ProjectMark";
 
 export function AppearancePicker({
   name,
@@ -21,12 +26,14 @@ export function AppearancePicker({
   icon,
   onColor,
   onIcon,
+  workspace = false,
 }: {
   name: string;
   color: number | null;
   icon: string | null;
   onColor: (color: number) => void;
   onIcon: (icon: string | null) => void;
+  workspace?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -85,12 +92,16 @@ export function AppearancePicker({
     <section className="appearance-picker">
       <h3>{t("Appearance")}</h3>
       <div className="appearance-row">
-        <ProjectMark
-          name={name}
-          icon={icon}
-          color={color === null ? undefined : projectHues[color]}
-          size="large"
-        />
+        {workspace ? (
+          <WorkspaceMark name={name} color={color} icon={icon} large />
+        ) : (
+          <ProjectMark
+            name={name}
+            icon={icon}
+            color={color === null ? undefined : projectHues[color]}
+            size="large"
+          />
+        )}
         <div className="appearance-description">
           <strong>{name.trim() || t("Name's initial")}</strong>
           <span>{selected?.label ?? t("The initial follows the name.")}</span>

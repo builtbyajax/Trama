@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   chooseDatabase,
   createWorkspace,
@@ -10,10 +10,10 @@ import {
 import type { Workspace, Workspaces } from "../lib/types";
 import { BrandMark } from "./BrandMark";
 import { Field } from "./Field";
-import { Icon, type IconName } from "./Icon";
+import { Icon } from "./Icon";
 import { Modal } from "./Modal";
 import { AppearancePicker } from "./AppearancePicker";
-import { initialOf, projectIcons } from "./ProjectMark";
+import { WorkspaceMark } from "./ProjectMark";
 import { ContextMenu, projectHues, type MenuItem } from "./Sidebar";
 import { t } from "../lib/i18n";
 
@@ -31,41 +31,6 @@ export const activeWorkspace = (list: Workspaces | null) =>
 export const needsName = (path: string, list: Workspaces | null) =>
   /(^|[\\/])workspace\.sqlite$/.test(path) &&
   !list?.workspaces.some((w) => w.path === path);
-
-const known = new Set<string>(projectIcons.map((icon) => icon.name));
-const hueOf = (color: number) => projectHues[color % projectHues.length];
-
-/**
- * A workspace's icon or initial on a tile filled with its color. One without a color, like the
- * workspace Trama creates on its own, keeps the plain gray tile.
- */
-function WorkspaceMark({
-  name,
-  color,
-  icon,
-}: {
-  name: string;
-  color: number | null;
-  icon: string | null;
-}) {
-  return (
-    <span
-      className={`workspace-mark ${color === null ? "" : "tinted"}`}
-      style={
-        color === null
-          ? undefined
-          : ({ "--hue": hueOf(color) } as CSSProperties)
-      }
-      aria-hidden="true"
-    >
-      {icon && known.has(icon) ? (
-        <Icon name={icon as IconName} size={12} />
-      ) : (
-        initialOf(name)
-      )}
-    </span>
-  );
-}
 
 /** Workspaces the open one can send a project to. */
 export const otherWorkspaces = (list: Workspaces | null) =>
@@ -231,6 +196,7 @@ function WorkspaceFields({
         )}
       </Field>
       <AppearancePicker
+        workspace
         name={name}
         color={color}
         icon={icon}
