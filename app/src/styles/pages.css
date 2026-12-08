@@ -130,7 +130,7 @@ button.holder:hover {
   color: var(--agent-ink);
 }
 .holder.idle .holder-count {
-  color: var(--ink-off);
+  color: var(--ink-3);
 }
 .holder b {
   font-weight: 600;
@@ -197,7 +197,7 @@ button.holder:hover {
 }
 .loom-head {
   height: 30px;
-  color: var(--ink-off);
+  color: var(--ink-3);
   font-size: var(--fs-xs);
 }
 .loom-days {

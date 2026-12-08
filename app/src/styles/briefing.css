@@ -147,7 +147,7 @@
 }
 .briefing-editor .blk-text.empty::before {
   content: attr(data-placeholder);
-  color: var(--ink-off);
+  color: var(--ink-3);
 }
 .blk-input {
   margin: 0 -6px;
@@ -167,7 +167,7 @@
   outline: none;
 }
 .blk-input::placeholder {
-  color: var(--ink-off);
+  color: var(--ink-3);
 }
 .blk-h .blk-text,
 .blk-h .blk-input {

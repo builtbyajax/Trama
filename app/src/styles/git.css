@@ -113,7 +113,7 @@
 }
 .history-count {
   font-weight: 400;
-  color: var(--ink-off);
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 .history-section-head {
@@ -235,7 +235,7 @@
   color: var(--ink-2);
 }
 .history-sub code.gone {
-  color: var(--ink-off);
+  color: var(--ink-3);
   text-decoration: line-through;
 }
 .history-note {

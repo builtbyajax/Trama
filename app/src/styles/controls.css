@@ -463,7 +463,7 @@ kbd {
 .popover-hint {
   flex: none;
   margin-left: 12px;
-  color: var(--ink-off);
+  color: var(--ink-3);
   font: inherit;
   font-size: var(--fs-xs);
 }
@@ -578,7 +578,8 @@ input[aria-invalid="true"] {
 }
 input::placeholder,
 textarea::placeholder {
-  color: var(--ink-off);
+  color: var(--ink-3);
+  opacity: 1;
 }
 .input-row {
   display: flex;

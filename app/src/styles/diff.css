@@ -81,7 +81,7 @@
 }
 .diff-folder-count {
   margin-left: auto;
-  color: var(--ink-off);
+  color: var(--ink-3);
   font-family: var(--font);
 }
 .diff-tree .file-item {
@@ -448,7 +448,7 @@
   width: var(--num-w, 6ch);
   padding-right: 8px;
   text-align: right;
-  color: var(--ink-off);
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
   user-select: none;
 }
@@ -506,7 +506,7 @@
   background: var(--del-mark);
 }
 .newline-note {
-  color: var(--ink-off);
+  color: var(--ink-3);
   user-select: none;
 }
 .diff-placeholder {

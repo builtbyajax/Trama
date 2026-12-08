@@ -1319,7 +1319,7 @@
 }
 .recap-axis {
   height: 22px;
-  color: var(--ink-off);
+  color: var(--ink-3);
   font-size: var(--fs-xs);
 }
 .recap-track {
@@ -1424,7 +1424,7 @@
   margin-top: 8px;
 }
 .recap-hint {
-  color: var(--ink-off);
+  color: var(--ink-3);
   font-size: var(--fs-sm);
 }
 .recap-points {

@@ -426,7 +426,7 @@ html:active-view-transition-type(task-dismiss)::view-transition-old(
   outline: none;
 }
 .category-menu input::placeholder {
-  color: var(--ink-off);
+  color: var(--ink-3);
 }
 .popover-empty {
   padding: 6px 8px;

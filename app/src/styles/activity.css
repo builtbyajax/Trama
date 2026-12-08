@@ -190,7 +190,7 @@
   border-bottom: 1px solid var(--line-subtle);
 }
 .note-field input::placeholder {
-  color: var(--ink-off);
+  color: var(--ink-3);
 }
 .note-hint {
   font-size: 11.5px;

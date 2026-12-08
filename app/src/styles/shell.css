@@ -337,7 +337,7 @@ body.resizing-sidebar {
   font-weight: 650;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--ink-off);
+  color: var(--ink-3);
 }
 /* Shown while the pointer is over the section, like the rows of the category list. */
 .sidebar-section .icon-button {
@@ -1061,7 +1061,7 @@ html:is(
   font-variant-numeric: tabular-nums;
 }
 .date-day.outside {
-  color: var(--ink-off);
+  color: var(--ink-3);
 }
 .date-day:hover {
   background: var(--hover);
@@ -1432,7 +1432,7 @@ html:is(
   font-weight: 650;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: var(--ink-off);
+  color: var(--ink-3);
 }
 
 .project-body {
