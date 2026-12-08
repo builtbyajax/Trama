@@ -58,6 +58,7 @@ vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => windowControls,
 }));
 vi.mock("../App", () => ({ App: () => <p>Board</p> }));
+vi.mock("../hooks/useReducedMotion", () => ({ useReducedMotion: () => true }));
 vi.mock("../lib/updater", () => ({
   checkAppUpdate: vi.fn().mockResolvedValue(null),
   installAppUpdate: vi.fn(),

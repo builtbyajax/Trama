@@ -33,7 +33,7 @@ import { ProjectNotesSetup } from "./components/notes/NotesSetup";
 import { Vaults } from "./components/notes/Vaults";
 import { CategoryManager } from "./components/CategoryManager";
 import { Topbar, type Crumb, type TopbarGoal } from "./components/Topbar";
-import { WindowCaption } from "./components/WindowControls";
+import { Startup } from "./components/Startup";
 import { Preferences, PreferencesNav } from "./components/Preferences";
 import { useAppCommands } from "./hooks/useAppCommands";
 import { useBoardMoves } from "./hooks/useBoardMoves";
@@ -831,26 +831,7 @@ export function App() {
     const id = filters[destination.id]?.goal;
     if (id !== undefined && id !== "*") store(lastGoalKey(destination.id), id);
   }, [destination, filters, mode]);
-  if (!data)
-    return (
-      <div className="window">
-        <WindowCaption />
-        <main className="fatal" data-tauri-drag-region>
-          <div>
-            {error ? (
-              <>
-                <p role="alert">{error}</p>
-                <button className="button" onClick={() => void refresh()}>
-                  {t("Try again")}
-                </button>
-              </>
-            ) : (
-              <span role="status">{t("Loading…")}</span>
-            )}
-          </div>
-        </main>
-      </div>
-    );
+  if (!data) return <Startup error={error} onRetry={refresh} />;
   // A new project gets the color fewest projects use.
   const colorUse = projectHues.map(
     (_, hue) => data.projects.filter((p) => p.color === hue).length,

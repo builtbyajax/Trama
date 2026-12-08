@@ -1,6 +1,7 @@
 /* Entry point: tokens first, then shared controls, then one file per area of the window. */
 @import "./tokens.css";
 @import "./base.css";
+@import "./loading.css";
 @import "./controls.css";
 @import "./preview-zoom.css";
 @import "./shell.css";

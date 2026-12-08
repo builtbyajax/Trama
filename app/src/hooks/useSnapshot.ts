@@ -12,14 +12,17 @@ export function useSnapshot(onLoaded: (snapshot: Snapshot) => void) {
   const [error, setError] = useState<string | null>(null);
   const [revision, setRevision] = useState(0);
   const snapshotRef = useRef<Snapshot | null>(null);
+  const initialLoad = useRef(onLoaded);
   const refresh = useCallback(async (force = true) => {
     try {
       const loaded = await loadSnapshot();
       setError(null);
       if (JSON.stringify(snapshotRef.current) !== JSON.stringify(loaded)) {
+        const first = snapshotRef.current === null;
         snapshotRef.current = loaded;
         setSnapshot(loaded);
         setRevision((v) => v + 1);
+        if (first) initialLoad.current(loaded);
       }
       if (force) setRevision((v) => v + 1);
     } catch (e) {
@@ -30,14 +33,14 @@ export function useSnapshot(onLoaded: (snapshot: Snapshot) => void) {
     let active = true;
     loadSnapshot()
       .then((loaded) => {
-        if (active) {
+        if (active && snapshotRef.current === null) {
           snapshotRef.current = loaded;
           setSnapshot(loaded);
           onLoaded(loaded);
         }
       })
       .catch((e) => {
-        if (active) setError(errorMessage(e));
+        if (active && snapshotRef.current === null) setError(errorMessage(e));
       });
     return () => {
       active = false;

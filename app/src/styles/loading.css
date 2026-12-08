@@ -1,0 +1,125 @@
+.loading-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.startup-mark {
+  opacity: 0;
+  animation: loading-visible 0s var(--startup-wait) forwards;
+}
+@keyframes loading-visible {
+  to {
+    opacity: 1;
+  }
+}
+.startup-problem {
+  width: min(370px, calc(100% - 32px));
+}
+.startup-problem h1 {
+  margin: 12px 0 6px;
+  font-size: 22px;
+  font-weight: 650;
+}
+.startup-problem p {
+  color: var(--ink-2);
+}
+.startup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+}
+.startup-actions .startup-diagnosis {
+  background: transparent;
+  color: var(--ink-2);
+}
+.startup-technical {
+  margin: var(--sp-3) var(--sp-5) var(--sp-5);
+  overflow-wrap: anywhere;
+}
+.loading-mark,
+.skeleton-line,
+.skeleton-icon {
+  --loading-delay: calc(240ms + var(--skeleton-index, 0) * 35ms);
+  animation:
+    loading-enter 180ms ease-out var(--loading-delay) both,
+    loading-pulse 1.35s ease-in-out calc(var(--loading-delay) + 180ms) infinite
+      alternate;
+}
+.loading-mark {
+  display: inline-block;
+  flex: none;
+  align-self: center;
+  width: 17px;
+  height: 2px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+.skeleton-line,
+.skeleton-icon {
+  display: block;
+  min-width: 0;
+  border-radius: 999px;
+  background: var(--control-active);
+}
+.skeleton-line {
+  height: 7px;
+}
+.skeleton-icon {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+.skeleton-rows {
+  display: grid;
+}
+.skeleton-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 22px;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: var(--skeleton-row-height, 34px);
+  padding-inline: var(--sp-2);
+}
+.skeleton-copy {
+  display: grid;
+  gap: 6px;
+}
+.skeleton-copy .skeleton-line:nth-child(2),
+.skeleton-meta .skeleton-line {
+  height: 5px;
+}
+.loading-head {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+}
+.loading-head > .loading-mark {
+  margin-inline-start: auto;
+}
+@keyframes loading-enter {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.46;
+  }
+}
+@keyframes loading-pulse {
+  from {
+    opacity: 0.46;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-mark,
+  .skeleton-line,
+  .skeleton-icon {
+    animation: loading-visible 0s var(--loading-delay) both;
+  }
+}
