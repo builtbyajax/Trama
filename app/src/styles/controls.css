@@ -228,9 +228,11 @@ kbd {
 }
 .select > .icon {
   color: var(--ink-3);
+}
+:is(.select, .prop-chip[aria-haspopup="menu"]) > .icon:last-child {
   transition: transform 0.15s var(--ease);
 }
-.select.open > .icon {
+:is(.select, .prop-chip[aria-haspopup="menu"]).open > .icon:last-child {
   transform: rotate(180deg);
 }
 .field .select {

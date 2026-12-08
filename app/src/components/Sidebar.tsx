@@ -742,7 +742,11 @@ export function ContextMenu({
   width?: number;
   align?: "start" | "end";
   /** A field above the rows that narrows them by name, with what to say when none is left. */
-  search?: { label: string; empty: (query: string) => string };
+  search?: {
+    label: string;
+    empty: (query: string) => string;
+    create?: (query: string) => MenuItem;
+  };
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -757,6 +761,12 @@ export function ContextMenu({
         .map((item) => ({ ...item, separated: false, section: undefined }))
     : items.filter((item) => !item.pinned);
   const pinned = items.filter((item) => item.pinned);
+  if (
+    needle &&
+    search?.create &&
+    !items.some((item) => !item.pinned && fold(item.label) === needle)
+  )
+    rows.push(search.create(query.trim()));
   const [position, setPosition] = useState({ left: x, top: y });
   // With a search, the width found on opening stays, so narrowing the rows doesn't shrink it.
   const [opened, setOpened] = useState<number>();
@@ -922,6 +932,7 @@ export function ContextMenu({
             placeholder={search.label}
             autoComplete="off"
             spellCheck={false}
+            maxLength={search.create ? 80 : undefined}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
