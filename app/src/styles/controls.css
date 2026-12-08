@@ -340,6 +340,12 @@ kbd {
   color: var(--ink-3);
   font-size: var(--fs-xs);
 }
+.more-menu-hint {
+  display: block;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  white-space: normal;
+}
 .popover-option.create {
   color: var(--accent-text);
 }
@@ -790,6 +796,13 @@ input[type="checkbox"]:checked::after {
 .popover-option[aria-disabled="true"] {
   opacity: 0.4;
   background: transparent;
+}
+.popover-option[aria-disabled="true"]:has(.more-menu-hint) {
+  opacity: 1;
+  color: var(--ink-3);
+}
+.popover-option[aria-disabled="true"]:has(.more-menu-hint).active {
+  background: var(--hover);
 }
 
 @property --fade-top {

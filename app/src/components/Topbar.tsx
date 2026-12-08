@@ -28,6 +28,7 @@ export interface MenuEntry {
   label: string;
   keys?: string[];
   disabled?: boolean;
+  hint?: string;
   onSelect: () => void;
 }
 
@@ -351,13 +352,22 @@ export function MoreMenu({
                 key={entry.label}
                 id={`more-${index}`}
                 role="menuitem"
+                aria-label={entry.hint ? entry.label : undefined}
+                aria-describedby={entry.hint ? `more-${index}-hint` : undefined}
                 aria-disabled={entry.disabled || undefined}
                 className={`popover-option ${index === active ? "active" : ""}`}
                 onMouseMove={() => setActive(index)}
                 onClick={() => pick(index)}
               >
-                <span className="popover-label">{entry.label}</span>
-                {entry.keys && (
+                <span className="popover-label">
+                  {entry.label}
+                  {entry.hint && (
+                    <small className="more-menu-hint" id={`more-${index}-hint`}>
+                      {entry.hint}
+                    </small>
+                  )}
+                </span>
+                {!entry.hint && entry.keys && (
                   <kbd className="menu-keys">{shortcutLabel(entry.keys)}</kbd>
                 )}
               </div>

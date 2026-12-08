@@ -540,8 +540,9 @@ export function App() {
     if (path) setNoteRequest({ path, at: Date.now(), find, edit });
   }
   function newTask(status?: TaskStatus) {
-    if (!snapshot?.projects.length) {
-      setProjectComposer({});
+    if (!snapshot) return;
+    if (!snapshot.projects.length) {
+      notify(t("Add a project first."));
       return;
     }
     setComposer({
@@ -1179,6 +1180,11 @@ export function App() {
             {
               label: t("New task"),
               keys: shortcuts.newTask,
+              disabled: data.projects.length === 0,
+              hint:
+                data.projects.length === 0
+                  ? t("Add a project first.")
+                  : undefined,
               onSelect: () => newTask(),
             },
             {

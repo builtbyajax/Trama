@@ -251,6 +251,7 @@ export const ptBR = {
   History: "Histórico",
   "In progress": "Em andamento",
   Goals: "Metas",
+  "Add a project first.": "Adicione um projeto primeiro.",
   "Close window": "Fechar janela",
   "In review": "Em revisão",
   "Invalid URL.": "URL inválida.",
