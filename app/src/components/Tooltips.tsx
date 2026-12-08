@@ -21,6 +21,7 @@ export function Tooltips() {
   const hiddenAt = useRef(0);
   useEffect(() => {
     let timer = 0;
+    let pressed: { anchor: HTMLElement; x: number; y: number } | null = null;
     const set = (next: Tip | null) => {
       if (!next && shown.current) hiddenAt.current = performance.now();
       shown.current = next?.anchor ?? null;
@@ -33,6 +34,11 @@ export function Tooltips() {
     const hide = () => {
       window.clearTimeout(timer);
       if (shown.current) set(null);
+    };
+    const press = (event: PointerEvent) => {
+      const anchor = target(event.target);
+      pressed = anchor ? { anchor, x: event.clientX, y: event.clientY } : null;
+      hide();
     };
     const moving = () =>
       Boolean(
@@ -50,6 +56,15 @@ export function Tooltips() {
     const over = (event: PointerEvent) => {
       if (event.pointerType === "touch" || moving()) return hide();
       const anchor = target(event.target);
+      // A view transition can dispatch pointerover again without the mouse moving.
+      if (pressed) {
+        if (
+          anchor === pressed.anchor ||
+          (event.clientX === pressed.x && event.clientY === pressed.y)
+        )
+          return;
+        pressed = null;
+      }
       if (!anchor) return hide();
       if (shown.current === anchor) return;
       // Moving between neighbours keeps the tooltip without a new delay.
@@ -63,7 +78,7 @@ export function Tooltips() {
       else hide();
     };
     document.addEventListener("pointerover", over);
-    document.addEventListener("pointerdown", hide, true);
+    document.addEventListener("pointerdown", press, true);
     document.addEventListener("keydown", hide, true);
     document.addEventListener("focusin", focus);
     document.addEventListener("focusout", hide);
@@ -72,7 +87,7 @@ export function Tooltips() {
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("pointerover", over);
-      document.removeEventListener("pointerdown", hide, true);
+      document.removeEventListener("pointerdown", press, true);
       document.removeEventListener("keydown", hide, true);
       document.removeEventListener("focusin", focus);
       document.removeEventListener("focusout", hide);

@@ -37,3 +37,34 @@ it("suppresses hover and focus tooltips while panning, including pending timers"
   act(() => vi.advanceTimersByTime(400));
   expect(document.querySelector(".tooltip")?.textContent).toBe("Move");
 });
+
+it("keeps a clicked tooltip closed when a transition retargets a stationary pointer", () => {
+  vi.useFakeTimers();
+  const view = render(
+    <>
+      <button data-tooltip="Board">Board</button>
+      <div data-testid="page" />
+      <Tooltips />
+    </>,
+  );
+  const button = view.getByRole("button");
+  const page = view.getByTestId("page");
+  const pointer = (node: HTMLElement, type: string, clientX: number) =>
+    fireEvent(node, new MouseEvent(type, { bubbles: true, clientX }));
+  const wait = () => act(() => vi.advanceTimersByTime(400));
+  const tooltip = () => document.querySelector(".tooltip");
+
+  pointer(button, "pointerover", 20);
+  wait();
+  expect(tooltip()?.textContent).toBe("Board");
+  pointer(button, "pointerdown", 20);
+  pointer(page, "pointerover", 20);
+  pointer(button, "pointerover", 20);
+  wait();
+  expect(tooltip()).toBeNull();
+
+  pointer(page, "pointerover", 90);
+  pointer(button, "pointerover", 20);
+  wait();
+  expect(tooltip()?.textContent).toBe("Board");
+});
