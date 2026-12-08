@@ -6,7 +6,7 @@ import {
 } from "@playwright/test";
 import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { Snapshot, Workspaces } from "../src/lib/types";
+import type { GitSnapshot, Snapshot, Workspaces } from "../src/lib/types";
 async function command<T>(
   request: APIRequestContext,
   command: string,
@@ -77,6 +77,114 @@ async function showGoals(page: Page) {
   ).toHaveAttribute("aria-checked", "true");
 }
 
+test("startup recovers from a failed read and History reserves its layout while loading", async ({
+  page,
+}) => {
+  const snapshot: Snapshot = {
+    source: "database",
+    databasePath: "/test/workspace.sqlite",
+    projects: [
+      {
+        id: "project",
+        name: "Recovered project",
+        repositoryPath: "/test/repo",
+        documentsFolder: null,
+        icon: null,
+        color: 0,
+        createdAt: 0,
+      },
+    ],
+    tasks: [],
+    categories: [],
+    areas: [],
+    documents: [],
+    goals: [],
+    agentProfiles: [],
+  };
+  const git: GitSnapshot = {
+    root: "/test/repo",
+    currentBranch: "main",
+    mainBranch: "main",
+    branches: [],
+    commits: [],
+    workingChanges: [],
+    webUrl: null,
+  };
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let releaseGit!: () => void;
+  const gitGate = new Promise<void>((resolve) => {
+    releaseGit = resolve;
+  });
+  let recovering = false;
+  await page.route("**/api/command", async (route) => {
+    const action = route.request().postDataJSON()?.command;
+    if (action === "load_snapshot" && !recovering) {
+      await gate;
+      await route.fulfill({ json: { error: "Simulated workspace error" } });
+      return;
+    }
+    if (action === "git_snapshot") await gitGate;
+    const result =
+      action === "load_snapshot"
+        ? snapshot
+        : action === "list_workspaces"
+          ? ({
+              active: snapshot.databasePath,
+              pinned: true,
+              organized: false,
+              workspaces: [],
+            } satisfies Workspaces)
+          : action === "git_snapshot"
+            ? git
+            : action === "list_pull_requests"
+              ? { items: [], unavailable: null }
+              : [];
+    await route.fulfill({ json: { result } });
+  });
+  await page.goto("/");
+  try {
+    await expect(page.locator(".startup-mark rect")).toHaveCount(4);
+    await expect(page.locator(".startup-mark")).toHaveCSS("opacity", "1");
+  } finally {
+    release();
+  }
+  await expect(
+    page.getByRole("heading", { name: "Couldn't open the workspace" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "View diagnostics" }).click();
+  await expect(
+    page.getByRole("dialog").getByText("Simulated workspace error"),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  recovering = true;
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(
+    page.getByRole("button", { name: "Recovered project", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(page.locator(".startup-mark")).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.getByRole("radio", { name: "History", exact: true }).click();
+  try {
+    await expect(
+      page.getByRole("status", { name: "Loading Git history…" }),
+    ).toBeVisible();
+    await expect(
+      page.locator(".history-loading-commits .skeleton-row"),
+    ).toHaveCount(6);
+    await expect(
+      page.locator(".history-loading-files .skeleton-row"),
+    ).toHaveCount(3);
+  } finally {
+    releaseGit();
+  }
+  await expect(
+    page.getByText("The history shows up here after the first commit."),
+  ).toBeVisible();
+});
+
 test("empty workspace guidance and compact notes keep their context", async ({
   page,
   request,
@@ -126,9 +234,10 @@ test("empty workspace guidance and compact notes keep their context", async ({
   await documentRequest;
   const vaultHeader = page.locator(".vaults-head");
   try {
-    await expect(vaultHeader.getByRole("status")).toHaveText(
-      "Reading the folder…",
-    );
+    await expect(
+      vaultHeader.getByRole("status", { name: "Reading the folder…" }),
+    ).toBeVisible();
+    await expect(page.locator(".vault-loading-row")).toHaveCount(4);
   } finally {
     releaseRead();
   }
