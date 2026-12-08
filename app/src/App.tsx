@@ -147,11 +147,20 @@ export function App() {
   const { toast, notify, dismiss, hold, release } = useToast();
   const updater = useAppUpdater();
   const [gitFocus, setGitFocus] = useState<GitFocus | null>(null);
-  const { place, setPlace, canBack, canForward, visit, go, forget, ...nav } =
-    useNavigation(
-      () => closeDetails(),
-      () => setGitFocus(null),
-    );
+  const {
+    place,
+    setPlace,
+    canBack,
+    canForward,
+    visit,
+    go,
+    replace,
+    forget,
+    ...nav
+  } = useNavigation(
+    () => closeDetails(),
+    () => setGitFocus(null),
+  );
   const { destination, mode } = place;
   const goalZoom = useRef<{ id: string; mode: "project" | "board" } | null>(
     null,
@@ -270,9 +279,15 @@ export function App() {
     destination.kind === "project"
       ? data?.projects.find((p) => p.id === destination.id)
       : undefined;
-  const openProjectId = project?.id;
-  const previousProjectId = useRef(openProjectId);
-  const projectContent = useRef<HTMLDivElement>(null);
+  const pageKey =
+    destination.kind === "project"
+      ? `project:${destination.id}`
+      : destination.kind === "preferences"
+        ? `preferences:${destination.section ?? "general"}`
+        : destination.kind;
+  const hasPage = data !== null;
+  const previousPage = useRef<string | null>(null);
+  const pageContent = useRef<HTMLDivElement>(null);
   const boardView: BoardView =
     project && boardViews[project.id] === "list" ? "list" : "kanban";
   const setBoardView = (view: BoardView | ((view: BoardView) => BoardView)) => {
@@ -376,7 +391,7 @@ export function App() {
    * Another project opens on the same tab; the open project again returns to its page.
    * A task from another project closes first, and stays when it has unsaved edits.
    */
-  const navigate = (next: Destination) => {
+  const navigate = (next: Destination, animate = false) => {
     if (
       next.kind === "project" &&
       selectedTask &&
@@ -388,7 +403,7 @@ export function App() {
       next.kind === "project" &&
       destination.kind === "project" &&
       next.id !== destination.id;
-    go({ destination: next, mode: keep ? mode : "project" });
+    go({ destination: next, mode: keep ? mode : "project" }, animate);
   };
   function back() {
     if (selectedTask) closeDetails(true);
@@ -462,10 +477,10 @@ export function App() {
     newTask: () => newTask(),
     newGoal,
     newProject: () => setProjectComposer({}),
-    navigate,
+    navigate: (next) => navigate(next, true),
     openProjectAt: (index) => {
       const target = snapshot?.projects[index];
-      if (target) navigate({ kind: "project", id: target.id });
+      if (target) navigate({ kind: "project", id: target.id }, true);
     },
     setProjectMode,
     toggleBoardView: () => {
@@ -694,39 +709,41 @@ export function App() {
       revealBoardPreview(target.id);
   }, [mode]);
   useLayoutEffect(() => {
-    const previous = previousProjectId.current;
-    const content = projectContent.current;
-    previousProjectId.current = openProjectId;
+    const content = pageContent.current;
+    if (!content) return;
+    const previous = previousPage.current;
+    previousPage.current = pageKey;
     if (
-      !previous ||
-      !openProjectId ||
-      previous === openProjectId ||
-      !content ||
+      previous === null ||
+      previous === pageKey ||
       matchMedia("(prefers-reduced-motion: reduce)").matches
     )
       return;
 
     const blocks = content.querySelectorAll(
-      ".project-page > .page-inner > :not(.project-goals), .project-goals > *",
+      `:scope > .page > .page-inner > :not(.project-goals),
+       :scope > .project-page > .page-inner > .project-goals > *,
+       :scope > .goal-board-surface .board > .column,
+       :scope > .goal-board-surface .work-list > *`,
     );
-    const animations = blocks.length
-      ? Array.from(blocks, (block, index) =>
-          block.animate(
-            [
-              { opacity: 0, translate: "0 8px" },
-              { opacity: 1, translate: "0 0" },
-            ],
-            {
-              duration: 210,
-              delay: index * 90,
-              easing: "ease-out",
-              fill: "backwards",
-            },
-          ),
-        )
-      : [content.animate([{ opacity: 0 }, { opacity: 1 }], 210)];
+    const animations = Array.from(
+      blocks.length ? blocks : content.children,
+      (block, index) =>
+        block.animate(
+          [
+            { opacity: 0, translate: "0 8px" },
+            { opacity: 1, translate: "0 0" },
+          ],
+          {
+            duration: 210,
+            delay: Math.min(index, 6) * 90,
+            easing: "ease-out",
+            fill: "backwards",
+          },
+        ),
+    );
     return () => animations.forEach((animation) => animation.cancel());
-  }, [openProjectId, mode]);
+  }, [hasPage, pageKey, mode]);
   useEffect(() => {
     if (mode !== "board" || destination.kind !== "project") return;
     const id = filters[destination.id]?.goal;
@@ -1158,10 +1175,10 @@ export function App() {
               updateAvailable={Boolean(updater.availableUpdate)}
               // Sections replace each other in place, so the topbar's Back leaves Preferences.
               onSection={(section) =>
-                setPlace({
-                  ...place,
-                  destination: { kind: "preferences", section },
-                })
+                replace(
+                  { ...place, destination: { kind: "preferences", section } },
+                  true,
+                )
               }
             />
           ) : sidebarVisible ? (
@@ -1188,7 +1205,7 @@ export function App() {
               workingCount={data.tasks.filter(isAgentWorking).length}
               updateAvailable={updater.updateNoticeDismissed}
               destination={destination}
-              onNavigate={navigate}
+              onNavigate={(next) => navigate(next, true)}
               onAddProject={() => setProjectComposer({})}
               onEditProject={(project) => setProjectComposer({ project })}
               onDeleteProject={setProjectDelete}
@@ -1204,7 +1221,7 @@ export function App() {
                     }
                     onCreate={() => workspaces.setComposer({})}
                     onOpen={workspaces.open}
-                    onManage={() => navigate({ kind: "preferences" })}
+                    onManage={() => navigate({ kind: "preferences" }, true)}
                   />
                 )
               }
@@ -1241,9 +1258,9 @@ export function App() {
               )}
               <ViewTransition
                 default="none"
-                update={{ "project-switch": "project-switch", default: "none" }}
+                update={{ "page-switch": "page-switch", default: "none" }}
               >
-                <div className="content" ref={projectContent}>
+                <div className="content" ref={pageContent}>
                   {project && mode === "notes" ? (
                     project.documentsFolder ? (
                       <NotesView

@@ -76,6 +76,90 @@ async function showGoals(page: Page) {
       .getByRole("radio", { name: /^Board/ }),
   ).toHaveAttribute("aria-checked", "true");
 }
+test("sidebar pages reveal blocks with the project stagger", async ({
+  page,
+  request,
+}, info) => {
+  await command(request, "create_workspace", {
+    name: `Sidebar transition ${info.project.name}`,
+  });
+  await command(request, "save_project", { name: "First transition project" });
+  await command(request, "save_project", { name: "Second transition project" });
+  await page.addInitScript(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (keyframes, options) {
+      const animation = animate.call(this, keyframes, options);
+      if (
+        this.closest(".content") &&
+        Array.isArray(keyframes) &&
+        keyframes[0]?.translate === "0 8px" &&
+        typeof options === "object" &&
+        options.duration === 210 &&
+        options.delay === 90
+      ) {
+        const root = document.documentElement;
+        root.dataset.pageReveals = String(
+          Number(root.dataset.pageReveals ?? 0) + 1,
+        );
+      }
+      return animation;
+    };
+  });
+  await page.goto("/");
+
+  const root = page.locator("html");
+  const sidebar = page.getByRole("navigation", {
+    name: "Navigation",
+    exact: true,
+  });
+  const preferences = page.getByRole("navigation", {
+    name: "Preferences",
+    exact: true,
+  });
+  let reveals = 0;
+  const expectReveal = async () => {
+    await expect(root).toHaveAttribute("data-page-reveals", String(++reveals));
+  };
+  for (const name of [
+    "Second transition project",
+    "Overview",
+    "Archive",
+    "Vaults",
+    "Agents",
+    "First transition project",
+  ]) {
+    const item = sidebar.getByRole("button", { name, exact: true });
+    await item.click();
+    await expect(item).toHaveAttribute("aria-current", "page");
+    await expectReveal();
+  }
+  await page.keyboard.press("ControlOrMeta+Alt+1");
+  const overview = sidebar.getByRole("button", {
+    name: "Overview",
+    exact: true,
+  });
+  await expect(overview).toHaveAttribute("aria-current", "page");
+  await expectReveal();
+  await sidebar
+    .getByRole("button", { name: "Preferences", exact: true })
+    .click();
+  await expect(preferences).toBeVisible();
+  await expectReveal();
+
+  const cards = preferences.getByRole("button", { name: "Task cards" });
+  await cards.click();
+  await expect(cards).toHaveAttribute("aria-current", "page");
+  await expectReveal();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const general = preferences.getByRole("button", { name: "General" });
+  await general.click();
+  await expect(general).toHaveAttribute("aria-current", "page");
+  await expect(root).toHaveAttribute("data-page-reveals", String(reveals));
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(overview).toHaveAttribute("aria-current", "page");
+});
+
 test("workspace, board, goals, transfer and note conflicts persist through the real backend", async ({
   page,
   request,

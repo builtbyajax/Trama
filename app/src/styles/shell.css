@@ -617,28 +617,34 @@ body.resizing-sidebar {
   display: flex;
   flex-direction: column;
 }
-html:active-view-transition-type(project-switch)::view-transition-old(root) {
+html:active-view-transition-type(page-switch)::view-transition-old(root) {
   display: none;
 }
-html:active-view-transition-type(project-switch)::view-transition-new(root) {
+html:active-view-transition-type(page-switch)::view-transition-new(root) {
   animation: none;
 }
-::view-transition-group(.project-switch) {
+::view-transition-group(.page-switch) {
   animation-duration: 140ms;
 }
-::view-transition-old(.project-switch) {
+::view-transition-old(.page-switch) {
   z-index: 1;
   background: var(--bg-canvas);
   mix-blend-mode: normal;
-  animation: 140ms ease-out both project-switch-away;
+  animation: 140ms ease-out both page-switch-away;
 }
-::view-transition-new(.project-switch) {
+::view-transition-new(.page-switch) {
   mix-blend-mode: normal;
   animation: none;
 }
-@keyframes project-switch-away {
+@keyframes page-switch-away {
   to {
     opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(.page-switch),
+  ::view-transition-old(.page-switch) {
+    animation-duration: 0s;
   }
 }
 /* Project tabs are centered in the window bar, formats and search stay right. */

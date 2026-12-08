@@ -7,7 +7,11 @@ const samePlace = (a: Place, b: Place) =>
   a.mode === b.mode &&
   a.destination.kind === b.destination.kind &&
   ("id" in a.destination ? a.destination.id : undefined) ===
-    ("id" in b.destination ? b.destination.id : undefined);
+    ("id" in b.destination ? b.destination.id : undefined) &&
+  (a.destination.kind !== "preferences" ||
+    (b.destination.kind === "preferences" &&
+      (a.destination.section ?? "general") ===
+        (b.destination.section ?? "general")));
 
 /**
  * Where the person is and the back and forward history. `leave` runs before moving and says
@@ -22,29 +26,33 @@ export function useNavigation(leave: () => boolean, arrived: () => void) {
     back: [],
     forward: [],
   });
-  function open(target: Place) {
-    if (
+  function replace(target: Place, animate = false) {
+    if (samePlace(target, place)) return;
+    const switchingProjects =
       place.destination.kind === "project" &&
       target.destination.kind === "project" &&
-      place.destination.id !== target.destination.id &&
+      place.destination.id !== target.destination.id;
+    if (
+      (animate || switchingProjects) &&
+      typeof document.startViewTransition === "function" &&
       !matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       startTransition(() => {
-        addTransitionType("project-switch");
+        addTransitionType("page-switch");
         setPlace(target);
       });
     } else setPlace(target);
   }
   /** Moves to `target`, keeping the place left behind for Back. */
-  const visit = (target: Place) => {
+  const visit = (target: Place, animate = false) => {
     if (samePlace(target, place)) return;
     setHistory((h) => ({ back: [...h.back.slice(-49), place], forward: [] }));
-    open(target);
+    replace(target, animate);
   };
-  function go(next: Place) {
+  function go(next: Place, animate = false) {
     if (!leave()) return;
     arrived();
-    visit(next);
+    visit(next, animate);
   }
   /** Goes back one place; the caller handles an open task first. */
   function back() {
@@ -55,7 +63,7 @@ export function useNavigation(leave: () => boolean, arrived: () => void) {
       forward: [place, ...h.forward],
     }));
     arrived();
-    open(previous);
+    replace(previous);
   }
   function forward() {
     const next = history.forward[0];
@@ -65,7 +73,7 @@ export function useNavigation(leave: () => boolean, arrived: () => void) {
       forward: h.forward.slice(1),
     }));
     arrived();
-    open(next);
+    replace(next);
   }
   /** Drops a deleted project from the history and leaves it if it is open. */
   function forget(projectId: string) {
@@ -85,6 +93,7 @@ export function useNavigation(leave: () => boolean, arrived: () => void) {
     canForward: history.forward.length > 0,
     visit,
     go,
+    replace,
     back,
     forward,
     forget,
