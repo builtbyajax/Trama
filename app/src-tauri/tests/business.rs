@@ -437,6 +437,27 @@ fn desktop_search_finds_private_annotations_and_backlog_without_crossing_public_
 }
 
 #[test]
+fn workspace_search_keeps_archived_activity_linked_to_its_task() {
+    let s = memory();
+    let p = project(&s, "Projects");
+    let t = task(&s, &p.id, "Ordinary title", "done");
+    let message = s
+        .add_message(&t.id, &p.id, "agent", "Decisão pública")
+        .unwrap();
+    let note = s.add_note(&t.id, &p.id, "Decisão particular").unwrap();
+    let result = serde_json::to_value(s.search_workspace("DECISAO").unwrap()).unwrap();
+    let results = result["results"].as_array().unwrap();
+    assert_eq!(results.len(), 2);
+    assert!(results.iter().any(|item| item["kind"] == "message"
+        && item["id"] == message.id
+        && item["taskId"] == t.id));
+    assert!(results.iter().any(|item| item["kind"] == "annotation"
+        && item["id"] == note.id
+        && item["taskId"] == t.id));
+    assert_eq!(s.search_public(&p.id, "DECISAO").unwrap().len(), 1);
+}
+
+#[test]
 fn default_categories_cannot_be_deleted_or_renamed_by_either_client() {
     let s = memory();
     let p = project(&s, "Fixed categories");

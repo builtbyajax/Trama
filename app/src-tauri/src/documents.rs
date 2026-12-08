@@ -405,8 +405,22 @@ pub fn search(root: &Path, query: &str) -> Result<Vec<Hit>> {
     if needle.chars().count() < 2 {
         return Ok(vec![]);
     }
+    search_notes(root, &needle, false)
+}
+
+pub(crate) fn search_notes(root: &Path, needle: &str, include_paths: bool) -> Result<Vec<Hit>> {
     let mut hits = vec![];
     for path in list(root)?.notes {
+        if include_paths && crate::store::fold(&path).contains(needle) {
+            hits.push(Hit {
+                path,
+                excerpt: String::new(),
+            });
+            continue;
+        }
+        if needle.chars().count() < 2 {
+            continue;
+        }
         let Ok(real) = resolve(root, &path) else {
             continue;
         };
@@ -418,13 +432,13 @@ pub fn search(root: &Path, query: &str) -> Result<Vec<Hit>> {
         };
         if let Some(line) = text
             .lines()
-            .find(|line| crate::store::fold(line).contains(&needle))
+            .find(|line| crate::store::fold(line).contains(needle))
         {
             hits.push(Hit {
                 path,
-                excerpt: around(line.trim(), &needle),
+                excerpt: around(line.trim(), needle),
             });
-            if hits.len() == 50 {
+            if !include_paths && hits.len() == 50 {
                 break;
             }
         }

@@ -231,6 +231,7 @@ pub fn execute(command: &str, args: Value) -> store::Result<Value> {
             encoded(store.detach_document(task()?, project()?, text(&args, "path")?, "user"))
         }
         "search_tasks" => encoded(store.search(text(&args, "query")?)),
+        "search_workspace" => encoded(store.search_workspace(text(&args, "query")?)),
         "list_branches" => encoded(git::local_branches(&path()?)),
         "git_snapshot" => encoded(git::snapshot(&path()?, 100)),
         "git_commit_details" => encoded(git::commit_details(&path()?, text(&args, "commitId")?)),
