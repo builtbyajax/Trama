@@ -8,7 +8,7 @@ import type {
   TaskDetails,
   TaskEvent,
   TaskNote,
-  SearchResult,
+  WorkspaceSearch,
   GitSnapshot,
   CommitDetails,
   FileDiff,
@@ -142,8 +142,8 @@ export const deleteNote = (task: Task, noteId: string) =>
     taskId: task.id,
     projectId: task.projectId,
   });
-export const searchTasks = (query: string) =>
-  call<SearchResult[]>("search_tasks", { query });
+export const searchWorkspace = (query: string) =>
+  call<WorkspaceSearch>("search_workspace", { query });
 /** Local branches of the project's repository, most recently committed first. */
 export const listBranches = (projectId: string) =>
   call<string[]>("list_branches", { projectId });

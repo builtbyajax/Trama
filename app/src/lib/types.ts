@@ -242,11 +242,15 @@ export interface Workspaces {
 }
 export interface SearchResult {
   id: string;
-  kind: "task" | "message";
+  kind: "project" | "goal" | "task" | "message" | "annotation" | "document";
   projectId: string;
-  taskId: string;
+  taskId: string | null;
   title: string;
   excerpt: string;
+}
+export interface WorkspaceSearch {
+  results: SearchResult[];
+  notesUnavailable: boolean;
 }
 export interface GitCommit {
   id: string;

@@ -877,13 +877,20 @@ export const ptBR = {
   "Copy path of {0}": "Copiar caminho de {0}",
   // search
   "{0} results": "{0} resultados",
+  "1 result": "1 resultado",
   Message: "Mensagem",
   "No results.": "Nenhum resultado.",
-  "Search tasks and annotations": "Buscar tarefas e anotações",
-  "Search tasks and annotations…": "Buscar tarefas e anotações…",
+  "Clear search": "Limpar busca",
+  "Recently opened": "Abertos recentemente",
+  "Search workspace": "Buscar no espaço de trabalho",
+  "Search projects, goals, tasks, notes…":
+    "Buscar projetos, objetivos, tarefas, notas…",
+  "No matches. Try a shorter or different term.":
+    "Nenhum resultado. Tente um termo mais curto ou diferente.",
+  "Some notes folders could not be searched.":
+    "Algumas pastas de notas estavam indisponíveis para a busca.",
   "Search results": "Resultados da busca",
   Task: "Tarefa",
-  "Type to search all projects.": "Digite para buscar em todos os projetos.",
 
   // shortcuts
   "Back to history": "Voltar ao histórico",

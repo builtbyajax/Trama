@@ -50,9 +50,10 @@ export function useNavigation(leave: () => boolean, arrived: () => void) {
     replace(target, animate);
   };
   function go(next: Place, animate = false) {
-    if (!leave()) return;
+    if (!leave()) return false;
     arrived();
     visit(next, animate);
+    return true;
   }
   /** Goes back one place; the caller handles an open task first. */
   function back() {

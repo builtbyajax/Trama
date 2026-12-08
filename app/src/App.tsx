@@ -111,6 +111,7 @@ import {
 } from "./components/TaskMenu";
 import { isMac, shortcutLabel, shortcuts } from "./lib/shortcuts";
 import { store, stored } from "./lib/storage";
+import { recentSearchResults, rememberSearchItem } from "./lib/recentSearch";
 import {
   boardStatuses,
   byPosition,
@@ -403,7 +404,12 @@ export function App() {
       next.kind === "project" &&
       destination.kind === "project" &&
       next.id !== destination.id;
-    go({ destination: next, mode: keep ? mode : "project" }, animate);
+    const opened = go(
+      { destination: next, mode: keep ? mode : "project" },
+      animate,
+    );
+    if (opened && next.kind === "project" && data)
+      rememberSearchItem(data.databasePath, "project", next.id);
   };
   function back() {
     if (selectedTask) closeDetails(true);
@@ -520,6 +526,7 @@ export function App() {
   }
 
   function openTask(task: Task, activityEntry?: string) {
+    if (data) rememberSearchItem(data.databasePath, "task", task.id);
     // From the project page or the Archive the task opens over it; anywhere else, over its board.
     const onPage =
       mode === "project" &&
@@ -874,6 +881,7 @@ export function App() {
   function enterGoal(id: string) {
     if (!project || !closeDetails()) return;
     const open = () => {
+      if (data) rememberSearchItem(data.databasePath, "goal", id);
       if (id === "*") store(lastGoalKey(project.id), id);
       setFilters((value) => ({
         ...value,
@@ -1019,7 +1027,10 @@ export function App() {
   const step = (offset: number) => {
     const target = sequence[selectedIndex + offset];
     return selectedIndex >= 0 && target
-      ? () => setSelected({ id: target.id })
+      ? () => {
+          rememberSearchItem(data.databasePath, "task", target.id);
+          setSelected({ id: target.id });
+        }
       : undefined;
   };
   const openCounts: Record<string, number> = {};
@@ -1939,11 +1950,46 @@ export function App() {
         )}
         {search && (
           <SearchPanel
+            projects={data.projects}
+            recent={recentSearchResults(data)}
             onClose={() => setSearch(false)}
-            onOpen={(result) => {
-              const task = snapshot?.tasks.find((t) => t.id === result.taskId);
+            onOpen={(result, query) => {
               setSearch(false);
-              if (task && closeDetails()) openTask(task);
+              if (!closeDetails()) return;
+              const destination: Destination = {
+                kind: "project",
+                id: result.projectId,
+              };
+              switch (result.kind) {
+                case "project":
+                  rememberSearchItem(data.databasePath, "project", result.id);
+                  setGitFocus(null);
+                  visit({ destination, mode: "project" });
+                  break;
+                case "goal":
+                  rememberSearchItem(data.databasePath, "goal", result.id);
+                  setGitFocus(null);
+                  setFilters((value) => ({
+                    ...value,
+                    [result.projectId]: { ...defaultFilter, goal: result.id },
+                  }));
+                  visit({ destination, mode: "board" });
+                  break;
+                case "document":
+                  openNote(
+                    result.projectId,
+                    result.id,
+                    result.excerpt ? query : undefined,
+                  );
+                  break;
+                default: {
+                  const task = data.tasks.find(
+                    (item) => item.id === (result.taskId ?? result.id),
+                  );
+                  if (task)
+                    openTask(task, result.taskId ? result.id : undefined);
+                }
+              }
             }}
           />
         )}

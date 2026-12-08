@@ -4,7 +4,7 @@ import {
   type APIRequestContext,
   type Page,
 } from "@playwright/test";
-import { access, readFile, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { Snapshot, Workspaces } from "../src/lib/types";
 async function command<T>(
@@ -76,6 +76,146 @@ async function showGoals(page: Page) {
       .getByRole("radio", { name: /^Board/ }),
   ).toHaveAttribute("aria-checked", "true");
 }
+
+test("workspace search opens matches across projects and grows with results", async ({
+  page,
+  request,
+}, info) => {
+  const { home } = JSON.parse(
+    await readFile("../.trama-local/e2e-state.json", "utf8"),
+  );
+  const notes = join(home, `search-notes-${info.project.name}`);
+  await mkdir(notes, { recursive: true });
+  await writeFile(
+    join(notes, "Guide.md"),
+    "# Guide\n\nPrevenção na documentação.",
+  );
+  await command(request, "create_workspace", {
+    name: `Search ${info.project.name}`,
+  });
+  await command(request, "save_project", { name: "First project" });
+  const project = await command<{ id: string }>(request, "save_project", {
+    name: "Prevenção",
+    documentsFolder: notes,
+  });
+  const goal = await command<{ id: string }>(request, "save_goal", {
+    projectId: project.id,
+    name: "Plano de prevenção",
+  });
+  const category = (
+    await command<Snapshot>(request, "load_snapshot")
+  ).categories.find((item) => item.projectId === project.id)!.name;
+  const task = await command<{ id: string }>(request, "save_task", {
+    input: {
+      projectId: project.id,
+      goalId: goal.id,
+      title: "Rever prevenção",
+      details: "",
+      category,
+      assignee: "user",
+      status: "todo",
+    },
+  });
+  await command(request, "add_note", {
+    projectId: project.id,
+    taskId: task.id,
+    body: "Prevenção na anotação.",
+  });
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const dialog = page.getByRole("dialog", { name: "Search workspace" });
+  const input = dialog.getByRole("combobox");
+  const matches = dialog.getByRole("option");
+  const openSearch = () =>
+    page.getByRole("button", { name: "Search", exact: true }).click();
+  await openSearch();
+  await expect(input).toBeFocused();
+  await expect(matches).toHaveCount(0);
+  const empty = (await dialog.boundingBox())!;
+  expect(empty.height).toBeLessThan(230);
+  await input.press("Escape");
+  await page
+    .getByRole("button", { name: "First project", exact: true })
+    .click();
+  await openSearch();
+  await expect(matches.first()).toContainText("First project");
+  await input.fill("PREVENCAO");
+  await expect(matches).toHaveCount(5);
+  await expect(matches.first()).toContainText("Project");
+  expect((await dialog.boundingBox())!.height).toBeGreaterThan(empty.height);
+  await input.press("ArrowDown");
+  await expect(matches.nth(1)).toHaveAttribute("aria-selected", "true");
+  await input.press("Enter");
+  await expect(
+    page.getByLabel("Prevenção · Goal: Plano de prevenção"),
+  ).toBeVisible();
+
+  await openSearch();
+  await input.fill("Rever prevenção");
+  await matches.filter({ hasText: "Task" }).click();
+  await expect(page.getByRole("tab", { name: "Briefing" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+
+  await openSearch();
+  await input.fill("na anotacao");
+  await matches.first().click();
+  await expect(page.getByRole("tab", { name: "History" })).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  await expect(page.getByText("Prevenção na anotação.")).toBeVisible();
+
+  await openSearch();
+  await input.fill("Guide");
+  await matches.first().click();
+  await expect(page.getByRole("heading", { name: "Guide" })).toBeVisible();
+
+  await page.setViewportSize({ width: 390, height: 750 });
+  await openSearch();
+  await input.fill("invalid query");
+  await expect(
+    dialog.getByText("No matches. Try a shorter or different term."),
+  ).toBeVisible();
+  await dialog.getByRole("button", { name: "Clear search" }).click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("");
+  const recent = dialog.getByRole("listbox", { name: "Recently opened" });
+  await expect(recent.getByRole("option")).toHaveCount(3);
+  await expect(recent.getByRole("option").first()).toContainText(
+    "Rever prevenção",
+  );
+  await input.fill("prevencao");
+  await expect(matches.first()).toContainText("Project");
+  const narrow = (await dialog.boundingBox())!;
+  expect(narrow.x + narrow.width).toBeLessThan(390);
+  await input.press("Enter");
+  await expect(
+    page.getByRole("radio", { name: "Home", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
+
+  await page.reload();
+  await openSearch();
+  await expect(recent.getByRole("option")).toHaveCount(3);
+  await expect(recent.getByRole("option").first()).toContainText("Project");
+  await input.press("ArrowDown");
+  await input.press("ArrowDown");
+  await input.press("ArrowDown");
+  await input.press("Enter");
+  await expect(
+    page.getByLabel("Prevenção · Goal: Plano de prevenção"),
+  ).toBeVisible();
+
+  await command(request, "create_workspace", {
+    name: `Empty search ${info.project.name}`,
+  });
+  await page.reload();
+  await openSearch();
+  await expect(matches).toHaveCount(0);
+});
+
 test("sidebar pages reveal blocks with the project stagger", async ({
   page,
   request,
