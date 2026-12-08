@@ -16,6 +16,7 @@ import { folderOf } from "../../lib/markdown";
 import {
   ago,
   statusTitle,
+  taskCountLabel,
   type DocumentFile,
   type Task,
   type TaskStatus,
@@ -143,7 +144,7 @@ function AttachedTasks({
   });
   const sorted = [...tasks].sort(byProgress);
   const done = tasks.filter((t) => t.status === "done").length;
-  const label = t("{0} tasks", [tasks.length]);
+  const label = taskCountLabel(tasks.length);
   function pick(index: number) {
     setOpen(false);
     const task = sorted[index];

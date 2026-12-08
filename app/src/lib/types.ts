@@ -381,6 +381,9 @@ export const emptyInput = (
 export const byPosition = (a: Task, b: Task) =>
   a.position - b.position || b.updatedAt - a.updatedAt;
 
+export const taskCountLabel = (count: number) =>
+  count === 1 ? t("1 task") : t("{0} tasks", [count]);
+
 /** "now", "5 min ago", "2 h ago", "yesterday", "3 days ago", then a short date. */
 export function ago(value: number, now = Date.now() / 1000) {
   const seconds = Math.max(0, now - value);

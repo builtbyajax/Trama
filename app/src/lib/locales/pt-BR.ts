@@ -250,7 +250,7 @@ export const ptBR = {
   Heading: "Título",
   History: "Histórico",
   "In progress": "Em andamento",
-  Goals: "Metas",
+  Goals: "Objetivos",
   "Add a project first.": "Adicione um projeto primeiro.",
   "Vault root": "Pasta principal",
   "Close window": "Fechar janela",

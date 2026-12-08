@@ -1,4 +1,10 @@
-import { goalProgress, type Goal, type Project, type Task } from "../lib/types";
+import {
+  goalProgress,
+  taskCountLabel as count,
+  type Goal,
+  type Project,
+  type Task,
+} from "../lib/types";
 import { Icon } from "./Icon";
 import { projectColor } from "./Sidebar";
 import { menuRequest, type MenuRequest } from "./TaskMenu";
@@ -140,8 +146,6 @@ function doneLabel(seconds: number) {
     }),
   ]);
 }
-
-const count = (n: number) => (n === 1 ? t("1 task") : t("{0} tasks", [n]));
 
 /**
  * Every project's done tasks, off the board. Opening one shows the task and its delivery; moving

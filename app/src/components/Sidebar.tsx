@@ -13,7 +13,7 @@ import {
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import type { Project } from "../lib/types";
+import { taskCountLabel, type Project } from "../lib/types";
 import {
   ariaKeys,
   projectShortcut,
@@ -485,7 +485,7 @@ export function Sidebar({
               >
                 <span>{t("Agents")}</span>
                 <span className="agent-count">
-                  {t("{0} tasks", [workingCount])}
+                  {taskCountLabel(workingCount)}
                 </span>
               </button>
               <ul className="agent-faces">

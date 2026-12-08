@@ -21,6 +21,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   boardStatuses,
   statusTitle,
+  taskCountLabel,
   type FlowStage,
   type Goal,
   type Task,
@@ -932,7 +933,7 @@ function Column({
         <h2 className="name">{column.name}</h2>
         <span
           className="count"
-          aria-label={t("{0} tasks", [tasks.length])}
+          aria-label={taskCountLabel(tasks.length)}
           data-filtered={shown !== tasks.length ? "" : undefined}
         >
           <RollingCount value={shown} />
@@ -1012,7 +1013,7 @@ function DoneColumn({
       <header className="column-head">
         <StatusIcon status="done" />
         <h2 className="name">{title}</h2>
-        <span className="count" aria-label={t("{0} tasks", [tasks.length])}>
+        <span className="count" aria-label={taskCountLabel(tasks.length)}>
           <RollingCount value={tasks.length} />
         </span>
       </header>

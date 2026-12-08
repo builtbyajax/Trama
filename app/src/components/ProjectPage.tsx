@@ -4,6 +4,7 @@ import {
   boardStatuses,
   goalProgress,
   statusTitle,
+  taskCountLabel as taskCount,
   type BoardView,
   type FlowStage,
   type Goal,
@@ -22,8 +23,6 @@ import { ContextMenu, type MenuItem } from "./Sidebar";
 const NEAR = 30;
 const recentGoalLimit = 5;
 const projectStatuses: TaskStatus[] = [...boardStatuses, "done"];
-const taskCount = (count: number) =>
-  count === 1 ? t("1 task") : t("{0} tasks", [count]);
 
 /**
  * The project's first tab: the latest work, totals by status, then
