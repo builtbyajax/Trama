@@ -136,6 +136,9 @@ html:active-view-transition-type(goal-overview)::view-transition-new(root) {
 .goal-preview-content .card {
   flex: none;
 }
+.goal-preview-content .agent-trail rect {
+  animation: none;
+}
 .goal-preview-content .board-list {
   padding: 8px 12px;
   overflow: hidden;
