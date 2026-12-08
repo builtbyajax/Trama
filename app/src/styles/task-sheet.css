@@ -317,7 +317,7 @@ html:active-view-transition-type(task-dismiss)::view-transition-old(
 .sheet-title {
   margin: 0 -8px;
   width: calc(100% + 16px);
-  padding: 4px 8px;
+  padding: 7px 8px;
   border-color: transparent;
   background: transparent;
   font-size: 24px;
