@@ -252,6 +252,7 @@ export const ptBR = {
   "In progress": "Em andamento",
   Goals: "Metas",
   "Add a project first.": "Adicione um projeto primeiro.",
+  "Vault root": "Pasta principal",
   "Close window": "Fechar janela",
   "In review": "Em revisão",
   "Invalid URL.": "URL inválida.",

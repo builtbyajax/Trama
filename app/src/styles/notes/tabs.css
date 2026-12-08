@@ -89,6 +89,17 @@
 .note-tab-name > .icon {
   color: var(--ink-off);
 }
+.note-tab-label {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.1;
+}
+.note-tab-label small {
+  margin-top: 1px;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
 .note-tab-name:focus-visible {
   outline-offset: -2px;
 }

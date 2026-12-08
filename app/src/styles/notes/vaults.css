@@ -105,6 +105,18 @@ button.vault-tr:hover {
   flex: none;
   color: var(--ink-3);
 }
+.vault-note-lines,
+.vault-note-title {
+  min-width: 0;
+}
+.vault-note-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.vault-note-location {
+  display: none;
+}
 /* The line of text a search found, after the name so every row keeps one line. */
 .vault-excerpt {
   flex: 1;
@@ -199,6 +211,20 @@ button.vault-tr:hover {
   .vault-project,
   .vault-folder {
     display: none;
+  }
+  button.vault-tr {
+    padding-block: 5px;
+  }
+  .vault-note-location {
+    display: flex;
+    gap: 3px;
+    color: var(--ink-3);
+    font-size: var(--fs-sm);
+    font-weight: 400;
+  }
+  .vault-note-folder {
+    flex: 0 0 auto;
+    max-width: 70%;
   }
   .vault-tr.head > :nth-child(3),
   .vault-tr.head > :nth-child(4) {

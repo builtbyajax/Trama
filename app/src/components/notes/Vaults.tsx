@@ -265,6 +265,7 @@ export function Vaults({
               {rows.map((row) => {
                 const attached = tasksOf(row.project.id, row.path);
                 const first = attached[0];
+                const folder = folderOf(row.path);
                 return (
                   <button
                     key={`${row.project.id}:${row.path}`}
@@ -281,14 +282,34 @@ export function Vaults({
                   >
                     <span role="cell" className="vault-note-name">
                       <Icon name="file" size={14} />
-                      <span className="truncate">
-                        <Highlight text={noteName(row.path)} query={query} />
-                      </span>
-                      {row.excerpt && (
-                        <span className="vault-excerpt truncate">
-                          <Highlight text={row.excerpt} query={query} />
+                      <span className="vault-note-lines">
+                        <span className="vault-note-title">
+                          <span className="truncate">
+                            <Highlight
+                              text={noteName(row.path)}
+                              query={query}
+                            />
+                          </span>
+                          {row.excerpt && (
+                            <span className="vault-excerpt truncate">
+                              <Highlight text={row.excerpt} query={query} />
+                            </span>
+                          )}
                         </span>
-                      )}
+                        <span
+                          className="vault-note-location"
+                          title={
+                            folder
+                              ? `${row.project.name} / ${folder}`
+                              : row.project.name
+                          }
+                        >
+                          <span className="truncate">{row.project.name}</span>
+                          {folder && (
+                            <span className="vault-note-folder truncate">{` / ${folder}`}</span>
+                          )}
+                        </span>
+                      </span>
                     </span>
                     <span role="cell" className="vault-tasks">
                       {first ? (
@@ -318,7 +339,7 @@ export function Vaults({
                       <span className="truncate">{row.project.name}</span>
                     </span>
                     <span role="cell" className="vault-folder truncate">
-                      {folderOf(row.path) || "–"}
+                      {folder || "–"}
                     </span>
                     <span role="cell" className="vault-edited end">
                       {ago(row.modified)}

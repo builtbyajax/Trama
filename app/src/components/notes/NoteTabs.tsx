@@ -7,7 +7,7 @@ import {
 } from "react";
 import { errorMessage, revealLabel, revealPath } from "../../lib/api";
 import { ariaKeys, shortcutLabel } from "../../lib/shortcuts";
-import { noteName } from "../../lib/markdown";
+import { folderOf, noteName } from "../../lib/markdown";
 import { attachScrollFade } from "../../hooks/scrollFade";
 import type { DocumentFile } from "../../lib/types";
 import { Icon } from "../Icon";
@@ -53,6 +53,8 @@ export function NoteTabs({
   const [drop, setDrop] = useState<{ tab: string; after: boolean } | null>(
     null,
   );
+  const names = tabs.map(noteName);
+  const focusableTab = Math.max(0, path ? tabs.indexOf(path) : 0);
 
   useLayoutEffect(() => attachScrollFade(list.current, "horizontal"), []);
 
@@ -119,6 +121,11 @@ export function NoteTabs({
       >
         {tabs.map((tab, index) => {
           const on = tab === path;
+          const name = names[index];
+          const folder =
+            names.indexOf(name) !== names.lastIndexOf(name)
+              ? folderOf(tab) || t("Vault root")
+              : null;
           return (
             <div
               key={tab}
@@ -170,31 +177,50 @@ export function NoteTabs({
                 type="button"
                 role="tab"
                 aria-selected={on}
-                aria-keyshortcuts="Shift+ArrowLeft Shift+ArrowRight"
+                aria-label={folder ? `${name} · ${folder}` : undefined}
+                aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight"
+                tabIndex={index === focusableTab ? 0 : -1}
                 className="note-tab-name"
                 onClick={() => onOpen(tab)}
                 onKeyDown={(event) => {
                   if (
-                    !event.shiftKey ||
+                    event.altKey ||
+                    event.ctrlKey ||
+                    event.metaKey ||
                     (event.key !== "ArrowLeft" && event.key !== "ArrowRight")
                   )
                     return;
                   event.preventDefault();
                   const after = event.key === "ArrowRight";
-                  const target = tabs[index + (after ? 1 : -1)];
-                  if (!target) return;
-                  const button = event.currentTarget;
-                  onMove(tab, target, after);
-                  requestAnimationFrame(() => button.focus());
+                  const next = index + (after ? 1 : -1);
+                  if (event.shiftKey) {
+                    const target = tabs[next];
+                    if (!target) return;
+                    const button = event.currentTarget;
+                    onMove(tab, target, after);
+                    requestAnimationFrame(() => button.focus());
+                    return;
+                  }
+                  const target = (next + tabs.length) % tabs.length;
+                  if (target === index) return;
+                  list.current
+                    ?.querySelectorAll<HTMLButtonElement>('[role="tab"]')
+                    [target]?.focus();
+                  onOpen(tabs[target]);
                 }}
               >
                 <Icon name={on && editing ? "pencil" : "file"} size={13} />
-                <span className="truncate">{noteName(tab)}</span>
+                <span className="note-tab-label">
+                  <span className="truncate">{name}</span>
+                  {folder && <small className="truncate">{folder}</small>}
+                </span>
               </button>
               <button
                 type="button"
                 className="note-tab-close"
-                aria-label={t("Close {0}", [noteName(tab)])}
+                aria-label={t("Close {0}", [
+                  folder ? `${name} · ${folder}` : name,
+                ])}
                 onClick={() => onClose(tab)}
               >
                 <Icon name="close" size={12} />
