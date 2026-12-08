@@ -310,6 +310,8 @@ export const ptBR = {
   Vaults: "Cofres",
   "{0} notes in 1 project": "{0} notas em 1 projeto",
   "{0} notes in {1} projects": "{0} notas em {1} projetos",
+  "1 note in 1 project": "1 nota em 1 projeto",
+  "1 note in {0} projects": "1 nota em {0} projetos",
   Order: "Ordem",
   "Recently edited": "Editadas recentemente",
   Folder: "Pasta",

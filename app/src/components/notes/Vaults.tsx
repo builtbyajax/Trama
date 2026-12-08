@@ -18,6 +18,7 @@ import { Highlight } from "./textSearch";
 import { t } from "../../lib/i18n";
 
 type Listing = DocumentListing | { error: string };
+type VaultRead = { folder: string; revision: number; listing: Listing };
 type Sort = "edited" | "name";
 type Row = { project: Project; path: string; modified: number };
 
@@ -47,7 +48,7 @@ export function Vaults({
 }) {
   const vaults = projects.filter((p) => p.documentsFolder);
   const without = projects.filter((p) => !p.documentsFolder);
-  const [listings, setListings] = useState<Record<string, Listing>>({});
+  const [reads, setReads] = useState<Record<string, VaultRead>>({});
   const [query, setQuery] = useState("");
   const [hits, setHits] = useState<Record<string, DocumentHit[]> | null>(null);
   const [only, setOnly] = useState("");
@@ -56,17 +57,20 @@ export function Vaults({
 
   useEffect(() => {
     let active = true;
-    for (const project of projects.filter((p) => p.documentsFolder))
-      void listDocuments(project.id).then(
-        (listing) =>
-          active && setListings((all) => ({ ...all, [project.id]: listing })),
-        (e) =>
-          active &&
-          setListings((all) => ({
+    for (const project of projects) {
+      const folder = project.documentsFolder;
+      if (!folder) continue;
+      const save = (listing: Listing) => {
+        if (active)
+          setReads((all) => ({
             ...all,
-            [project.id]: { error: errorMessage(e) },
-          })),
+            [project.id]: { folder, revision, listing },
+          }));
+      };
+      void listDocuments(project.id).then(save, (e) =>
+        save({ error: errorMessage(e) }),
       );
+    }
     return () => {
       active = false;
     };
@@ -99,12 +103,30 @@ export function Vaults({
   }, [key, query]);
 
   // A project picked before stops filtering once its vault is gone.
-  const shownVaults = vaults.filter((p) => !only || p.id === only);
+  const selectedVault = vaults.some((p) => p.id === only) ? only : "";
+  const shownVaults = vaults.filter(
+    (p) => !selectedVault || p.id === selectedVault,
+  );
+  const listings = Object.fromEntries(
+    vaults.map((p) => {
+      const read = reads[p.id];
+      return [
+        p.id,
+        read?.folder === p.documentsFolder ? read.listing : undefined,
+      ];
+    }),
+  );
   const failed = vaults.filter((p) => {
     const listing = listings[p.id];
     return listing && "error" in listing;
   });
-  const reading = vaults.some((p) => !listings[p.id]);
+  const reading = vaults.some(
+    (p) => !listings[p.id] || reads[p.id].revision !== revision,
+  );
+  const hasReadableVault = shownVaults.some((p) => {
+    const listing = listings[p.id];
+    return listing && !("error" in listing);
+  });
 
   const needle = searchKey(query);
   const rows: (Row & { excerpt?: string })[] = shownVaults.flatMap(
@@ -142,6 +164,15 @@ export function Vaults({
     const listing = listings[p.id];
     return sum + (listing && "notes" in listing ? listing.notes.length : 0);
   }, 0);
+  const vaultCount = vaults.length;
+  const noteTotalLabel =
+    total === 1
+      ? vaultCount === 1
+        ? t("1 note in 1 project")
+        : t("1 note in {0} projects", [vaultCount])
+      : vaultCount === 1
+        ? t("{0} notes in 1 project", [total])
+        : t("{0} notes in {1} projects", [total, vaultCount]);
 
   const tasksOf = (projectId: string, path: string) =>
     tasks.filter(
@@ -156,10 +187,10 @@ export function Vaults({
         <header className="vaults-head">
           <h1>{t("Vaults")}</h1>
           {vaults.length > 0 && (
-            <span>
-              {vaults.length === 1
-                ? t("{0} notes in 1 project", [total])
-                : t("{0} notes in {1} projects", [total, vaults.length])}
+            <span role="status">
+              {reading
+                ? t("Reading the folder…")
+                : failed.length === 0 && noteTotalLabel}
             </span>
           )}
         </header>
@@ -182,7 +213,7 @@ export function Vaults({
                   className="round"
                   size="small"
                   label={t("Project")}
-                  value={only && vaults.some((p) => p.id === only) ? only : ""}
+                  value={selectedVault}
                   onChange={setOnly}
                   options={[
                     { value: "", label: t("All") },
@@ -295,7 +326,7 @@ export function Vaults({
                   </button>
                 );
               })}
-              {rows.length === 0 && (
+              {rows.length === 0 && (reading || hasReadableVault) && (
                 <p className="vault-empty">
                   {reading
                     ? t("Reading the folder…")
