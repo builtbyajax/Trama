@@ -1,16 +1,20 @@
 # Trama artwork
 
-`trama-aberta-master.svg` is the original mark. The interface and README covers
-use this drawing. The transparent and 16, 24, 32, and 64 px variants are included
-with the original artwork.
+`trama-aberta-transparente.svg` is the brand mark for the app interface and
+documentation. The 16, 24, 32, and 64 px variants use the same transparent
+artwork. `trama-aberta-master.svg` records the original artwork with its dark
+tile.
 
-`trama-aberta-macos.svg` centers the same mark on a transparent 1024 px canvas,
-with 100 px of padding on each side for the Dock.
+`trama-aberta-windows.svg` tightens the transparent margins for the taskbar.
+The 84-unit mark fills 87.5% of the 96-unit view box.
+
+`trama-aberta-macos.svg` keeps the original Dock scale on a transparent 1024 px
+canvas.
 
 To regenerate desktop exports, run from `app/`:
 
 ```sh
-npm run tauri -- icon src/assets/brand/trama-aberta-master.svg --output /tmp/trama-icons
+npm run tauri -- icon src/assets/brand/trama-aberta-windows.svg --output /tmp/trama-icons
 npm run tauri -- icon src/assets/brand/trama-aberta-macos.svg --output /tmp/trama-icons-macos
 ```
 
