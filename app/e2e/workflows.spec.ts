@@ -77,6 +77,88 @@ async function showGoals(page: Page) {
   ).toHaveAttribute("aria-checked", "true");
 }
 
+test("empty workspace guidance and compact notes keep their context", async ({
+  page,
+  request,
+}, info) => {
+  const { home } = JSON.parse(
+    await readFile("../.trama-local/e2e-state.json", "utf8"),
+  );
+  const notes = join(home, `compact-notes-${info.project.name}`);
+  for (const folder of ["engineering", "product"]) {
+    await mkdir(join(notes, folder), { recursive: true });
+    await writeFile(join(notes, folder, "Requirements.md"), `# ${folder}`);
+  }
+  await command(request, "create_workspace", {
+    name: `Compact layout ${info.project.name}`,
+  });
+  await page.setViewportSize({ width: 900, height: 600 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  const newTask = page.getByRole("menuitem", { name: "New task" });
+  await expect(newTask).toHaveAttribute("aria-disabled", "true");
+  await expect(newTask).toHaveAccessibleDescription("Add a project first.");
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  const projectName = "Product Collaboration and Engineering Operations";
+  await command(request, "save_project", {
+    name: projectName,
+    documentsFolder: notes,
+  });
+  const documentRequest = page.waitForRequest(
+    (req) =>
+      req.url().endsWith("/api/command") &&
+      req.postDataJSON()?.command === "list_documents",
+  );
+  let releaseRead!: () => void;
+  const reading = new Promise<void>((resolve) => {
+    releaseRead = resolve;
+  });
+  await page.route("**/api/command", async (route) => {
+    if (route.request().postDataJSON()?.command === "list_documents")
+      await reading;
+    await route.continue();
+  });
+  await page.reload();
+  await page.getByRole("button", { name: "Vaults", exact: true }).click();
+  await documentRequest;
+  const vaultHeader = page.locator(".vaults-head");
+  try {
+    await expect(vaultHeader.getByRole("status")).toHaveText(
+      "Reading the folder…",
+    );
+  } finally {
+    releaseRead();
+  }
+  await expect(vaultHeader.getByRole("status")).toHaveText(
+    "2 notes in 1 project",
+  );
+  const locations = page.locator(".vault-note-location");
+  await expect(locations.filter({ hasText: "/ engineering" })).toBeVisible();
+  await expect(locations.filter({ hasText: "/ product" })).toBeVisible();
+
+  await locations.filter({ hasText: "/ engineering" }).click();
+  const product = page
+    .locator(".tree-row")
+    .getByText("Requirements", { exact: true })
+    .last();
+  await product.click({ modifiers: ["Control"] });
+  const engineeringTab = page.getByRole("tab", {
+    name: "Requirements · engineering",
+  });
+  const productTab = page.getByRole("tab", { name: "Requirements · product" });
+  await expect(productTab).toHaveAttribute("aria-selected", "true");
+  await productTab.press("ArrowLeft");
+  await expect(engineeringTab).toBeFocused();
+  await expect(engineeringTab).toHaveAttribute("aria-selected", "true");
+  await engineeringTab.press("Shift+ArrowRight");
+  await expect(
+    page.getByRole("tablist", { name: "Open notes" }).getByRole("tab").last(),
+  ).toHaveAccessibleName("Requirements · engineering");
+});
+
 test("workspace search opens matches across projects and grows with results", async ({
   page,
   request,
