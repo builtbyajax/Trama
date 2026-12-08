@@ -31,6 +31,7 @@ vi.stubGlobal(
 );
 
 const api = vi.hoisted(() => ({
+  inTauri: vi.fn(),
   listWorkspaces: vi.fn(),
   createWorkspace: vi.fn(),
   openWorkspace: vi.fn(),
@@ -41,6 +42,20 @@ const api = vi.hoisted(() => ({
 vi.mock("../lib/api", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../lib/api")>()),
   ...api,
+}));
+vi.mock("../lib/shortcuts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/shortcuts")>()),
+  isWindows: true,
+}));
+const windowControls = vi.hoisted(() => ({
+  isMaximized: vi.fn().mockResolvedValue(false),
+  onResized: vi.fn().mockResolvedValue(() => {}),
+  minimize: vi.fn(),
+  toggleMaximize: vi.fn(),
+  close: vi.fn(),
+}));
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => windowControls,
 }));
 vi.mock("../App", () => ({ App: () => <p>Board</p> }));
 vi.mock("../lib/updater", () => ({
@@ -68,6 +83,7 @@ const alpha = space("Alpha", "/synthetic/Workspaces/aaaaaaaa/workspace.sqlite");
 const beta = space("Beta", "/synthetic/Workspaces/bbbbbbbb/workspace.sqlite");
 
 beforeEach(() => {
+  api.inTauri.mockReturnValue(false);
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute("open", "");
   };
@@ -86,6 +102,7 @@ it("opens the first screen only while no workspace can be opened", async () => {
   expect(
     await screen.findByRole("heading", { name: "Create your first workspace" }),
   ).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Minimize" })).toBeNull();
   cleanup();
   // Workspaces whose files are gone leave nothing to open either.
   api.listWorkspaces.mockResolvedValueOnce(
@@ -106,6 +123,27 @@ it("opens the first screen only while no workspace can be opened", async () => {
   );
   render(<Root />);
   expect(await screen.findByText("Board")).toBeInTheDocument();
+});
+
+it("offers Windows desktop window controls before opening a workspace", async () => {
+  const user = userEvent.setup();
+  api.inTauri.mockReturnValue(true);
+  let finish!: (workspaces: Workspaces) => void;
+  api.listWorkspaces.mockReturnValueOnce(
+    new Promise<Workspaces>((resolve) => {
+      finish = resolve;
+    }),
+  );
+  render(<Root />);
+  expect(screen.getByRole("status")).toHaveTextContent("Loading…");
+  await user.click(screen.getByRole("button", { name: "Minimize" }));
+  finish(list("", []));
+  await screen.findByRole("heading", { name: "Create your first workspace" });
+  await user.click(screen.getByRole("button", { name: "Maximize" }));
+  await user.click(screen.getByRole("button", { name: "Close window" }));
+  expect(windowControls.minimize).toHaveBeenCalledOnce();
+  expect(windowControls.toggleMaximize).toHaveBeenCalledOnce();
+  expect(windowControls.close).toHaveBeenCalledOnce();
 });
 
 it("enters the board after creating the first workspace", async () => {

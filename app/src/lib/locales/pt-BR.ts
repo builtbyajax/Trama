@@ -251,6 +251,7 @@ export const ptBR = {
   History: "Histórico",
   "In progress": "Em andamento",
   Goals: "Metas",
+  "Close window": "Fechar janela",
   "In review": "Em revisão",
   "Invalid URL.": "URL inválida.",
   "Keyboard shortcuts": "Atalhos de teclado",

@@ -7,6 +7,7 @@ import {
   type MouseEvent,
 } from "react";
 import { Icon } from "./Icon";
+import { usesWindowControls, WindowControls } from "./WindowControls";
 import { t } from "../lib/i18n";
 export function trapDialogTab(event: KeyboardEvent<HTMLDialogElement>) {
   if (event.key !== "Tab") return;
@@ -120,6 +121,11 @@ export function Modal({
         pressedOutside.current = false;
       }}
     >
+      {usesWindowControls() && (
+        <div className="modal-caption" data-overlay-motion>
+          <WindowControls />
+        </div>
+      )}
       <header className="modal-head">
         <h2>{title}</h2>
         {headerActions}

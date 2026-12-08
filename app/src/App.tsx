@@ -34,6 +34,7 @@ import { ProjectNotesSetup } from "./components/notes/NotesSetup";
 import { Vaults } from "./components/notes/Vaults";
 import { CategoryManager } from "./components/CategoryManager";
 import { Topbar, type Crumb, type TopbarGoal } from "./components/Topbar";
+import { WindowCaption } from "./components/WindowControls";
 import { Preferences, PreferencesNav } from "./components/Preferences";
 import { useAppCommands } from "./hooks/useAppCommands";
 import { useBoardMoves } from "./hooks/useBoardMoves";
@@ -831,20 +832,22 @@ export function App() {
   }, [destination, filters, mode]);
   if (!data)
     return (
-      // The window has no top bar here, so the whole screen moves it.
-      <div className="fatal" data-tauri-drag-region>
-        <div>
-          {error ? (
-            <>
-              <p role="alert">{error}</p>
-              <button className="button" onClick={() => void refresh()}>
-                {t("Try again")}
-              </button>
-            </>
-          ) : (
-            t("Loading…")
-          )}
-        </div>
+      <div className="window">
+        <WindowCaption />
+        <main className="fatal" data-tauri-drag-region>
+          <div>
+            {error ? (
+              <>
+                <p role="alert">{error}</p>
+                <button className="button" onClick={() => void refresh()}>
+                  {t("Try again")}
+                </button>
+              </>
+            ) : (
+              <span role="status">{t("Loading…")}</span>
+            )}
+          </div>
+        </main>
       </div>
     );
   // A new project gets the color fewest projects use.

@@ -1,7 +1,6 @@
 import { useOverlayExit } from "../hooks/useOverlayExit";
 import {
   useCallback,
-  useEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -9,17 +8,12 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { usePopover } from "../hooks/usePopover";
-import { inTauri } from "../lib/api";
-import {
-  ariaKeys,
-  isWindows,
-  shortcutLabel,
-  shortcuts,
-} from "../lib/shortcuts";
+import { ariaKeys, shortcutLabel, shortcuts } from "../lib/shortcuts";
 import { Icon, type IconName } from "./Icon";
 import type { Project } from "../lib/types";
 import { KeyHint } from "./KeyHint";
 import { ProjectMark } from "./ProjectMark";
+import { usesWindowControls, WindowControls } from "./WindowControls";
 import { ContextMenu, type MenuItem } from "./Sidebar";
 import { t } from "../lib/i18n";
 
@@ -191,7 +185,7 @@ export function Topbar({
         {views}
         {!hideSearch && <TopbarSearch onSearch={onSearch} />}
         <MoreMenu entries={createMenu} label={t("Create")} icon="plus" />
-        {isWindows && inTauri() && (
+        {usesWindowControls() && (
           <>
             <span className="topbar-divider" aria-hidden="true" />
             <WindowControls />
@@ -261,73 +255,6 @@ function GoalCrumb({ goal, project }: { goal: TopbarGoal; project: Project }) {
         />
       )}
     </span>
-  );
-}
-
-/** Minimize, maximize or restore, and close, drawn like the system's own on Windows. */
-function WindowControls() {
-  const [maximized, setMaximized] = useState(false);
-  useEffect(() => {
-    let disposed = false;
-    let unlisten: (() => void) | undefined;
-    void import("@tauri-apps/api/window").then(async ({ getCurrentWindow }) => {
-      const window = getCurrentWindow();
-      const sync = () =>
-        void window.isMaximized().then((value) => {
-          if (!disposed) setMaximized(value);
-        });
-      sync();
-      const fn = await window.onResized(sync);
-      if (disposed) fn();
-      else unlisten = fn;
-    });
-    return () => {
-      disposed = true;
-      unlisten?.();
-    };
-  }, []);
-  const run = (action: "minimize" | "toggleMaximize" | "close") =>
-    void import("@tauri-apps/api/window").then(({ getCurrentWindow }) =>
-      getCurrentWindow()[action](),
-    );
-  return (
-    <div className="window-controls">
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label={t("Minimize")}
-        onClick={() => run("minimize")}
-      >
-        <svg viewBox="0 0 10 10" aria-hidden="true">
-          <path d="M0 5.5h10" />
-        </svg>
-      </button>
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label={maximized ? t("Restore") : t("Maximize")}
-        onClick={() => run("toggleMaximize")}
-      >
-        <svg viewBox="0 0 10 10" aria-hidden="true">
-          {maximized ? (
-            <path d="M2.5 2.5V.5h7v7h-2M.5 2.5h7v7h-7z" />
-          ) : (
-            <path d="M.5.5h9v9h-9z" />
-          )}
-        </svg>
-      </button>
-      <button
-        type="button"
-        tabIndex={-1}
-        className="close"
-        aria-label={t("Close")}
-        onClick={() => run("close")}
-      >
-        <svg viewBox="0 0 10 10" aria-hidden="true">
-          <path d="M.5.5l9 9M9.5.5l-9 9" />
-        </svg>
-      </button>
-    </div>
   );
 }
 

@@ -18,6 +18,21 @@
   flex-direction: column;
   animation: modal-in 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
+/* Windows draws its caption inside the modal's top layer. Keep its fixed position during entry. */
+.modal[open]:has(> .modal-caption) {
+  max-height: calc(100vh - 2 * var(--topbar-h));
+  animation-name: modal-fade-in;
+}
+.modal-caption {
+  position: fixed;
+  inset: calc((var(--topbar-h) - var(--caption-controls-h)) / 2) 0 auto auto;
+  background: var(--bg-window);
+}
+@keyframes modal-fade-in {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes modal-in {
   from {
     opacity: 0;
@@ -340,11 +355,12 @@
   outline-offset: 4px;
 }
 
-/* The first screen, before there is a workspace: the composer's fields alone in the window. */
+/* The first screen, before there is a workspace. */
 .first-workspace {
   display: grid;
   place-items: center;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   padding: var(--sp-6);
   background: var(--bg-window);

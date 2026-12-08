@@ -50,7 +50,10 @@
 .window-controls {
   display: flex;
   align-self: flex-start;
-  height: 36px;
+  height: var(--caption-controls-h);
+}
+#root:has(dialog[open] .modal-caption) .topbar .window-controls {
+  visibility: hidden;
 }
 .window-controls button {
   width: 46px;
