@@ -51,6 +51,7 @@ const paths = {
   board: "M2.5 3.5h11v9h-11zM6.2 3.5v9M9.8 3.5v9",
   flow: "M1.5 5.5h4v5h-4zM10.5 5.5h4v5h-4zM5.5 8h5",
   close: "M4 4l8 8M12 4l-8 8",
+  eraser: "M2.5 9.5 9.5 2.5l4 4-7 7zM5.5 6.5l4 4M6.5 13.5h7",
   chevronDown: "M4.5 6.5L8 10l3.5-3.5",
   chevronUp: "M4.5 9.5L8 6l3.5 3.5",
   chevronUpDown: "M5 6l3-3 3 3M5 10l3 3 3-3",

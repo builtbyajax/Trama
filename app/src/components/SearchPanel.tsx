@@ -1,7 +1,15 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { searchWorkspace, errorMessage } from "../lib/api";
+import { LoadingMark } from "./Loading";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { searchWorkspace } from "../lib/api";
+import { attachScrollFade } from "../hooks/scrollFade";
 import { folderOf, noteName } from "../lib/markdown";
-import { shortcutLabel } from "../lib/shortcuts";
 import type { Project, SearchResult, WorkspaceSearch } from "../lib/types";
 import { Icon, type IconName } from "./Icon";
 import { Modal } from "./Modal";
@@ -31,51 +39,81 @@ export function SearchPanel({
   const listId = useId();
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
-  const [response, setResponse] = useState<WorkspaceSearch | string | null>(
-    null,
-  );
+  const [response, setResponse] = useState<{
+    term: string;
+    value: WorkspaceSearch | null;
+  } | null>(null);
+  const [retrying, setRetrying] = useState(false);
   const [selected, setSelected] = useState(-1);
   const projectNames = useMemo(
     () => new Map(projects.map(({ id, name }) => [id, name])),
     [projects],
   );
   const term = query.trim();
+  const loading = Boolean(term) && (retrying || response?.term !== term);
+
+  useLayoutEffect(() => {
+    const frame = viewport.current;
+    const results = content.current;
+    if (!frame || !results) return;
+
+    const measure = () => {
+      frame.style.blockSize = `${results.offsetHeight}px`;
+    };
+    measure();
+    const stopFade = attachScrollFade(results);
+    const observer = new ResizeObserver(measure);
+    observer.observe(results);
+    return () => {
+      stopFade?.();
+      observer.disconnect();
+    };
+  }, []);
+
   useEffect(() => {
-    if (!query.trim()) return;
+    if (!loading) return;
     let active = true;
     const timer = window.setTimeout(() => {
-      searchWorkspace(query)
-        .then((items) => {
-          if (active) setResponse(items);
-        })
-        .catch((e) => {
-          if (active) setResponse(errorMessage(e));
+      searchWorkspace(term)
+        .catch(() => null)
+        .then((value) => {
+          if (!active) return;
+          setResponse({ term, value });
+          setRetrying(false);
         });
     }, 180);
     return () => {
       active = false;
       window.clearTimeout(timer);
     };
-  }, [query]);
+  }, [loading, term]);
+
+  useLayoutEffect(() => {
+    if (content.current) content.current.scrollTop = 0;
+  }, [response]);
 
   function changeQuery(next: string) {
     if (next === query) return;
-    setResponse(null);
-    setSelected(-1);
+    if (next.trim() !== term) {
+      setSelected(-1);
+      setRetrying(false);
+    }
+    if (!next.trim()) setResponse(null);
     setQuery(next);
   }
 
-  const data = typeof response === "string" ? null : response;
-  const results = term ? (data?.results ?? []) : recent;
-  const activeIndex = term ? Math.max(0, selected) : selected;
+  const shownTerm = response?.term ?? "";
+  const failed = response?.value === null;
+  const data = response?.value;
+  const results = response ? (data?.results ?? []) : recent;
+  const activeIndex = shownTerm ? Math.max(0, selected) : selected;
   const activeResult = results[activeIndex];
-  const loading = Boolean(term) && response === null;
-  const status = loading
-    ? t("Searching…")
-    : term && results.length === 0
-      ? t("No matches. Try a shorter or different term.")
-      : null;
+  const partialNotice = data?.notesUnavailable
+    ? t("Some notes folders were left out of the search.")
+    : null;
   const count =
     results.length === 1 ? t("1 result") : t("{0} results", [results.length]);
 
@@ -83,7 +121,8 @@ export function SearchPanel({
     <Modal
       title={t("Search workspace")}
       onClose={onClose}
-      className="search-modal"
+      className={`search-modal${term ? " has-query" : ""}`}
+      hideClose
     >
       <div className="search-body">
         <div className="search-field">
@@ -93,10 +132,10 @@ export function SearchPanel({
             data-autofocus
             role="combobox"
             aria-autocomplete="list"
-            aria-expanded={results.length > 0}
+            aria-expanded={!loading && results.length > 0}
             aria-controls={listId}
             aria-activedescendant={
-              activeResult ? `${listId}-${activeIndex}` : undefined
+              !loading && activeResult ? `${listId}-${activeIndex}` : undefined
             }
             aria-label={t("Search workspace")}
             autoComplete="off"
@@ -105,7 +144,8 @@ export function SearchPanel({
             value={query}
             onChange={(e) => changeQuery(e.target.value)}
             onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing || !results.length) return;
+              if (e.nativeEvent.isComposing || loading || !results.length)
+                return;
               if (e.key === "Enter") {
                 e.preventDefault();
                 onOpen(activeResult ?? results[0], term);
@@ -124,6 +164,7 @@ export function SearchPanel({
               }
             }}
           />
+          {loading && <LoadingMark label={t("Searching…")} />}
           {query && (
             <button
               type="button"
@@ -134,98 +175,108 @@ export function SearchPanel({
                 input.current?.focus();
               }}
             >
-              <Icon name="close" size={13} />
+              <Icon name="eraser" size={14} />
             </button>
           )}
         </div>
-        {typeof response === "string" ? (
-          <p className="search-status form-error" role="alert">
-            {response}
-          </p>
-        ) : status ? (
-          <p className="search-status" role="status">
-            {status}
-          </p>
-        ) : null}
-        {data?.notesUnavailable && (
-          <p className="search-status" role="status">
-            {t("Some notes folders could not be searched.")}
-          </p>
-        )}
-        {!term && results.length > 0 && (
-          <h3 className="search-recent-label">{t("Recently opened")}</h3>
-        )}
-        <div
-          ref={list}
-          id={listId}
-          className="search-results scroll"
-          role="listbox"
-          hidden={!results.length}
-          aria-label={t(term ? "Search results" : "Recently opened")}
-        >
-          {results.map((item, index) => {
-            const { icon, label } = kinds[item.kind];
-            const isNote = item.kind === "document";
-            const project =
-              item.kind === "project" ? "" : projectNames.get(item.projectId);
-            const context = [project, isNote && folderOf(item.id)]
-              .filter(Boolean)
-              .join(" · ");
-            return (
-              <div
-                key={`${item.kind}:${item.projectId}:${item.id}`}
-                id={`${listId}-${index}`}
-                role="option"
-                aria-selected={index === activeIndex}
-                className={`search-result ${index === activeIndex ? "selected" : ""}`}
-                onMouseMove={() => setSelected(index)}
-                onClick={() => onOpen(item, term)}
-              >
-                <span className="search-result-icon">
-                  <Icon name={icon} size={15} />
-                </span>
-                <div className="search-text">
-                  <strong>
-                    <Highlight
-                      text={isNote ? noteName(item.id) : item.title}
-                      query={term}
-                    />
-                  </strong>
-                  {(context || item.excerpt) && (
-                    <span>
-                      {context}
-                      {context && item.excerpt && " · "}
-                      {item.excerpt && (
-                        <Highlight text={item.excerpt} query={term} />
-                      )}
-                    </span>
-                  )}
+        <div ref={viewport} className="search-viewport" aria-busy={loading}>
+          <div ref={content} className="search-content scroll" inert={loading}>
+            {failed && (
+              <div className="search-feedback search-error">
+                <div role="alert">
+                  <p className="search-feedback-title">
+                    {t("Couldn't complete the search")}
+                  </p>
+                  <p>{t("Try again in a moment.")}</p>
                 </div>
-                <span className="search-kind">{t(label)}</span>
+                <button
+                  type="button"
+                  className="button"
+                  disabled={loading}
+                  onClick={() => {
+                    input.current?.focus();
+                    setRetrying(true);
+                  }}
+                >
+                  <span className="button-label">{t("Retry")}</span>
+                </button>
               </div>
-            );
-          })}
+            )}
+            {data && results.length === 0 && (
+              <div className="search-feedback" role="status">
+                <p className="search-feedback-title">{t("No results")}</p>
+                {partialNotice && <p>{partialNotice}</p>}
+              </div>
+            )}
+            {data && results.length > 0 && (
+              <p className="search-recent-label" role="status">
+                {count}
+              </p>
+            )}
+            {!response && results.length > 0 && (
+              <h3 className="search-recent-label">{t("Recently opened")}</h3>
+            )}
+            <div
+              ref={list}
+              id={listId}
+              className="search-results"
+              role="listbox"
+              hidden={!results.length}
+              aria-label={t(response ? "Search results" : "Recently opened")}
+            >
+              {results.map((item, index) => {
+                const { icon, label } = kinds[item.kind];
+                const isNote = item.kind === "document";
+                const project =
+                  item.kind === "project"
+                    ? ""
+                    : projectNames.get(item.projectId);
+                const context = [project, isNote && folderOf(item.id)]
+                  .filter(Boolean)
+                  .join(" · ");
+                return (
+                  <div
+                    key={`${item.kind}:${item.projectId}:${item.id}`}
+                    id={`${listId}-${index}`}
+                    role="option"
+                    aria-selected={index === activeIndex}
+                    className={`search-result ${index === activeIndex ? "selected" : ""}`}
+                    onMouseMove={() => setSelected(index)}
+                    onClick={() => onOpen(item, term)}
+                  >
+                    <span className="search-result-icon">
+                      <Icon name={icon} size={15} />
+                    </span>
+                    <div className="search-text">
+                      <strong>
+                        <Highlight
+                          text={isNote ? noteName(item.id) : item.title}
+                          query={shownTerm}
+                        />
+                      </strong>
+                      {(context || item.excerpt) && (
+                        <span>
+                          {context}
+                          {context && item.excerpt && " · "}
+                          {item.excerpt && (
+                            <Highlight text={item.excerpt} query={shownTerm} />
+                          )}
+                        </span>
+                      )}
+                    </div>
+                    <span className="search-kind">{t(label)}</span>
+                  </div>
+                );
+              })}
+            </div>
+            {results.length > 0 && partialNotice && (
+              <p className="search-feedback search-partial" role="status">
+                {partialNotice}
+              </p>
+            )}
+          </div>
         </div>
       </div>
-      <footer className="search-foot">
-        <span className="search-count" role="status">
-          {term && results.length > 0 ? count : ""}
-        </span>
-        {results.length > 0 && (
-          <>
-            <span aria-hidden="true">
-              <kbd>↑</kbd>
-              <kbd>↓</kbd> {t("navigate")}
-            </span>
-            <span aria-hidden="true">
-              <kbd>{shortcutLabel(["enter"])}</kbd> {t("open")}
-            </span>
-          </>
-        )}
-        <span aria-hidden="true">
-          <kbd>{shortcutLabel(["escape"])}</kbd> {t("close")}
-        </span>
-      </footer>
     </Modal>
   );
 }

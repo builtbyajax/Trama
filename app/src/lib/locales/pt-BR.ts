@@ -894,10 +894,12 @@ export const ptBR = {
   "Search workspace": "Buscar no espaço de trabalho",
   "Search projects, goals, tasks, notes…":
     "Buscar projetos, objetivos, tarefas, notas…",
-  "No matches. Try a shorter or different term.":
-    "Nenhum resultado. Tente um termo mais curto ou diferente.",
-  "Some notes folders could not be searched.":
-    "Algumas pastas de notas estavam indisponíveis para a busca.",
+  "No results": "Nenhum resultado",
+  "Some notes folders were left out of the search.":
+    "Algumas pastas de notas ficaram fora da busca.",
+  "Couldn't complete the search": "Não foi possível concluir a busca",
+  "Try again in a moment.": "Tente novamente em instantes.",
+  Retry: "Tentar novamente",
   "Search results": "Resultados da busca",
   Task: "Tarefa",
 

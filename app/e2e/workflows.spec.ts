@@ -321,20 +321,119 @@ test("workspace search opens matches across projects and grows with results", as
   const openSearch = () =>
     page.getByRole("button", { name: "Search", exact: true }).click();
   await openSearch();
+  await expect(
+    dialog.getByRole("button", { name: "Close", exact: true }),
+  ).toHaveCount(0);
   await expect(input).toBeFocused();
   await expect(matches).toHaveCount(0);
   const empty = (await dialog.boundingBox())!;
   expect(empty.height).toBeLessThan(230);
   await input.press("Escape");
+  await expect(dialog).toBeHidden();
+  await openSearch();
+  await page.mouse.click(1, 1);
+  await expect(dialog).toBeHidden();
   await page
     .getByRole("button", { name: "First project", exact: true })
     .click();
   await openSearch();
   await expect(matches.first()).toContainText("First project");
-  await input.fill("PREVENCAO");
+  const recentHeight = (await dialog.boundingBox())!.height;
+  let releaseSearch!: () => void;
+  const searchGate = new Promise<void>((resolve) => {
+    releaseSearch = resolve;
+  });
+  await page.route("**/api/command", async (route) => {
+    const body = route.request().postDataJSON();
+    if (body?.command === "search_workspace" && body.args.query === "PREVENCAO")
+      await searchGate;
+    await route.continue();
+  });
+  let pendingInputPadding = "";
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.clock.install();
+  await page.clock.pauseAt(new Date(Date.now() + 1000));
+  try {
+    await input.fill("PREVENCAO");
+    await expect(
+      dialog.getByRole("button", { name: "Clear search" }),
+    ).toBeVisible();
+    await page.clock.runFor(600);
+    const viewport = dialog.locator(".search-viewport");
+    await expect(viewport).toHaveAttribute("aria-busy", "true");
+    await expect(viewport).toContainText("First project");
+    expect((await dialog.boundingBox())!.height).toBeCloseTo(recentHeight, 0);
+    await input.press("Enter");
+    await expect(dialog).toBeVisible();
+    await viewport.evaluate((element) => {
+      element.addEventListener(
+        "transitionrun",
+        (event) => {
+          const content = element.querySelector(".search-content")!;
+          element.setAttribute(
+            "data-scroll-during-resize",
+            `${getComputedStyle(element).overflowY}:${content.scrollHeight > content.clientHeight}`,
+          );
+          element.setAttribute(
+            "data-resize-transition",
+            (event as TransitionEvent).propertyName,
+          );
+        },
+        { once: true },
+      );
+    });
+    pendingInputPadding = await input.evaluate(
+      (element) => getComputedStyle(element).paddingRight,
+    );
+  } finally {
+    releaseSearch();
+    await page.clock.resume();
+  }
   await expect(matches).toHaveCount(5);
+  await expect(input).toBeFocused();
+  await expect(input).toHaveCSS("padding-right", pendingInputPadding);
+  await expect(dialog.locator(".search-viewport")).toHaveAttribute(
+    "data-resize-transition",
+    /^(height|block-size)$/,
+  );
+  await expect(dialog.locator(".search-viewport")).toHaveAttribute(
+    "data-scroll-during-resize",
+    "clip:false",
+  );
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect((await dialog.boundingBox())!.height).toBeGreaterThan(recentHeight);
   await expect(matches.first()).toContainText("Project");
   expect((await dialog.boundingBox())!.height).toBeGreaterThan(empty.height);
+  const originalViewport = page.viewportSize()!;
+  const scroll = dialog.locator(".search-content");
+  await expect(scroll).not.toHaveAttribute("data-fade-overflow");
+  await page.setViewportSize({ ...originalViewport, height: 360 });
+  await expect(scroll).toHaveAttribute("data-fade-overflow", "");
+  await expect(scroll).toHaveCSS("overflow-y", "auto");
+  expect(
+    await scroll.evaluate((element) => {
+      element.scrollTop = 40;
+      return element.scrollTop;
+    }),
+  ).toBeGreaterThan(0);
+  await expect
+    .poll(() =>
+      scroll.evaluate((element) =>
+        parseFloat(element.style.getPropertyValue("--fade-top")),
+      ),
+    )
+    .toBeGreaterThan(0);
+  await scroll.evaluate(
+    (element) => (element.scrollTop = element.scrollHeight),
+  );
+  await expect
+    .poll(() =>
+      scroll.evaluate((element) =>
+        element.style.getPropertyValue("--fade-bottom"),
+      ),
+    )
+    .toBe("0px");
+  await page.setViewportSize(originalViewport);
   await input.press("ArrowDown");
   await expect(matches.nth(1)).toHaveAttribute("aria-selected", "true");
   await input.press("Enter");
@@ -367,9 +466,37 @@ test("workspace search opens matches across projects and grows with results", as
   await page.setViewportSize({ width: 390, height: 750 });
   await openSearch();
   await input.fill("invalid query");
-  await expect(
-    dialog.getByText("No matches. Try a shorter or different term."),
-  ).toBeVisible();
+  await expect(dialog.getByText("No results", { exact: true })).toBeVisible();
+  await expect(dialog.locator(".search-foot")).toHaveCount(0);
+
+  let attempts = 0;
+  await page.route("**/api/command", async (route) => {
+    const body = route.request().postDataJSON();
+    if (
+      body?.command !== "search_workspace" ||
+      body.args.query !== "retry query"
+    )
+      return route.fallback();
+    await route.fulfill({
+      json:
+        ++attempts === 1
+          ? { error: "Simulated search error" }
+          : { result: { results: [], notesUnavailable: true } },
+    });
+  });
+  await input.fill("retry query");
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Couldn't complete the search",
+  );
+  await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("retry query");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect(dialog.getByRole("status")).toContainText(
+    "Some notes folders were left out of the search.",
+  );
+  expect(attempts).toBe(2);
+
   await dialog.getByRole("button", { name: "Clear search" }).click();
   await expect(input).toBeFocused();
   await expect(input).toHaveValue("");

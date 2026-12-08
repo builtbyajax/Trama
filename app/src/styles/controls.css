@@ -458,6 +458,8 @@ kbd {
   height: 30px;
   padding: 0;
   border: 0;
+  /* The wrapper draws the pill. Rounding the input clips the native caret. */
+  border-radius: 0;
   background: transparent;
   box-shadow: none;
   color: var(--ink);
