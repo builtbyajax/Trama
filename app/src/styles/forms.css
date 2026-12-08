@@ -55,10 +55,6 @@
   width: 480px;
   border: 0;
 }
-.project-modal .modal-footer {
-  border-top: 0;
-  padding: 12px 24px 24px;
-}
 .project-modal .modal-body {
   padding-bottom: 12px;
 }
@@ -100,9 +96,11 @@
 .modal-footer {
   flex: none;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: var(--sp-2);
-  padding: 14px 24px;
+  padding: var(--sp-3) var(--sp-6) var(--sp-6);
   border-top: 0;
   background: var(--bg-sheet);
 }
@@ -112,6 +110,9 @@
   margin-right: var(--sp-2);
   font-size: var(--fs-sm);
   color: var(--ink-3);
+}
+.footer-hint:has(> .button) {
+  min-width: max-content;
 }
 .form-row {
   display: flex;
@@ -131,9 +132,6 @@
 }
 .project-move-modal .workspace-targets {
   margin-top: 0;
-}
-.project-move-modal .modal-footer {
-  padding: 12px 24px 24px;
 }
 .confirm-modal .modal-body {
   color: var(--ink-2);
@@ -271,6 +269,16 @@
 }
 .category-create:hover:not(:disabled) {
   background: var(--hover);
+}
+.category-create .pending-button-labels {
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+}
+.category-create :is(.pending-button-idle, .pending-button-label) {
+  justify-content: flex-start;
+}
+.category-create .pending-button-idle > .icon {
+  translate: 0 var(--button-label-rise, 0px);
 }
 .category-create kbd {
   margin-left: auto;

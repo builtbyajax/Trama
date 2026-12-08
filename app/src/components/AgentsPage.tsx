@@ -20,11 +20,13 @@ import {
   type Task,
 } from "../lib/types";
 import { t } from "../lib/i18n";
+import { FormError } from "./FormError";
+import { PendingButton } from "./PendingButton";
 import { AgentBot, botEyes, botShapes } from "./AgentBot";
 import { TraitPicker } from "./AgentProfiles";
 import { ColorPicker } from "./ProjectComposer";
 import { Icon } from "./Icon";
-import { Modal } from "./Modal";
+import { Modal, ModalActions } from "./Modal";
 import { Segmented } from "./Segmented";
 import { projectColor } from "./Sidebar";
 
@@ -513,6 +515,7 @@ function AgentDelete({
   return (
     <Modal
       title={t("Delete agent?")}
+      hideClose
       className="confirm-modal"
       onClose={onClose}
     >
@@ -538,22 +541,14 @@ function AgentDelete({
             {t("Its session goes on as a new agent on its next call.")}
           </p>
         )}
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError message={error} />
       </div>
-      <footer className="modal-footer">
-        <span className="footer-hint" />
-        <button type="button" className="button" onClick={onClose}>
-          {t("Cancel")}
-        </button>
-        <button
+      <ModalActions onCancel={onClose}>
+        <PendingButton
           type="button"
           className="button danger"
-          disabled={busy}
-          aria-busy={busy}
+          pending={busy}
+          pendingLabel={t("Deleting")}
           onClick={() => {
             setBusy(true);
             deleteAgentProfile(profile.id)
@@ -564,9 +559,9 @@ function AgentDelete({
               });
           }}
         >
-          {t("Delete agent")}
-        </button>
-      </footer>
+          <span className="button-label">{t("Delete agent")}</span>
+        </PendingButton>
+      </ModalActions>
     </Modal>
   );
 }

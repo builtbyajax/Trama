@@ -79,6 +79,72 @@
 .button[aria-busy="true"] {
   opacity: 0.75;
 }
+.pending-button-labels {
+  display: grid;
+  min-width: 0;
+  gap: inherit;
+}
+.pending-button-idle,
+.pending-button-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  grid-area: 1 / 1;
+  min-width: 0;
+  gap: inherit;
+}
+.pending-button-labels > .pending-button-label,
+[aria-busy="true"] > .pending-button-labels > .pending-button-idle {
+  visibility: hidden;
+}
+[aria-busy="true"] > .pending-button-labels > .pending-button-label {
+  visibility: visible;
+}
+.pending-button-dots {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+}
+[aria-busy="true"] .pending-button-dots {
+  opacity: 1;
+  transition: opacity 90ms linear 160ms;
+}
+.pending-button-dots > span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+[aria-busy="true"] .pending-button-dots > span {
+  animation: pending-button-pulse 1s ease-in-out infinite;
+  animation-delay: 160ms;
+}
+[aria-busy="true"] .pending-button-dots > :nth-child(2) {
+  animation-delay: 300ms;
+}
+[aria-busy="true"] .pending-button-dots > :nth-child(3) {
+  animation-delay: 440ms;
+}
+@keyframes pending-button-pulse {
+  0%,
+  65%,
+  100% {
+    opacity: 0.65;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [aria-busy="true"] .pending-button-dots {
+    transition-duration: 0s;
+  }
+  [aria-busy="true"] .pending-button-dots > span {
+    animation: none;
+  }
+}
 .icon-button {
   position: relative;
   width: var(--h-md);

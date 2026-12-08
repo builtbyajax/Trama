@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { errorMessage, moveProject } from "../lib/api";
 import type { Project, Workspace } from "../lib/types";
+import { FormError } from "./FormError";
+import { PendingButton } from "./PendingButton";
 import { Icon } from "./Icon";
-import { Modal } from "./Modal";
+import { Modal, ModalActions } from "./Modal";
 import { workspaceName } from "./Workspaces";
 import { t } from "../lib/i18n";
 
@@ -27,6 +29,7 @@ export function ProjectMove({
   return (
     <Modal
       title={t("Move to another workspace")}
+      hideClose
       className="confirm-modal project-move-modal"
       onClose={onClose}
     >
@@ -71,23 +74,15 @@ export function ProjectMove({
             </div>
           </>
         )}
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError message={error} />
       </div>
-      <footer className="modal-footer">
-        <span className="footer-hint" />
-        <button type="button" className="button" onClick={onClose}>
-          {t("Cancel")}
-        </button>
+      <ModalActions onCancel={onClose}>
         {chosen && (
-          <button
+          <PendingButton
             type="button"
             className="button primary"
-            disabled={busy}
-            aria-busy={busy}
+            pending={busy}
+            pendingLabel={t("Moving")}
             onClick={() => {
               setBusy(true);
               moveProject(project.id, chosen.path)
@@ -98,10 +93,10 @@ export function ProjectMove({
                 });
             }}
           >
-            {busy ? t("Moving…") : t("Move project")}
-          </button>
+            <span className="button-label">{t("Move project")}</span>
+          </PendingButton>
         )}
-      </footer>
+      </ModalActions>
     </Modal>
   );
 }

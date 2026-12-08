@@ -25,6 +25,7 @@ import {
   type Task,
   type TaskDocument,
 } from "../../lib/types";
+import { FormError } from "../FormError";
 import { Glyph } from "../BoardFilters";
 import { Icon } from "../Icon";
 import { Markdown } from "../Markdown";
@@ -156,11 +157,7 @@ export function TaskDocuments({
           ))}
         </ul>
       )}
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
+      <FormError message={error} />
       {viewing && (
         <Modal
           title={noteName(viewing)}

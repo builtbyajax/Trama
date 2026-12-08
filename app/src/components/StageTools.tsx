@@ -18,7 +18,8 @@ import {
 import { Field } from "./Field";
 import { laneOf } from "./Board";
 import { Icon, StatusIcon } from "./Icon";
-import { Modal } from "./Modal";
+import { Modal, ModalActions } from "./Modal";
+import { PendingButton } from "./PendingButton";
 import { Select } from "./Select";
 import { ContextMenu, type MenuItem } from "./Sidebar";
 
@@ -308,7 +309,12 @@ function StageName({
 }) {
   const [name, setName] = useState(initial);
   return (
-    <Modal title={title} onClose={onClose} className="stage-name-modal">
+    <Modal
+      title={title}
+      onClose={onClose}
+      className="stage-name-modal"
+      hideClose
+    >
       <form
         className="modal-form"
         onSubmit={(event) => {
@@ -332,20 +338,17 @@ function StageName({
             )}
           </Field>
         </div>
-        <footer className="modal-footer">
-          <span className="footer-hint" />
-          <button type="button" className="button" onClick={onClose}>
-            {t("Cancel")}
-          </button>
-          <button
+        <ModalActions onCancel={onClose}>
+          <PendingButton
             type="submit"
             className="button primary"
-            disabled={busy || !name.trim()}
-            aria-busy={busy}
+            disabled={!name.trim()}
+            pending={busy}
+            pendingLabel={t("Saving")}
           >
-            {busy ? t("Saving…") : action}
-          </button>
-        </footer>
+            <span className="button-label">{action}</span>
+          </PendingButton>
+        </ModalActions>
       </form>
     </Modal>
   );
@@ -371,6 +374,7 @@ function StageDelete({
   return (
     <Modal
       title={t("Delete stage “{0}”", [stageName(stage)])}
+      hideClose
       onClose={onClose}
       className="stage-name-modal"
     >
@@ -399,22 +403,18 @@ function StageDelete({
           </p>
         )}
       </div>
-      <footer className="modal-footer">
-        <span className="footer-hint" />
-        <button type="button" className="button" onClick={onClose}>
-          {t("Cancel")}
-        </button>
-        <button
+      <ModalActions onCancel={onClose}>
+        <PendingButton
           type="button"
           className="button danger"
-          disabled={busy}
-          aria-busy={busy}
+          pending={busy}
+          pendingLabel={t("Deleting")}
           data-autofocus
           onClick={() => onDelete(count && others.length ? target : null)}
         >
-          {t("Delete stage")}
-        </button>
-      </footer>
+          <span className="button-label">{t("Delete stage")}</span>
+        </PendingButton>
+      </ModalActions>
     </Modal>
   );
 }

@@ -4,9 +4,11 @@ import { searchKey } from "../hooks/usePopover";
 import { createCategory, deleteCategory, errorMessage } from "../lib/api";
 import { shortcutLabel } from "../lib/shortcuts";
 import type { Category, Project } from "../lib/types";
+import { FormError } from "./FormError";
+import { PendingButton } from "./PendingButton";
 import { Field } from "./Field";
 import { Icon } from "./Icon";
-import { Modal } from "./Modal";
+import { Modal, ModalActions } from "./Modal";
 import { Select } from "./Select";
 import { locale, t } from "../lib/i18n";
 
@@ -102,6 +104,7 @@ export function CategoryManager({
       title={removing ? t("Delete “{0}”?", [removing.name]) : t("Categories")}
       onClose={removing ? () => setRemoving(null) : onClose}
       className="categories-modal"
+      hideClose={Boolean(removing)}
     >
       {removing ? (
         <>
@@ -148,31 +151,20 @@ export function CategoryManager({
                 )}
               </p>
             )}
-            {error && (
-              <p className="form-error" role="alert">
-                {error}
-              </p>
-            )}
+            <FormError message={error} />
           </div>
-          <footer className="modal-footer">
-            <span className="footer-hint" />
-            <button
-              type="button"
-              className="button"
-              onClick={() => setRemoving(null)}
-            >
-              {t("Cancel")}
-            </button>
-            <button
+          <ModalActions onCancel={() => setRemoving(null)}>
+            <PendingButton
               type="button"
               className="button danger"
-              disabled={busy || (removing.taskCount > 0 && !target)}
-              aria-busy={busy}
+              disabled={removing.taskCount > 0 && !target}
+              pending={busy}
+              pendingLabel={t("Deleting")}
               onClick={() => void confirm()}
             >
-              {busy ? t("Deleting…") : t("Delete category")}
-            </button>
-          </footer>
+              <span className="button-label">{t("Delete category")}</span>
+            </PendingButton>
+          </ModalActions>
         </>
       ) : (
         <>
@@ -205,22 +197,18 @@ export function CategoryManager({
                 }}
               />
             </form>
-            {createError && (
-              <p className="form-error" id="category-create-error" role="alert">
-                {createError}
-              </p>
-            )}
+            <FormError message={createError} id="category-create-error" />
             <ul
               className="category-list scroll"
               aria-label={t("Project categories")}
             >
               {fresh && (
                 <li className="category-row">
-                  <button
+                  <PendingButton
                     type="button"
                     className="category-create"
-                    disabled={creating}
-                    aria-busy={creating}
+                    pending={creating}
+                    pendingLabel={t("Creating")}
                     onClick={() => void create()}
                   >
                     <Icon name="plus" size={13} />
@@ -229,7 +217,7 @@ export function CategoryManager({
                       {fresh}”
                     </span>
                     <kbd>{shortcutLabel(["enter"])}</kbd>
-                  </button>
+                  </PendingButton>
                 </li>
               )}
               {shown.map((category) => (
@@ -266,12 +254,11 @@ export function CategoryManager({
               </p>
             )}
           </div>
-          <footer className="modal-footer">
-            <span className="footer-hint">{project.name}</span>
+          <ModalActions leading={project.name}>
             <button type="button" className="button small" onClick={onClose}>
               {t("Done")}
             </button>
-          </footer>
+          </ModalActions>
         </>
       )}
     </Modal>

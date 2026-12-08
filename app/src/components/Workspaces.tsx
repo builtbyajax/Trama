@@ -8,10 +8,12 @@ import {
   removeWorkspace,
 } from "../lib/api";
 import type { Workspace, Workspaces } from "../lib/types";
+import { FormError } from "./FormError";
+import { PendingButton } from "./PendingButton";
 import { BrandMark } from "./BrandMark";
 import { Field } from "./Field";
 import { Icon } from "./Icon";
-import { Modal } from "./Modal";
+import { Modal, ModalActions } from "./Modal";
 import { AppearancePicker } from "./AppearancePicker";
 import { WorkspaceMark } from "./ProjectMark";
 import { ContextMenu, projectHues, type MenuItem } from "./Sidebar";
@@ -260,31 +262,25 @@ export function WorkspaceComposer({
       <form className="modal-form" onSubmit={submit}>
         <div className="modal-body scroll">
           <WorkspaceFields look={look} onChange={setLook} />
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
+          <FormError message={error} />
         </div>
-        <footer className="modal-footer">
-          <span className="footer-hint">
-            {workspace
-              ? ""
-              : t("Each workspace has its own projects and tasks.")}
-          </span>
-          <button type="button" className="button ghost" onClick={onClose}>
-            {t("Cancel")}
-          </button>
-          <button className="button primary" disabled={busy} aria-busy={busy}>
-            {workspace
-              ? busy
-                ? t("Saving…")
-                : t("Save workspace")
-              : busy
-                ? t("Creating…")
-                : t("Create workspace")}
-          </button>
-        </footer>
+        <ModalActions
+          onCancel={onClose}
+          leading={
+            !workspace && t("Each workspace has its own projects and tasks.")
+          }
+        >
+          <PendingButton
+            type="submit"
+            className="button primary"
+            pending={busy}
+            pendingLabel={workspace ? t("Saving") : t("Creating")}
+          >
+            <span className="button-label">
+              {workspace ? t("Save workspace") : t("Create workspace")}
+            </span>
+          </PendingButton>
+        </ModalActions>
       </form>
     </Modal>
   );
@@ -335,11 +331,7 @@ export function FirstWorkspace({
           )}
         </p>
         <WorkspaceFields look={look} onChange={setLook} />
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError message={error} />
         <div className="first-workspace-actions">
           <button
             type="button"
@@ -355,11 +347,18 @@ export function FirstWorkspace({
             }
           >
             <Icon name="folder" size={14} />
-            {t("Open existing workspace…")}
+            <span className="button-label">
+              {t("Open existing workspace…")}
+            </span>
           </button>
-          <button className="button primary" disabled={busy} aria-busy={busy}>
-            {t("Create workspace")}
-          </button>
+          <PendingButton
+            type="submit"
+            className="button primary"
+            pending={busy}
+            pendingLabel={t("Creating")}
+          >
+            <span className="button-label">{t("Create workspace")}</span>
+          </PendingButton>
         </div>
       </form>
       {naming && (
@@ -395,7 +394,7 @@ export function WorkspaceNaming({
     }
   }
   return (
-    <Modal title={t("Name the workspace")} onClose={onClose}>
+    <Modal title={t("Name the workspace")} onClose={onClose} hideClose>
       <form className="modal-form" onSubmit={submit}>
         <div className="modal-body">
           <Field label={t("Workspace name")}>
@@ -413,23 +412,21 @@ export function WorkspaceNaming({
               />
             )}
           </Field>
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
+          <FormError message={error} />
         </div>
-        <footer className="modal-footer">
-          <span className="footer-hint">
-            {t("Its projects, tasks, color and icon stay as they are.")}
-          </span>
-          <button type="button" className="button" onClick={onClose}>
-            {t("Cancel")}
-          </button>
-          <button className="button primary" disabled={busy} aria-busy={busy}>
-            {busy ? t("Opening…") : t("Open workspace")}
-          </button>
-        </footer>
+        <ModalActions
+          onCancel={onClose}
+          leading={t("Its projects, tasks, color and icon stay as they are.")}
+        >
+          <PendingButton
+            type="submit"
+            className="button primary"
+            pending={busy}
+            pendingLabel={t("Opening")}
+          >
+            <span className="button-label">{t("Open workspace")}</span>
+          </PendingButton>
+        </ModalActions>
       </form>
     </Modal>
   );
@@ -467,6 +464,7 @@ export function WorkspaceLeave({
       title={
         mode === "remove" ? t("Remove from list?") : t("Delete workspace?")
       }
+      hideClose
       className="confirm-modal"
       onClose={onClose}
     >
@@ -521,31 +519,23 @@ export function WorkspaceLeave({
               )}
             </Field>
           )}
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
+          <FormError message={error} />
         </div>
-        <footer className="modal-footer">
-          <span className="footer-hint" />
-          <button type="button" className="button" onClick={onClose}>
-            {t("Cancel")}
-          </button>
-          <button
+        <ModalActions onCancel={onClose}>
+          <PendingButton
+            type="submit"
             className="button danger"
-            disabled={busy || !armed}
-            aria-busy={busy}
+            disabled={!armed}
+            pending={busy}
+            pendingLabel={mode === "remove" ? t("Removing") : t("Deleting")}
           >
-            {mode === "remove"
-              ? busy
-                ? t("Removing…")
-                : t("Remove from list")
-              : busy
-                ? t("Deleting…")
+            <span className="button-label">
+              {mode === "remove"
+                ? t("Remove from list")
                 : t("Delete workspace")}
-          </button>
-        </footer>
+            </span>
+          </PendingButton>
+        </ModalActions>
       </form>
     </Modal>
   );

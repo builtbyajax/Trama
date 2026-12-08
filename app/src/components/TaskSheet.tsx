@@ -31,6 +31,7 @@ import {
   type TaskAssignee,
   type TaskStatus,
 } from "../lib/types";
+import { FormError } from "./FormError";
 import { Activity } from "./Activity";
 import { AgentTrail } from "./AgentTrail";
 import { AutoTextarea } from "./AutoTextarea";
@@ -605,11 +606,7 @@ export function TaskSheet({
                 }}
                 onOpenNote={onOpenNote}
               />
-              {activityError && (
-                <p className="form-error" role="alert">
-                  {activityError}
-                </p>
-              )}
+              <FormError message={activityError} />
             </div>
           </div>
           <div
@@ -647,11 +644,13 @@ export function TaskSheet({
         </div>
         {failed && (
           <footer className="sheet-foot">
-            <p className="form-error" role="alert">
-              {save.state === "invalid"
-                ? t("Give the task a title to save your changes.")
-                : t("Couldn't save: {0}", [save.error])}
-            </p>
+            <FormError
+              message={
+                save.state === "invalid"
+                  ? t("Give the task a title to save your changes.")
+                  : t("Couldn't save: {0}", [save.error])
+              }
+            />
             {save.state === "error" && (
               <button
                 type="button"

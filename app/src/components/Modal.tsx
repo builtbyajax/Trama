@@ -145,6 +145,28 @@ export function Modal({
   );
 }
 
+export function ModalActions({
+  onCancel,
+  leading,
+  children,
+}: {
+  onCancel?: () => void;
+  leading?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <footer className="modal-footer">
+      <span className="footer-hint">{leading}</span>
+      {onCancel && (
+        <button type="button" className="button ghost" onClick={onCancel}>
+          <span className="button-label">{t("Cancel")}</span>
+        </button>
+      )}
+      {children}
+    </footer>
+  );
+}
+
 // The backdrop belongs to the dialog element, so it is told apart by the click's position.
 function outside(event: MouseEvent<HTMLDialogElement>) {
   if (event.target !== event.currentTarget) return false;

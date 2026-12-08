@@ -7,10 +7,12 @@ import {
   errorMessage,
 } from "../lib/api";
 import type { Project } from "../lib/types";
+import { FormError } from "./FormError";
+import { PendingButton } from "./PendingButton";
 import { AppearancePicker } from "./AppearancePicker";
 import { Field } from "./Field";
 import { Icon } from "./Icon";
-import { Modal } from "./Modal";
+import { Modal, ModalActions } from "./Modal";
 export { ColorPicker } from "./ColorPicker";
 import { t } from "../lib/i18n";
 
@@ -159,15 +161,13 @@ export function ProjectComposer({
               </button>
             </div>
           </section>
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
+          <FormError message={error} />
         </div>
-        <footer className="modal-footer">
-          {project && onDelete ? (
-            <span className="footer-hint">
+        <ModalActions
+          onCancel={onClose}
+          leading={
+            project &&
+            onDelete && (
               <button
                 type="button"
                 className="button danger"
@@ -175,21 +175,20 @@ export function ProjectComposer({
               >
                 {t("Delete project…")}
               </button>
+            )
+          }
+        >
+          <PendingButton
+            type="submit"
+            className="button primary"
+            pending={busy}
+            pendingLabel={project ? t("Saving") : t("Creating")}
+          >
+            <span className="button-label">
+              {project ? t("Save project") : t("Create project")}
             </span>
-          ) : (
-            <span className="footer-hint" />
-          )}
-          <button type="button" className="button ghost" onClick={onClose}>
-            {t("Cancel")}
-          </button>
-          <button className="button primary" disabled={busy} aria-busy={busy}>
-            {busy
-              ? t("Saving…")
-              : project
-                ? t("Save project")
-                : t("Create project")}
-          </button>
-        </footer>
+          </PendingButton>
+        </ModalActions>
       </form>
     </Modal>
   );
@@ -212,6 +211,7 @@ export function ProjectDelete({
   return (
     <Modal
       title={t("Delete project?")}
+      hideClose
       className="confirm-modal"
       onClose={onClose}
     >
@@ -228,22 +228,14 @@ export function ProjectDelete({
                 ])}
           {t(". The repository folder is not touched. This can't be undone.")}
         </p>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError message={error} />
       </div>
-      <footer className="modal-footer">
-        <span className="footer-hint" />
-        <button type="button" className="button" onClick={onClose}>
-          {t("Cancel")}
-        </button>
-        <button
+      <ModalActions onCancel={onClose}>
+        <PendingButton
           type="button"
           className="button danger"
-          disabled={busy}
-          aria-busy={busy}
+          pending={busy}
+          pendingLabel={t("Deleting")}
           onClick={() => {
             setBusy(true);
             deleteProject(project.id)
@@ -254,9 +246,9 @@ export function ProjectDelete({
               });
           }}
         >
-          {busy ? t("Deleting…") : t("Delete project")}
-        </button>
-      </footer>
+          <span className="button-label">{t("Delete project")}</span>
+        </PendingButton>
+      </ModalActions>
     </Modal>
   );
 }

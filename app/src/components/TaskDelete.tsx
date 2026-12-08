@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { deleteTask, errorMessage } from "../lib/api";
 import type { Task } from "../lib/types";
-import { Modal } from "./Modal";
+import { FormError } from "./FormError";
+import { PendingButton } from "./PendingButton";
+import { Modal, ModalActions } from "./Modal";
 import { t } from "../lib/i18n";
 
 /** Asks before a task leaves for good; nothing is deleted until the person confirms. */
@@ -24,6 +26,7 @@ export function TaskDelete({
   return (
     <Modal
       title={t("Delete task?")}
+      hideClose
       className="confirm-modal"
       onClose={onClose}
     >
@@ -35,22 +38,14 @@ export function TaskDelete({
             "with its briefing, annotations and activity. This can't be undone.",
           )}
         </p>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError message={error} />
       </div>
-      <footer className="modal-footer">
-        <span className="footer-hint" />
-        <button type="button" className="button" onClick={onClose}>
-          {t("Cancel")}
-        </button>
-        <button
+      <ModalActions onCancel={onClose}>
+        <PendingButton
           type="button"
           className="button danger"
-          disabled={busy}
-          aria-busy={busy}
+          pending={busy}
+          pendingLabel={t("Deleting")}
           onClick={() => {
             setBusy(true);
             onBefore?.();
@@ -62,9 +57,9 @@ export function TaskDelete({
               });
           }}
         >
-          {busy ? t("Deleting…") : t("Delete task")}
-        </button>
-      </footer>
+          <span className="button-label">{t("Delete task")}</span>
+        </PendingButton>
+      </ModalActions>
     </Modal>
   );
 }

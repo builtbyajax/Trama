@@ -9,8 +9,10 @@ import {
   type Task,
   type TaskStatus,
 } from "../lib/types";
+import { FormError } from "./FormError";
+import { PendingButton } from "./PendingButton";
 import { Field } from "./Field";
-import { Modal } from "./Modal";
+import { Modal, ModalActions } from "./Modal";
 import { Select } from "./Select";
 import { categoryNames, TaskFields } from "./TaskFields";
 import { t } from "../lib/i18n";
@@ -70,7 +72,12 @@ export function TaskComposer({
     }
   }
   return (
-    <Modal title={t("New task")} onClose={onClose} className="task-modal">
+    <Modal
+      title={t("New task")}
+      onClose={onClose}
+      className="task-modal"
+      hideClose
+    >
       <form className="modal-form" onSubmit={submit}>
         <div className="modal-body scroll">
           <div className="form-row">
@@ -105,25 +112,25 @@ export function TaskComposer({
             branches={project?.repositoryPath ? branches : undefined}
             goals={goals.filter((g) => g.projectId === input.projectId)}
           />
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
+          <FormError message={error} />
         </div>
-        <footer className="modal-footer">
-          <p className="footer-hint">
-            {input.status === "backlog"
+        <ModalActions
+          onCancel={onClose}
+          leading={
+            input.status === "backlog"
               ? t("The task waits in Backlog until you move it to To do.")
-              : t("The task joins the project's queue.")}
-          </p>
-          <button type="button" className="button" onClick={onClose}>
-            {t("Cancel")}
-          </button>
-          <button className="button primary" disabled={busy} aria-busy={busy}>
-            {busy ? t("Creating…") : t("Create task")}
-          </button>
-        </footer>
+              : t("The task joins the project's queue.")
+          }
+        >
+          <PendingButton
+            type="submit"
+            className="button primary"
+            pending={busy}
+            pendingLabel={t("Creating")}
+          >
+            <span className="button-label">{t("Create task")}</span>
+          </PendingButton>
+        </ModalActions>
       </form>
     </Modal>
   );

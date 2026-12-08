@@ -7,10 +7,12 @@ import {
   saveGoal,
 } from "../lib/api";
 import type { Goal, Task } from "../lib/types";
+import { FormError } from "./FormError";
+import { PendingButton } from "./PendingButton";
 import { DatePicker, daysUntil } from "./DatePicker";
 import { AutoTextarea } from "./AutoTextarea";
 import { Icon } from "./Icon";
-import { Modal } from "./Modal";
+import { Modal, ModalActions } from "./Modal";
 import { type MenuItem } from "./Sidebar";
 import { locale, t } from "../lib/i18n";
 
@@ -268,7 +270,11 @@ export function GoalComposer({
     }
   }
   return (
-    <Modal title={goal ? t("Edit goal") : t("New goal")} onClose={onClose}>
+    <Modal
+      title={goal ? t("Edit goal") : t("New goal")}
+      onClose={onClose}
+      hideClose
+    >
       <form className="modal-form" onSubmit={submit}>
         <div className="modal-body goal-form">
           <AutoTextarea
@@ -324,21 +330,20 @@ export function GoalComposer({
             onChange={(e) => setDescription(e.target.value)}
             placeholder={t("What the goal delivers when its tasks are done.")}
           />
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
+          <FormError message={error} />
         </div>
-        <footer className="modal-footer">
-          <span className="footer-hint" />
-          <button type="button" className="button" onClick={onClose}>
-            {t("Cancel")}
-          </button>
-          <button className="button primary" disabled={busy} aria-busy={busy}>
-            {busy ? t("Saving…") : goal ? t("Save goal") : t("Create goal")}
-          </button>
-        </footer>
+        <ModalActions onCancel={onClose}>
+          <PendingButton
+            type="submit"
+            className="button primary"
+            pending={busy}
+            pendingLabel={goal ? t("Saving") : t("Creating")}
+          >
+            <span className="button-label">
+              {goal ? t("Save goal") : t("Create goal")}
+            </span>
+          </PendingButton>
+        </ModalActions>
       </form>
     </Modal>
   );
@@ -359,6 +364,7 @@ export function GoalComplete({
   return (
     <Modal
       title={t("Conclude goal?")}
+      hideClose
       className="confirm-modal"
       onClose={onClose}
     >
@@ -369,23 +375,15 @@ export function GoalComplete({
             [goal.name],
           )}
         </p>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError message={error} />
       </div>
-      <footer className="modal-footer">
-        <span className="footer-hint" />
-        <button type="button" className="button" onClick={onClose}>
-          {t("Cancel")}
-        </button>
-        <button
+      <ModalActions onCancel={onClose}>
+        <PendingButton
           type="button"
           className="button primary"
           data-autofocus
-          disabled={busy}
-          aria-busy={busy}
+          pending={busy}
+          pendingLabel={t("Concluding")}
           onClick={() => {
             setBusy(true);
             completeGoal(goal, true)
@@ -396,9 +394,9 @@ export function GoalComplete({
               });
           }}
         >
-          {t("Conclude goal")}
-        </button>
-      </footer>
+          <span className="button-label">{t("Conclude goal")}</span>
+        </PendingButton>
+      </ModalActions>
     </Modal>
   );
 }
@@ -419,10 +417,12 @@ export function GoalReopen({
   onClose: () => void;
   onReopened: (goal: Goal, reviewed: number) => void;
 }) {
-  const [busy, setBusy] = useState(false);
+  const [pendingAction, setPendingAction] = useState<
+    "reopen" | "review" | null
+  >(null);
   const [error, setError] = useState("");
   const reopen = async (review: boolean) => {
-    setBusy(true);
+    setPendingAction(review ? "review" : "reopen");
     try {
       await completeGoal(goal, false);
       if (review) {
@@ -439,12 +439,13 @@ export function GoalReopen({
       onReopened(goal, review ? done.length : 0);
     } catch (e) {
       setError(errorMessage(e));
-      setBusy(false);
+      setPendingAction(null);
     }
   };
   return (
     <Modal
       title={t("Reopen goal?")}
+      hideClose
       className="confirm-modal"
       onClose={onClose}
     >
@@ -460,37 +461,34 @@ export function GoalReopen({
                 [goal.name, done.length],
               )}
         </p>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError message={error} />
       </div>
-      <footer className="modal-footer">
-        <span className="footer-hint" />
-        <button type="button" className="button" onClick={onClose}>
-          {t("Cancel")}
-        </button>
-        <button
+      <ModalActions onCancel={onClose}>
+        <PendingButton
           type="button"
           className="button"
-          disabled={busy}
+          disabled={pendingAction !== null}
+          pending={pendingAction === "reopen"}
+          pendingLabel={t("Reopening")}
           onClick={() => void reopen(false)}
         >
-          {t("Just reopen")}
-        </button>
-        <button
+          <span className="button-label">{t("Just reopen")}</span>
+        </PendingButton>
+        <PendingButton
           type="button"
           className="button primary"
-          disabled={busy}
-          aria-busy={busy}
+          pending={pendingAction === "review"}
+          pendingLabel={t("Reopening")}
           onClick={() => void reopen(true)}
+          disabled={pendingAction !== null}
         >
-          {done.length === 1
-            ? t("Reopen and review it")
-            : t("Reopen and review the {0}", [done.length])}
-        </button>
-      </footer>
+          <span className="button-label">
+            {done.length === 1
+              ? t("Reopen and review it")
+              : t("Reopen and review the {0}", [done.length])}
+          </span>
+        </PendingButton>
+      </ModalActions>
     </Modal>
   );
 }
@@ -512,6 +510,7 @@ export function GoalDelete({
   return (
     <Modal
       title={t("Delete goal?")}
+      hideClose
       className="confirm-modal"
       onClose={onClose}
     >
@@ -529,22 +528,14 @@ export function GoalDelete({
                   [goal.name, taskCount],
                 )}
         </p>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError message={error} />
       </div>
-      <footer className="modal-footer">
-        <span className="footer-hint" />
-        <button type="button" className="button" onClick={onClose}>
-          {t("Cancel")}
-        </button>
-        <button
+      <ModalActions onCancel={onClose}>
+        <PendingButton
           type="button"
           className="button danger"
-          disabled={busy}
-          aria-busy={busy}
+          pending={busy}
+          pendingLabel={t("Deleting")}
           onClick={() => {
             setBusy(true);
             deleteGoal(goal)
@@ -555,9 +546,9 @@ export function GoalDelete({
               });
           }}
         >
-          {t("Delete goal")}
-        </button>
-      </footer>
+          <span className="button-label">{t("Delete goal")}</span>
+        </PendingButton>
+      </ModalActions>
     </Modal>
   );
 }

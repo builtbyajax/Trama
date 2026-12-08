@@ -1,6 +1,8 @@
 import { noteName } from "../../lib/markdown";
 import type { TaskDocument } from "../../lib/types";
-import { Modal } from "../Modal";
+import { FormError } from "../FormError";
+import { PendingButton } from "../PendingButton";
+import { Modal, ModalActions } from "../Modal";
 import { under } from "./NoteTree";
 import { t } from "../../lib/i18n";
 
@@ -29,6 +31,7 @@ export function RemoveNote({
   return (
     <Modal
       title={removing.folder ? t("Delete folder?") : t("Delete note?")}
+      hideClose
       className="confirm-modal"
       onClose={onClose}
     >
@@ -73,27 +76,19 @@ export function RemoveNote({
                     )
             }`}
         </p>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError message={error} />
       </div>
-      <footer className="modal-footer">
-        <span className="footer-hint" />
-        <button type="button" className="button" onClick={onClose}>
-          {t("Cancel")}
-        </button>
-        <button
+      <ModalActions onCancel={onClose}>
+        <PendingButton
           type="button"
           className="button danger"
-          disabled={busy}
-          aria-busy={busy}
+          pending={busy}
+          pendingLabel={t("Moving")}
           onClick={onConfirm}
         >
-          {busy ? t("Moving…") : t("Move to Trash")}
-        </button>
-      </footer>
+          <span className="button-label">{t("Move to Trash")}</span>
+        </PendingButton>
+      </ModalActions>
     </Modal>
   );
 }
