@@ -300,6 +300,118 @@ test("sidebar pages reveal blocks with the project stagger", async ({
   await expect(overview).toHaveAttribute("aria-current", "page");
 });
 
+test("project tabs slide in both directions and support dragging the page", async ({
+  page,
+  request,
+}, info) => {
+  await command(request, "create_workspace", {
+    name: `Project tabs ${info.project.name}`,
+  });
+  const { home } = JSON.parse(
+    await readFile("../.trama-local/e2e-state.json", "utf8"),
+  );
+  await command(request, "save_project", {
+    name: "Project with sliding tabs",
+    documentsFolder: home,
+  });
+  await page.addInitScript(() => {
+    localStorage.setItem("trama.notes.tree.v1", "hidden");
+    document.addEventListener("animationstart", (event) => {
+      if (!["tab-slide-in", "tab-slide-out"].includes(event.animationName))
+        return;
+      const root = document.documentElement;
+      const direction = root.matches(
+        ":active-view-transition-type(tab-slide-forward)",
+      )
+        ? "forward"
+        : "back";
+      const key =
+        event.animationName === "tab-slide-in" ? "tabEntry" : "tabExit";
+      root.dataset[key] = direction;
+      const group = getComputedStyle(
+        root,
+        event.pseudoElement.replace(/-(old|new)\(/, "-group("),
+      );
+      const image = getComputedStyle(root, event.pseudoElement);
+      const bodyHeight = document
+        .querySelector(".project-body")!
+        .getBoundingClientRect().height;
+      root.dataset[`${key}Geometry`] = String(
+        group.animationName === "none" &&
+          image.objectFit === "none" &&
+          Math.abs(parseFloat(group.height) - bodyHeight) < 1,
+      );
+    });
+  });
+  await page.goto("/");
+  const root = page.locator("html");
+  const supported = await root.evaluate(() =>
+    CSS.supports("selector(:active-view-transition-type(tab-slide-forward))"),
+  );
+  const expectSlide = async (direction: string) => {
+    if (!supported) return;
+    await expect(root).toHaveAttribute("data-tab-entry", direction);
+    await expect(root).toHaveAttribute("data-tab-exit", direction);
+    await expect(root).toHaveAttribute("data-tab-entry-geometry", "true");
+    await expect(root).toHaveAttribute("data-tab-exit-geometry", "true");
+    await expect
+      .poll(() =>
+        root.evaluate((html) => html.matches(":active-view-transition")),
+      )
+      .toBe(false);
+    await root.evaluate((html) => {
+      delete html.dataset.tabEntry;
+      delete html.dataset.tabExit;
+      delete html.dataset.tabEntryGeometry;
+      delete html.dataset.tabExitGeometry;
+    });
+  };
+  const tab = (name: string) =>
+    page
+      .getByLabel("Project view", { exact: true })
+      .getByRole("radio", { name, exact: true });
+  await expect(tab("Home")).toHaveAttribute("aria-checked", "true");
+  const bounds = await page.locator(".project-page").boundingBox();
+  expect(bounds).not.toBeNull();
+  const { x, y, width, height } = bounds!;
+  const drag = async (distance: number) => {
+    await page.mouse.move(x + width * 0.75, y + height - 26);
+    await page.mouse.down();
+    await page.mouse.move(x + width * 0.75 - distance, y + height - 26, {
+      steps: 6,
+    });
+    await page.mouse.up();
+  };
+  await drag(25);
+  await expect(tab("Home")).toHaveAttribute("aria-checked", "true");
+  await drag(125);
+  await expect(tab("Board")).toHaveAttribute("aria-checked", "true");
+  await expectSlide("forward");
+
+  await tab("Home").click();
+  await expect(tab("Home")).toHaveAttribute("aria-checked", "true");
+  await expectSlide("back");
+  await tab("History").click();
+  await expect(tab("History")).toHaveAttribute("aria-checked", "true");
+  await expectSlide("forward");
+  await tab("Notes").click();
+  await expect(tab("Notes")).toHaveAttribute("aria-checked", "true");
+  await expectSlide("forward");
+  await expect(page.locator(".window-body")).toHaveClass(/sidebar-hidden/);
+  await tab("Home").click();
+  await expect(tab("Home")).toHaveAttribute("aria-checked", "true");
+  await expectSlide("back");
+  await expect(page.locator(".window-body")).not.toHaveClass(/sidebar-hidden/);
+  await tab("Notes").click();
+  await expect(tab("Notes")).toHaveAttribute("aria-checked", "true");
+  await expectSlide("forward");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await tab("Home").click();
+  await expect(tab("Home")).toHaveAttribute("aria-checked", "true");
+  await expect(root).not.toHaveAttribute("data-tab-entry");
+  await expect(root).not.toHaveAttribute("data-tab-exit");
+});
+
 test("workspace, board, goals, transfer and note conflicts persist through the real backend", async ({
   page,
   request,

@@ -13,6 +13,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type PointerEvent,
 } from "react";
 import { AgentProfilesContext } from "./lib/agents";
 import { Board } from "./components/Board";
@@ -22,6 +23,7 @@ import { BrandMark } from "./components/BrandMark";
 import { Icon, StatusIcon } from "./components/Icon";
 import {
   ProjectPages,
+  projectPages,
   BoardViews,
   ProjectHeader,
   type ProjectMode,
@@ -289,6 +291,13 @@ export function App() {
   const hasPage = data !== null;
   const previousPage = useRef<string | null>(null);
   const pageContent = useRef<HTMLDivElement>(null);
+  const tabDrag = useRef<{
+    pointerId: number;
+    x: number;
+    y: number;
+    page: string;
+    mode: ProjectMode;
+  } | null>(null);
   const boardView: BoardView =
     project && boardViews[project.id] === "list" ? "list" : "kanban";
   const setBoardView = (view: BoardView | ((view: BoardView) => BoardView)) => {
@@ -431,6 +440,70 @@ export function App() {
       zoomGoal(goalBoardId, "project", () => go(destination));
     else go(destination);
   }
+  function slideProjectTab(next: ProjectMode) {
+    if (!project || next === mode) return;
+    const open = () => {
+      if (reading) setDiffTitle(null);
+      go({ destination, mode: next });
+    };
+    if (
+      typeof document.startViewTransition !== "function" ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      open();
+      return;
+    }
+    const forward =
+      projectPages.findIndex((page) => page.mode === next) >
+      projectPages.findIndex((page) => page.mode === mode);
+    startTransition(() => {
+      addTransitionType(forward ? "tab-slide-forward" : "tab-slide-back");
+      open();
+    });
+  }
+  function startTabDrag(event: PointerEvent<HTMLDivElement>) {
+    if (
+      !project ||
+      selectedTask ||
+      reading ||
+      event.defaultPrevented ||
+      !event.isPrimary ||
+      event.button !== 0 ||
+      event.pointerType !== "mouse" ||
+      !(event.target instanceof Element) ||
+      !event.target.matches(
+        ".project-body, .content, .project-page, .page-inner, .board, .column-body, .board-list, .work-list, .git-page, .git-split, .notes, .empty-state",
+      ) ||
+      document.documentElement.classList.contains("is-panning")
+    )
+      return;
+    tabDrag.current = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      page: pageKey,
+      mode,
+    };
+  }
+  function endTabDrag(event: PointerEvent<HTMLDivElement>) {
+    const drag = tabDrag.current;
+    tabDrag.current = null;
+    if (
+      !drag ||
+      drag.pointerId !== event.pointerId ||
+      drag.page !== pageKey ||
+      drag.mode !== mode ||
+      event.defaultPrevented ||
+      window.getSelection()?.isCollapsed === false
+    )
+      return;
+    const dx = event.clientX - drag.x;
+    const dy = event.clientY - drag.y;
+    if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+    const index = projectPages.findIndex((page) => page.mode === mode);
+    const next = projectPages[index - Math.sign(dx)];
+    if (next) slideProjectTab(next.mode);
+  }
   function zoomGoal(
     id: string,
     next: "project" | "board",
@@ -488,7 +561,7 @@ export function App() {
       const target = snapshot?.projects[index];
       if (target) navigate({ kind: "project", id: target.id }, true);
     },
-    setProjectMode,
+    setProjectMode: slideProjectTab,
     toggleBoardView: () => {
       setBoardView((view) => (view === "list" ? "kanban" : "list"));
       // On another tab of a project, show the board that just changed.
@@ -1124,7 +1197,7 @@ export function App() {
           pages={
             <>
               {project && (
-                <ProjectPages value={mode} onChange={setProjectMode} />
+                <ProjectPages value={mode} onChange={slideProjectTab} />
               )}
               <div className="topbar-notices" ref={setNoticeHost}>
                 {connectionMessage && (
@@ -1253,25 +1326,40 @@ export function App() {
             />
           ) : null}
           <main className="island">
-            <div className="project-body">
-              {project && !reading && (
-                <ProjectHeader
-                  onEditFlow={() => setStageTool({ kind: "flow" })}
-                  boardView={boardView}
-                  onListControlsHost={setListControlsHost}
-                  stages={projectStages}
-                  tasks={filterTasks}
-                  mode={mode}
-                  filter={filter}
-                  onFilter={changeFilter}
-                  onManageCategories={() => setCategoriesOpen(true)}
-                />
-              )}
+            <div
+              className="project-body"
+              onPointerDown={startTabDrag}
+              onPointerUp={endTabDrag}
+              onPointerLeave={() => {
+                tabDrag.current = null;
+              }}
+              onPointerCancel={() => {
+                tabDrag.current = null;
+              }}
+            >
               <ViewTransition
                 default="none"
-                update={{ "page-switch": "page-switch", default: "none" }}
+                update={{
+                  "page-switch": "page-switch",
+                  "tab-slide-forward": "tab-slide-forward",
+                  "tab-slide-back": "tab-slide-back",
+                  default: "none",
+                }}
               >
                 <div className="content" ref={pageContent}>
+                  {project && !reading && (
+                    <ProjectHeader
+                      onEditFlow={() => setStageTool({ kind: "flow" })}
+                      boardView={boardView}
+                      onListControlsHost={setListControlsHost}
+                      stages={projectStages}
+                      tasks={filterTasks}
+                      mode={mode}
+                      filter={filter}
+                      onFilter={changeFilter}
+                      onManageCategories={() => setCategoriesOpen(true)}
+                    />
+                  )}
                   {project && mode === "notes" ? (
                     project.documentsFolder ? (
                       <NotesView

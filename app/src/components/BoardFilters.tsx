@@ -127,7 +127,7 @@ export function BoardViews({
 }
 
 /** Project pages use the same icons and shortcuts in every view. */
-const projectPages: {
+export const projectPages: {
   mode: ProjectMode;
   icon: IconName;
   label: () => string;

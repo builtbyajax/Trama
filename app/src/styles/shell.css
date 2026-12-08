@@ -647,6 +647,72 @@ html:active-view-transition-type(page-switch)::view-transition-new(root) {
     animation-duration: 0s;
   }
 }
+html:is(
+    :active-view-transition-type(tab-slide-forward),
+    :active-view-transition-type(tab-slide-back)
+  )::view-transition-old(root) {
+  display: none;
+}
+html:is(
+    :active-view-transition-type(tab-slide-forward),
+    :active-view-transition-type(tab-slide-back)
+  )::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-group(.tab-slide-forward),
+::view-transition-group(.tab-slide-back) {
+  /* The sidebar may change width between tabs. Slide without resizing the snapshots. */
+  animation: none;
+}
+::view-transition-image-pair(.tab-slide-forward),
+::view-transition-image-pair(.tab-slide-back) {
+  overflow: clip;
+  border-radius: 16px;
+  background: var(--bg-canvas);
+}
+::view-transition-old(.tab-slide-forward),
+::view-transition-new(.tab-slide-forward) {
+  --tab-slide-distance: 100%;
+}
+::view-transition-old(.tab-slide-back),
+::view-transition-new(.tab-slide-back) {
+  --tab-slide-distance: -100%;
+}
+::view-transition-old(.tab-slide-forward),
+::view-transition-old(.tab-slide-back),
+::view-transition-new(.tab-slide-forward),
+::view-transition-new(.tab-slide-back) {
+  height: 100%;
+  object-fit: none;
+  object-position: right top;
+  mix-blend-mode: normal;
+}
+::view-transition-old(.tab-slide-forward),
+::view-transition-old(.tab-slide-back) {
+  animation: 250ms cubic-bezier(0.22, 0.75, 0.25, 1) both tab-slide-out;
+}
+::view-transition-new(.tab-slide-forward),
+::view-transition-new(.tab-slide-back) {
+  animation: 250ms cubic-bezier(0.22, 0.75, 0.25, 1) both tab-slide-in;
+}
+@keyframes tab-slide-out {
+  to {
+    transform: translateX(calc(-1 * var(--tab-slide-distance)));
+  }
+}
+@keyframes tab-slide-in {
+  from {
+    transform: translateX(var(--tab-slide-distance));
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(.tab-slide-forward),
+  ::view-transition-old(.tab-slide-back),
+  ::view-transition-new(.tab-slide-forward),
+  ::view-transition-new(.tab-slide-back) {
+    animation-duration: 0s;
+  }
+}
 /* Project tabs are centered in the window bar, formats and search stay right. */
 .topbar.has-project-pages {
   position: relative;
