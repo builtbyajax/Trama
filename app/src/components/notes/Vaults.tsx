@@ -405,8 +405,10 @@ export function Vaults({
                 onClick={() => onOpen(project.id)}
               >
                 <ProjectMark project={project} />
-                <span className="truncate">{project.name}</span>
-                <span className="vault-choose-act">{t("Choose folder")}</span>
+                <span className="truncate button-label">{project.name}</span>
+                <span className="vault-choose-act button-label">
+                  {t("Choose folder")}
+                </span>
               </button>
             ))}
           </div>

@@ -317,7 +317,9 @@ export function NoteArchive({
               label: (
                 <>
                   <Icon name="folder" size={14} />
-                  <span className="note-archive-view-label">{t("Folder")}</span>
+                  <span className="note-archive-view-label button-label">
+                    {t("Folder")}
+                  </span>
                 </>
               ),
               props: { "aria-label": t("Folder") },
@@ -327,7 +329,9 @@ export function NoteArchive({
               label: (
                 <>
                   <Icon name="layoutGrid" size={14} />
-                  <span className="note-archive-view-label">{t("Grid")}</span>
+                  <span className="note-archive-view-label button-label">
+                    {t("Grid")}
+                  </span>
                 </>
               ),
               props: { "aria-label": t("Grid") },
@@ -534,7 +538,7 @@ export function NoteArchive({
                 disabled={!selected}
                 onClick={() => selected && onOpen(selected)}
               >
-                {t("Open tab")}
+                <span className="button-label">{t("Open tab")}</span>
               </button>
             </footer>
           </section>

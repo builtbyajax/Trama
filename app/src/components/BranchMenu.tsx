@@ -120,9 +120,9 @@ export function BranchMenu({
       >
         <Icon name="branch" size={12} />
         {value ? (
-          <code className="truncate">{value}</code>
+          <code className="truncate button-label">{value}</code>
         ) : (
-          <span className="prop-chip-key">{t("No branch")}</span>
+          <span className="prop-chip-key button-label">{t("No branch")}</span>
         )}
         <Icon name="chevronDown" size={12} />
       </button>

@@ -198,11 +198,19 @@ export function DatePicker({
       >
         <Icon name={chip ? "flag" : "calendar"} size={chip ? 12 : 14} />
         <span
-          className={chip ? (value ? "" : "prop-chip-key") : "select-value"}
+          className={
+            chip
+              ? `button-label${value ? "" : " prop-chip-key"}`
+              : "select-value"
+          }
         >
           {value ? longDay(value) : t("No date")}
         </span>
-        {value && <span className="date-field-hint">{relativeDay(value)}</span>}
+        {value && (
+          <span className="date-field-hint button-label">
+            {relativeDay(value)}
+          </span>
+        )}
       </button>
       {open &&
         container &&
@@ -233,7 +241,7 @@ export function DatePicker({
                   className="date-preset clear"
                   onClick={() => pick("")}
                 >
-                  {t("No date")}
+                  <span className="button-label">{t("No date")}</span>
                 </button>
               )}
             </div>
@@ -255,7 +263,7 @@ export function DatePicker({
                   className="button small ghost"
                   onClick={() => setCursor(today)}
                 >
-                  {t("Today")}
+                  <span className="button-label">{t("Today")}</span>
                 </button>
                 <button
                   type="button"
@@ -303,7 +311,9 @@ export function DatePicker({
                             className={`date-day ${date.getMonth() !== shown.getMonth() ? "outside" : ""}`}
                             onClick={() => pick(day)}
                           >
-                            {date.getDate()}
+                            <span className="button-label">
+                              {date.getDate()}
+                            </span>
                           </button>
                         </span>
                       );

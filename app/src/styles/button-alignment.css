@@ -1,0 +1,152 @@
+/* Fallback for controls whose labels are still centered by their line box. */
+:root {
+  --button-label-rise: 1px;
+}
+
+button:is(
+  .button,
+  .link-button,
+  .select,
+  .prop-chip,
+  .chip-button,
+  .nav-item,
+  .workspace-button,
+  .crumb,
+  .search-pill,
+  .category-create,
+  .filter-pick-button,
+  .flow-editor-add,
+  .workspace-target,
+  .vault-choose,
+  .note-task,
+  .note-tab-name,
+  .recap-chip,
+  .recap-filter,
+  .date-day,
+  .connection-refresh.connection-labeled-action
+),
+.segmented button,
+.segmented.small button,
+.note-tools .segmented button,
+.vaults-tools .segmented.round button,
+.topbar .segmented.project-page-tabs button,
+.sidebar-notes .notes-foot .button {
+  padding-block-end: calc(2 * var(--button-label-rise));
+}
+
+button:is(.popover-option, .toast-action) {
+  padding-block: calc(4px - var(--button-label-rise))
+    calc(4px + var(--button-label-rise));
+}
+
+button.note-archive-index-action {
+  padding-block: calc(5px - var(--button-label-rise))
+    calc(5px + var(--button-label-rise));
+}
+
+button.date-preset {
+  padding-block: calc(6px - var(--button-label-rise))
+    calc(6px + var(--button-label-rise));
+}
+
+button:is(.done-more, .sidebar-empty) {
+  padding-block: calc(8px - var(--button-label-rise))
+    calc(8px + var(--button-label-rise));
+}
+
+button.briefing-append {
+  padding-block: calc(2px - var(--button-label-rise))
+    calc(2px + var(--button-label-rise));
+}
+
+.topbar .segmented.board-format-tabs button,
+.segmented button:has(> .button-label),
+.sidebar.rail :is(.nav-item, .workspace-button) {
+  --button-label-rise: 0px;
+}
+
+@supports (text-box: trim-both cap alphabetic) {
+  button:has(
+    > :is(
+      .button-label,
+      .select-value,
+      .nav-label,
+      .workspace-name,
+      .search-pill-label
+    ),
+    > .pending-button-labels
+  ),
+  .popover-option:has(> .popover-label),
+  .note-tab-name:has(.note-tab-label > .button-label) {
+    --button-label-rise: 0px;
+  }
+
+  :is(
+    .button-label,
+    button > .select-value,
+    button > .nav-label,
+    button > .workspace-name,
+    button > .search-pill-label,
+    .popover-option > .popover-label
+  ) {
+    text-box: trim-both cap alphabetic;
+    /* Leave room for accents and descenders even when the label uses ellipsis. */
+    padding-block: 0.4em;
+    margin-block: -0.4em;
+  }
+
+  :where(.button-label) {
+    display: block;
+  }
+
+  .toast-action {
+    min-block-size: calc(1lh + 8px);
+  }
+
+  .briefing-append {
+    min-block-size: calc(1lh + 4px);
+  }
+
+  :is(.done-more, .sidebar-empty) {
+    min-block-size: calc(1lh + 16px);
+  }
+}
+
+button:is(
+    .button,
+    .link-button,
+    .select,
+    .prop-chip,
+    .chip-button,
+    .nav-item,
+    .workspace-button,
+    .crumb,
+    .search-pill,
+    .category-create,
+    .filter-pick-button,
+    .flow-editor-add,
+    .workspace-target,
+    .vault-choose,
+    .note-task,
+    .note-tab-name,
+    .note-archive-index-action,
+    .briefing-append,
+    .recap-chip,
+    .recap-filter,
+    .popover-option,
+    .connection-refresh.connection-labeled-action
+  )
+  > :is(
+    .icon,
+    .status-icon,
+    .status-dot,
+    .dot,
+    .swatch,
+    .nav-leading,
+    .project-mark,
+    .workspace-mark,
+    .recap-filter-mark
+  ),
+.segmented button > :is(.icon, .status-icon) {
+  translate: 0 var(--button-label-rise, 0px);
+}

@@ -305,7 +305,7 @@ export function DiffViewer({
                   copied={copiedButton === `hash:${commit.id}`}
                   size={12}
                 />
-                {commit.shortId}
+                <span className="button-label">{commit.shortId}</span>
               </button>
             )}
           </div>
@@ -395,7 +395,9 @@ function CommitBody({ text }: { text: string }) {
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          {open ? t("Show less") : t("Show full message")}
+          <span className="button-label">
+            {open ? t("Show less") : t("Show full message")}
+          </span>
         </button>
       )}
     </div>

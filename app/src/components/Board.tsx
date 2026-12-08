@@ -686,7 +686,7 @@ export function Board({
                       aria-keyshortcuts={ariaKeys(shortcuts.newTask)}
                       onClick={onNewTask}
                     >
-                      {t("New task")}
+                      <span className="button-label">{t("New task")}</span>
                       <kbd aria-hidden="true">
                         {shortcutLabel(shortcuts.newTask)}
                       </kbd>
@@ -697,7 +697,9 @@ export function Board({
                         className="button"
                         onClick={onEditFlow}
                       >
-                        {t("Edit the flow")}
+                        <span className="button-label">
+                          {t("Edit the flow")}
+                        </span>
                       </button>
                     )}
                   </div>
@@ -1030,7 +1032,9 @@ function DoneColumn({
         ))}
         {tasks.length > doneShown && onArchive && (
           <button type="button" className="done-more" onClick={onArchive}>
-            {t("See all {0} in the Archive", [tasks.length])}
+            <span className="button-label">
+              {t("See all {0} in the Archive", [tasks.length])}
+            </span>
           </button>
         )}
       </div>

@@ -355,7 +355,9 @@ export function Sidebar({
                 onClick={onAddProject}
               >
                 <DashedOutline />
-                {t("Add your first project")}
+                <span className="button-label">
+                  {t("Add your first project")}
+                </span>
               </button>
             )}
           </div>

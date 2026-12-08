@@ -66,8 +66,8 @@ export function CategoryMenu({
         }}
       >
         {isCategory && value && <Icon name={categoryIcon(value)} size={13} />}
-        <span className="prop-chip-key">{label}</span>
-        {displayValue}
+        <span className="prop-chip-key button-label">{label}</span>
+        <span className="button-label truncate">{displayValue}</span>
         <Icon name="chevronDown" size={12} />
       </button>
       {position && (

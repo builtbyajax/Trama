@@ -135,7 +135,9 @@ export function ProjectComposer({
                 onClick={choose}
               >
                 <Icon name="folder" size={14} />
-                {path ? t("Change folder") : t("Choose…")}
+                <span className="button-label">
+                  {path ? t("Change folder") : t("Choose…")}
+                </span>
               </button>
             </div>
             <div className="project-folder-row">
@@ -157,7 +159,9 @@ export function ProjectComposer({
                 }
               >
                 <Icon name="folder" size={14} />
-                {notesFolder ? t("Change folder") : t("Choose…")}
+                <span className="button-label">
+                  {notesFolder ? t("Change folder") : t("Choose…")}
+                </span>
               </button>
             </div>
           </section>
@@ -173,7 +177,7 @@ export function ProjectComposer({
                 className="button danger"
                 onClick={() => onDelete(project)}
               >
-                {t("Delete project…")}
+                <span className="button-label">{t("Delete project…")}</span>
               </button>
             )
           }

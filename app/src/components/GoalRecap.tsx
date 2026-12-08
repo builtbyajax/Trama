@@ -190,7 +190,7 @@ export function GoalRecap({
                   onFilter({ areas: [], who: [], stages: [], categories: [] })
                 }
               >
-                {t("Clear")}
+                <span className="button-label">{t("Clear")}</span>
                 <Icon name="close" size={10} />
               </button>
             )}
@@ -241,7 +241,7 @@ export function GoalRecap({
                 >
                   <span className="recap-filter-mark" />
                   <strong>{sets[key].size}</strong>
-                  {label}
+                  <span className="button-label">{label}</span>
                 </button>
               ))}
           </span>
@@ -313,7 +313,7 @@ export function GoalRecap({
                 className="recap-name"
                 onClick={() => onOpen(task)}
               >
-                {task.title}
+                <span className="button-label truncate">{task.title}</span>
               </button>
               <span
                 className="recap-track"
@@ -349,7 +349,9 @@ export function GoalRecap({
         </div>
         {tasks.length > doneShown && (
           <button type="button" className="done-more" onClick={onArchive}>
-            {t("See all {0} in the Archive", [tasks.length])}
+            <span className="button-label">
+              {t("See all {0} in the Archive", [tasks.length])}
+            </span>
           </button>
         )}
       </section>

@@ -371,14 +371,14 @@ export function Activity({
                             onDeleteNote(e.noteId!);
                           }}
                         >
-                          {t("Delete")}
+                          <span className="button-label">{t("Delete")}</span>
                         </button>
                         <button
                           type="button"
                           className="link-button"
                           onClick={() => setConfirm(null)}
                         >
-                          {t("Keep")}
+                          <span className="button-label">{t("Keep")}</span>
                         </button>
                       </span>
                     ) : (
@@ -478,7 +478,7 @@ export function Activity({
             className="button small"
             disabled={busy || !draft.trim()}
           >
-            {t("Add annotation")}
+            <span className="button-label">{t("Add annotation")}</span>
           </button>
         </div>
         <p id="note-hint" className="note-hint">

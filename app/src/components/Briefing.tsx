@@ -404,8 +404,10 @@ export function BriefingEditor({
         );
       })}
       <button type="button" className="briefing-append" onClick={append}>
-        {blocks.length ? t("Keep writing") : t("Write the briefing")}
-        <span> {t("· type / for blocks")}</span>
+        <span className="button-label">
+          {blocks.length ? t("Keep writing") : t("Write the briefing")}{" "}
+          {t("· type / for blocks")}
+        </span>
       </button>
     </div>
   );

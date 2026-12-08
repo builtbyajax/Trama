@@ -251,7 +251,9 @@ function AgentSummary({ text }: { text: string }) {
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          {open ? t("Show less") : t("Show all")}
+          <span className="button-label">
+            {open ? t("Show less") : t("Show all")}
+          </span>
         </button>
       )}
     </div>
@@ -326,7 +328,7 @@ export function HistoryDetail({
         className="button small"
         onClick={() => actions.onOpenTask(task)}
       >
-        {t("Open task")}
+        <span className="button-label">{t("Open task")}</span>
       </button>
     ) : front.pr ? (
       <button
@@ -335,7 +337,7 @@ export function HistoryDetail({
         onClick={() => actions.onOpenPullRequest(front.pr!)}
       >
         <Icon name="external" size={13} />
-        {t("Open on GitHub")}
+        <span className="button-label">{t("Open on GitHub")}</span>
       </button>
     ) : null;
     meta = (
@@ -440,7 +442,7 @@ export function HistoryDetail({
                 onClick={() => actions.onExpand(list)}
               >
                 <Icon name="expand" size={13} />
-                {t("Expand")}
+                <span className="button-label">{t("Expand")}</span>
               </button>
             </>
           )}

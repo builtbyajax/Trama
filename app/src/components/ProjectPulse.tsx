@@ -83,7 +83,7 @@ export function ProjectPulse({
               className="button pulse-action"
               onClick={() => onOpenTask(reviewTask)}
             >
-              {t("Review")}
+              <span className="button-label">{t("Review")}</span>
             </button>
           ) : undefined
         }
@@ -127,7 +127,7 @@ export function ProjectPulse({
                 void onSendTask(next).finally(() => setSending(false));
               }}
             >
-              {t("Send to agent")}
+              <span className="button-label">{t("Send to agent")}</span>
             </button>
           ) : undefined
         }
@@ -149,7 +149,7 @@ export function ProjectPulse({
               className="button pulse-action"
               onClick={() => onOpenTask(deliveredTask)}
             >
-              {t("Open task")}
+              <span className="button-label">{t("Open task")}</span>
             </button>
           ) : undefined
         }

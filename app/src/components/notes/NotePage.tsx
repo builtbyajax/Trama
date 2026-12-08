@@ -63,7 +63,7 @@ function Properties({
         onClick={() => setOpen(!open)}
       >
         <Icon name="list" size={12} />
-        {label}
+        <span className="button-label">{label}</span>
       </button>
       {open &&
         container &&
@@ -196,7 +196,7 @@ function AttachedTasks({
         onKeyDown={keyDown}
       >
         <Icon name="clip" size={12} />
-        {label}
+        <span className="button-label">{label}</span>
       </button>
       {open &&
         container &&
@@ -280,7 +280,7 @@ export function NotePage({
               >
                 <Icon name="clip" size={12} />
                 <Glyph who={task.assignee} profileId={task.agentProfileId} />
-                <span className="truncate">{task.title}</span>
+                <span className="truncate button-label">{task.title}</span>
               </button>
             ))
           )}
@@ -300,7 +300,7 @@ export function NotePage({
         <p className="note-empty">
           {t("Empty note.")}{" "}
           <button type="button" className="link-button" onClick={onEdit}>
-            {t("Write")}
+            <span className="button-label">{t("Write")}</span>
           </button>
         </p>
       )}

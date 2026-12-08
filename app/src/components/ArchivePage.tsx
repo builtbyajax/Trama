@@ -318,7 +318,7 @@ export function ArchivePage({
                           aria-hidden="true"
                         />
                       )}
-                      <span className="truncate">
+                      <span className="truncate button-label">
                         {p ? p.name : t("All projects")}
                       </span>
                     </button>

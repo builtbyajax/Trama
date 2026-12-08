@@ -205,7 +205,7 @@ function PeekCard({
           }
         >
           <Icon name={copied === "done" ? "check" : "copy"} size={12} />
-          {commit.shortId}
+          <span className="button-label">{commit.shortId}</span>
         </button>
       </span>
       <span className="commit-peek-subject">{commit.subject}</span>

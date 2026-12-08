@@ -1562,7 +1562,7 @@ export function App() {
                         className="button primary"
                         onClick={() => setProjectComposer({})}
                       >
-                        {t("Add project")}
+                        <span className="button-label">{t("Add project")}</span>
                       </button>
                     </div>
                   ) : (
@@ -1672,7 +1672,7 @@ export function App() {
                   toast.action!.run();
                 }}
               >
-                {toast.action.label}
+                <span className="button-label">{toast.action.label}</span>
               </button>
             )}
             {toast.action && <ToastCountdown duration={toast.duration} />}

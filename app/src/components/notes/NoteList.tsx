@@ -200,7 +200,7 @@ export function NoteList({
               className={list === key ? "on" : ""}
               onClick={() => onList(key)}
             >
-              {label}
+              <span className="button-label">{label}</span>
             </button>
           ))}
         </div>
@@ -318,7 +318,7 @@ export function NoteList({
           onClick={() => onCreate("note")}
         >
           <Icon name="filePlus" size={14} />
-          {t("New note")}
+          <span className="button-label">{t("New note")}</span>
         </button>
         <button
           type="button"
@@ -326,7 +326,7 @@ export function NoteList({
           onClick={() => onCreate("folder")}
         >
           <Icon name="folderPlus" size={14} />
-          {t("New folder")}
+          <span className="button-label">{t("New folder")}</span>
         </button>
       </div>
     </nav>

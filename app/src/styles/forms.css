@@ -519,7 +519,7 @@
 .appearance-initial:hover {
   background: var(--hover);
 }
-.appearance-initial > span {
+.appearance-initial > span:first-child {
   display: grid;
   place-items: center;
   width: 14px;

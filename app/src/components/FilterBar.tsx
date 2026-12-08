@@ -175,7 +175,7 @@ export function FilterBar({
                 setMenu({ x: rect.left, y: rect.bottom + 6, key });
               }}
             >
-              {titles[key]()}
+              <span className="button-label">{titles[key]()}</span>
               {!filter[key].length && <Icon name="chevronDown" size={11} />}
             </button>
             {filter[key].length > 0 && (
@@ -200,7 +200,7 @@ export function FilterBar({
             onFilter({ areas: [], who: [], stages: [], categories: [] })
           }
         >
-          {t("Clear")}
+          <span className="button-label">{t("Clear")}</span>
         </button>
       )}
       {menu && (

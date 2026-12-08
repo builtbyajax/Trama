@@ -240,7 +240,7 @@ export function AgentsPage({
               onClick={() => setDeleting(current)}
             >
               <Icon name="trash" size={13} />
-              {t("Delete agent…")}
+              <span className="button-label">{t("Delete agent…")}</span>
             </button>
           </footer>
         </aside>
@@ -395,7 +395,7 @@ function AgentSheet({
               value: "tasks",
               label: (
                 <>
-                  {t("Tasks")}
+                  <span className="button-label">{t("Tasks")}</span>
                   <span className="segmented-count">{tasks.length}</span>
                 </>
               ),
@@ -414,7 +414,7 @@ function AgentSheet({
                 onClick={shuffle}
               >
                 <Icon name="dice" size={13} />
-                {t("Shuffle")}
+                <span className="button-label">{t("Shuffle")}</span>
               </button>
             </div>
             <ColorPicker
@@ -600,10 +600,10 @@ function EmptyAgents({
       <div className="agents-empty-actions">
         <button type="button" className="button primary" onClick={copy}>
           <Icon name="copy" size={13} />
-          {t("Copy command")}
+          <span className="button-label">{t("Copy command")}</span>
         </button>
         <button type="button" className="button" onClick={onSetup}>
-          {t("Open setup")}
+          <span className="button-label">{t("Open setup")}</span>
         </button>
       </div>
     </div>

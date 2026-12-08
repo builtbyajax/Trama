@@ -1425,9 +1425,6 @@ button.pulse-title:hover {
 .project-goals-empty .button .icon {
   margin-inline-start: 0;
 }
-.project-goals-empty .button > span {
-  translate: 0 -1px;
-}
 .project-goals-empty-preview {
   display: grid;
   gap: 7px;

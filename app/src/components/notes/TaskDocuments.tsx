@@ -89,7 +89,7 @@ export function TaskDocuments({
               onClick={() => setPicking((v) => !v)}
             >
               <Icon name="plus" size={12} />
-              {t("Attach note")}
+              <span className="button-label">{t("Attach note")}</span>
             </button>
           </span>
         )}
@@ -188,7 +188,7 @@ export function TaskDocuments({
               }}
             >
               <Icon name="expand" size={13} />
-              {t("Open in Notes")}
+              <span className="button-label">{t("Open in Notes")}</span>
             </button>
           </footer>
         </Modal>

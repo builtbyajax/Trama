@@ -153,7 +153,7 @@ export function NoticePreview() {
                 setGeneration((value) => value + 1);
               }}
             >
-              {item.label}
+              <span className="button-label">{item.label}</span>
             </button>
           ))}
           <button
@@ -175,7 +175,7 @@ export function NoticePreview() {
               setGeneration((value) => value + 1);
             }}
           >
-            Exemplo de atualizar
+            <span className="button-label">Exemplo de atualizar</span>
           </button>
           <button
             type="button"
@@ -189,7 +189,7 @@ export function NoticePreview() {
               simulate();
             }}
           >
-            Simular atualização
+            <span className="button-label">Simular atualização</span>
           </button>
         </div>
         <p style={{ color: "#92929d", marginTop: 24, fontSize: 13 }}>

@@ -23,7 +23,7 @@ export function AreaHead({
     <>
       <Icon name={collapsed ? "chevronRight" : "chevronDown"} size={12} />
       <i className="area-dot" style={{ background: areaColor(area, names) }} />
-      <span className="truncate">{area ?? t("No area")}</span>
+      <span className="truncate button-label">{area ?? t("No area")}</span>
       <span className="count">{count}</span>
     </>
   );

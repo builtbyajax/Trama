@@ -1006,7 +1006,7 @@ html:is(
   font-size: var(--fs-sm);
   text-align: left;
 }
-.date-preset > span {
+.date-preset > span:not(.button-label) {
   color: var(--ink-3);
   font-size: 11px;
 }

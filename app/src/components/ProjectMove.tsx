@@ -67,7 +67,9 @@ export function ProjectMove({
                   className="workspace-target"
                   onClick={() => setTarget(workspace.path)}
                 >
-                  <span className="truncate">{workspaceName(workspace)}</span>
+                  <span className="truncate button-label">
+                    {workspaceName(workspace)}
+                  </span>
                   {workspace.path === target && <Icon name="check" size={14} />}
                 </button>
               ))}

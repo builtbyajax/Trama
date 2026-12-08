@@ -118,7 +118,7 @@ export function AppearancePicker({
           }}
         >
           <Icon name="shapes" size={14} />
-          {t("Choose icon")}
+          <span className="button-label">{t("Choose icon")}</span>
         </button>
       </div>
       <Field label={t("Accent color")}>
@@ -162,7 +162,7 @@ export function AppearancePicker({
                 onClick={() => choose(null)}
               >
                 <span>{initialOf(name)}</span>
-                {t("Use initial")}
+                <span className="button-label">{t("Use initial")}</span>
                 <Icon name="check" size={14} />
               </button>
               <button

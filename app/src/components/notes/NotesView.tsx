@@ -416,7 +416,7 @@ export function NotesView({
         <strong>{t("The notes folder didn't open")}</strong>
         <p>{listError}</p>
         <button className="button" onClick={() => void loadList()}>
-          {t("Try again")}
+          <span className="button-label">{t("Try again")}</span>
         </button>
       </div>
     );

@@ -671,7 +671,9 @@ function FlowEditor({
                               className="button ghost small"
                               onClick={() => setConfirming(null)}
                             >
-                              {t("Cancel")}
+                              <span className="button-label">
+                                {t("Cancel")}
+                              </span>
                             </button>
                             <button
                               type="button"
@@ -687,7 +689,9 @@ function FlowEditor({
                                   setConfirming(null);
                               }}
                             >
-                              {t("Delete|stage")}
+                              <span className="button-label">
+                                {t("Delete|stage")}
+                              </span>
                             </button>
                           </div>
                         </div>
@@ -706,7 +710,9 @@ function FlowEditor({
                     }}
                   >
                     <Icon name="plus" size={12} />
-                    {t("New stage in {0}", [statusTitle[status]])}
+                    <span className="button-label">
+                      {t("New stage in {0}", [statusTitle[status]])}
+                    </span>
                   </button>
                 )}
               </section>

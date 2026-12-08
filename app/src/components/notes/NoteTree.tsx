@@ -131,7 +131,7 @@ export function TreeRows({
               <span className={"tree-chevron " + (isClosed ? "" : "open")}>
                 <Icon name="chevronRight" size={12} />
               </span>
-              <span className="truncate">{folder.name}</span>
+              <span className="truncate button-label">{folder.name}</span>
             </button>
             {onCreate && (
               <span className="tree-actions">
@@ -192,7 +192,7 @@ export function TreeRows({
         onContextMenu={onNoteMenu && ((event) => onNoteMenu(event, note))}
       >
         <Icon name="file" size={13} />
-        <span className="truncate">{noteName(note)}</span>
+        <span className="truncate button-label">{noteName(note)}</span>
         {attached.some((d) => d.path === note) && (
           <span className="tree-clip" data-tooltip={t("Attached to a task")}>
             <Icon name="clip" size={12} />

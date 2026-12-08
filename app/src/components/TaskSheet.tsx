@@ -259,7 +259,7 @@ export function TaskSheet({
               onClick={onClose}
             >
               <Icon name="chevronLeft" size={13} />
-              {backLabel}
+              <span className="button-label">{backLabel}</span>
             </button>
           )}
           {position && (
@@ -446,7 +446,9 @@ export function TaskSheet({
                     }
                   >
                     <Icon name="commit" size={12} />
-                    <code>{task.commitHash.slice(0, 7)}</code>
+                    <code className="button-label">
+                      {task.commitHash.slice(0, 7)}
+                    </code>
                   </button>
                 )}
                 {task.pullRequestNumber && (
@@ -467,8 +469,10 @@ export function TaskSheet({
                       name={repository ? "pullRequest" : "external"}
                       size={12}
                     />
-                    {t("PR #")}
-                    {task.pullRequestNumber}
+                    <span className="button-label">
+                      {t("PR #")}
+                      {task.pullRequestNumber}
+                    </span>
                   </button>
                 )}
               </div>
@@ -510,7 +514,7 @@ export function TaskSheet({
                   });
                 }}
               >
-                {t(label)}
+                <span className="button-label">{t(label)}</span>
               </button>
             ))}
           </div>
@@ -657,11 +661,11 @@ export function TaskSheet({
                 className="button"
                 onClick={() => void save.flush()}
               >
-                {t("Try again")}
+                <span className="button-label">{t("Try again")}</span>
               </button>
             )}
             <button type="button" className="button" onClick={save.discard}>
-              {t("Discard changes")}
+              <span className="button-label">{t("Discard changes")}</span>
             </button>
           </footer>
         )}

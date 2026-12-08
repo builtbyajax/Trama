@@ -212,7 +212,7 @@ export function CategoryManager({
                     onClick={() => void create()}
                   >
                     <Icon name="plus" size={13} />
-                    <span className="truncate">
+                    <span className="truncate button-label">
                       {t("Create category “")}
                       {fresh}”
                     </span>
@@ -256,7 +256,7 @@ export function CategoryManager({
           </div>
           <ModalActions leading={project.name}>
             <button type="button" className="button small" onClick={onClose}>
-              {t("Done")}
+              <span className="button-label">{t("Done")}</span>
             </button>
           </ModalActions>
         </>

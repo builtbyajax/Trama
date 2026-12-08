@@ -77,7 +77,7 @@ export function ProjectNotesSetup({
           onClick={() => void selectFolder()}
         >
           <Icon name="folder" size={14} />
-          {t("Choose…")}
+          <span className="button-label">{t("Choose…")}</span>
         </button>
       </form>
       <p className="notes-setup-hint">

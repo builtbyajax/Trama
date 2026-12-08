@@ -87,7 +87,7 @@ export function ProjectHeader({
             onClick={onEditFlow}
           >
             <Icon name="route" size={13} />
-            {t("Edit the flow")}
+            <span className="button-label">{t("Edit the flow")}</span>
           </button>
         )}
       </div>

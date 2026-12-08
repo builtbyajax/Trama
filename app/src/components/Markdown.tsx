@@ -469,7 +469,7 @@ function ExternalImage({ src, alt }: { src: string; alt: string }) {
           )
         }
       >
-        {t("Open in browser")}
+        <span className="button-label">{t("Open in browser")}</span>
       </button>
     </span>
   );

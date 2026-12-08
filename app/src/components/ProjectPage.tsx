@@ -247,7 +247,7 @@ export function ProjectPage({
                 >
                   <span className="project-status-label">
                     <StatusIcon status={status} />
-                    {statusTitle[status]}
+                    <span className="button-label">{statusTitle[status]}</span>
                   </span>
                   <span className="project-status-count">{counts[status]}</span>
                 </button>
@@ -271,7 +271,7 @@ export function ProjectPage({
                   onClick={onNewGoal}
                 >
                   <Icon name="plus" />
-                  <span>{t("Create goal")}</span>
+                  <span className="button-label">{t("Create goal")}</span>
                 </button>
               </div>
               <div className="project-goals-empty-preview" aria-hidden="true">
@@ -338,7 +338,9 @@ export function ProjectPage({
                   className="button ghost small"
                   onClick={onArchive}
                 >
-                  {t("See all in the Archive")}
+                  <span className="button-label">
+                    {t("See all in the Archive")}
+                  </span>
                 </button>
               )}
             </section>

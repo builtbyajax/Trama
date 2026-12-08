@@ -383,16 +383,20 @@ export function Overview({
                             className="button small"
                             onClick={() => onOpenProject(task.projectId)}
                           >
-                            {t("View on board")}
+                            <span className="button-label">
+                              {t("View on board")}
+                            </span>
                           </button>
                           <button
                             type="button"
                             className={`button small ${task.status === "review" ? "primary" : ""}`}
                             onClick={() => onOpenTask(task)}
                           >
-                            {task.status === "review"
-                              ? t("Review")
-                              : t("Open task")}
+                            <span className="button-label">
+                              {task.status === "review"
+                                ? t("Review")
+                                : t("Open task")}
+                            </span>
                           </button>
                         </div>
                       </div>
@@ -406,9 +410,11 @@ export function Overview({
                   className="loom-more"
                   onClick={() => setShowAll(!showAll)}
                 >
-                  {showAll
-                    ? t("Show less")
-                    : t("Show all ({0})", [shown.length])}
+                  <span className="button-label">
+                    {showAll
+                      ? t("Show less")
+                      : t("Show all ({0})", [shown.length])}
+                  </span>
                 </button>
               )}
             </div>

@@ -146,7 +146,7 @@ export function Preferences({
             {section === "projects" && (
               <button type="button" className="button" onClick={onAddProject}>
                 <Icon name="plus" size={14} />
-                {t("Add project")}
+                <span className="button-label">{t("Add project")}</span>
               </button>
             )}
           </div>
@@ -207,7 +207,7 @@ export function Preferences({
                     className="button"
                     onClick={() => onEdit(project)}
                   >
-                    {t("Edit project")}
+                    <span className="button-label">{t("Edit project")}</span>
                   </button>
                 </li>
               ))}
@@ -486,7 +486,7 @@ function UpdatesSection({
             disabled={busy || updater.readyToRestart}
             onClick={() => void updater.check()}
           >
-            {t("Check now")}
+            <span className="button-label">{t("Check now")}</span>
           </button>
           {(updater.availableUpdate || updater.readyToRestart) && (
             <button
@@ -499,11 +499,13 @@ function UpdatesSection({
                 ).catch(fail)
               }
             >
-              {updater.readyToRestart
-                ? t("Restart")
-                : updater.installing
-                  ? t("Installing update…")
-                  : t("Install")}
+              <span className="button-label">
+                {updater.readyToRestart
+                  ? t("Restart")
+                  : updater.installing
+                    ? t("Installing update…")
+                    : t("Install")}
+              </span>
             </button>
           )}
         </li>

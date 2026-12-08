@@ -375,7 +375,7 @@ export function GitProject({
           )}
         </p>
         <button className="button primary" onClick={onEditProject}>
-          {t("Connect repository")}
+          <span className="button-label">{t("Connect repository")}</span>
         </button>
       </div>
     );
@@ -389,10 +389,12 @@ export function GitProject({
         </p>
         <div className="empty-actions">
           <button className="button" onClick={onRefresh}>
-            {t("Try again")}
+            <span className="button-label">{t("Try again")}</span>
           </button>
           <button className="button primary" onClick={onEditProject}>
-            {t("Choose another repository")}
+            <span className="button-label">
+              {t("Choose another repository")}
+            </span>
           </button>
         </div>
       </div>

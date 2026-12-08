@@ -211,7 +211,11 @@ export function NoteTabs({
               >
                 <Icon name={on && editing ? "pencil" : "file"} size={13} />
                 <span className="note-tab-label">
-                  <span className="truncate">{name}</span>
+                  <span
+                    className={folder ? "truncate" : "truncate button-label"}
+                  >
+                    {name}
+                  </span>
                   {folder && <small className="truncate">{folder}</small>}
                 </span>
               </button>
@@ -271,7 +275,7 @@ export function NoteTabs({
               onClick={() => onEdit()}
             >
               <Icon name="pencil" size={13} />
-              {t("Edit")}
+              <span className="button-label">{t("Edit")}</span>
               <kbd className="button-kbd">{shortcutLabel(["mod", "e"])}</kbd>
             </button>
           </>

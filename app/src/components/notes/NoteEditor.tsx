@@ -321,7 +321,7 @@ export function NoteEditor({
             }}
           >
             <Icon name="scrollSync" size={14} />
-            <span>{t("Scroll together")}</span>
+            <span className="button-label">{t("Scroll together")}</span>
           </button>
         )}
         <Segmented
@@ -358,7 +358,7 @@ export function NoteEditor({
           className="button small primary note-done"
           onClick={onDone}
         >
-          {t("Complete")}
+          <span className="button-label">{t("Complete")}</span>
           <kbd className="button-kbd">{shortcutLabel(["escape"])}</kbd>
         </button>
       </div>

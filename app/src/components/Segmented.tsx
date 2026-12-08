@@ -123,7 +123,11 @@ export function Segmented<T extends string | boolean>({
                 : undefined
             }
           >
-            {option.label}
+            {typeof option.label === "string" ? (
+              <span className="button-label">{option.label}</span>
+            ) : (
+              option.label
+            )}
           </button>
         );
       })}
