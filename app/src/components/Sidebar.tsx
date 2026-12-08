@@ -553,6 +553,13 @@ export function Sidebar({
           <div className="sidebar-footer">
             <NavItem
               rail={rail}
+              icon="keyboard"
+              label={t("Keyboard shortcuts")}
+              keys={shortcuts.help}
+              onClick={onShortcuts}
+            />
+            <NavItem
+              rail={rail}
               icon="gear"
               label={t("Preferences")}
               notice={updateAvailable}
@@ -564,13 +571,6 @@ export function Sidebar({
                   ...(updateAvailable && { section: "updates" }),
                 })
               }
-            />
-            <NavItem
-              rail={rail}
-              icon="keyboard"
-              label={t("Keyboard shortcuts")}
-              keys={shortcuts.help}
-              onClick={onShortcuts}
             />
           </div>
         </>
