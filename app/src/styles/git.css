@@ -113,11 +113,21 @@
   height: 14px;
 }
 .history-loading-files {
-  gap: var(--sp-1);
+  --skeleton-row-height: 30px;
 }
 .history-loading-files .skeleton-row {
-  background: var(--bg-raised);
-  border-radius: 8px;
+  grid-template-columns: 18px minmax(0, 1fr) 38px;
+}
+.history-loading-files .skeleton-icon {
+  width: 18px;
+  height: 16px;
+  border-radius: 4px;
+}
+.history-loading-files .skeleton-copy {
+  max-width: 280px;
+}
+.history-loading-files .skeleton-copy .skeleton-line {
+  height: 6px;
 }
 .history-tools {
   flex: none;
@@ -733,7 +743,6 @@
   overscroll-behavior: contain;
   margin-top: 14px;
   padding: 0 calc(16px - var(--bar)) 24px 16px;
-  border-top: 1px solid var(--line-subtle);
 }
 .detail-files-head {
   position: sticky;

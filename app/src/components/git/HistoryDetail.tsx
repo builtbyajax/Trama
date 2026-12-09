@@ -452,7 +452,14 @@ export function HistoryDetail({
         {files.error ? (
           <FormError message={files.error} />
         ) : files.loading ? (
-          <SkeletonRows className="history-loading-files" />
+          <SkeletonRows
+            count={
+              selected.kind === "working"
+                ? Math.min(data.workingChanges.length, 3)
+                : undefined
+            }
+            className="history-loading-files"
+          />
         ) : list.length ? (
           <FileRows
             files={list}
