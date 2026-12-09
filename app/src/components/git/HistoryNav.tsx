@@ -417,13 +417,15 @@ export function HistoryNav({
                         </span>
                         <span className="history-sub">
                           <span className="history-attribution">
-                            <RefBadges
-                              refs={c.refs}
-                              tint={color(row.color)}
-                              local={local}
-                              main={data.mainBranch}
-                              limit={1}
-                            />
+                            <span className="history-refs">
+                              <RefBadges
+                                refs={c.refs}
+                                tint={color(row.color)}
+                                local={local}
+                                main={data.mainBranch}
+                                limit={1}
+                              />
+                            </span>
                             {task ? (
                               <span className="history-task" title={task.title}>
                                 <Glyph

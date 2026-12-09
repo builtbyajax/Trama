@@ -428,7 +428,7 @@ export function RefBadges({
 }
 
 /** A branch or tag pointing at a commit, tinted with its line in the graph. */
-export function RefBadge({
+function RefBadge({
   label,
   tint,
   local,
@@ -447,10 +447,9 @@ export function RefBadge({
   if (name === "HEAD" || name.endsWith("/HEAD")) return null;
   return (
     <span
-      className={`ref-badge ${remote ? "remote" : ""}`}
+      className="ref-badge"
       style={{
         color: tint,
-        borderColor: `${tint}66`,
         background: `${tint}14`,
       }}
       title={
@@ -465,7 +464,6 @@ export function RefBadge({
                 : name
       }
     >
-      {current && <span className="ref-current" aria-hidden="true" />}
       {/* The cloud marks a commit already on the remote: a remote branch, or a local one in sync. */}
       {!tag && (
         <Icon name={remote || upstream ? "cloud" : "branch"} size={10} />

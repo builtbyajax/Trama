@@ -191,16 +191,15 @@
   text-align: left;
 }
 .history-item:hover,
-.history-row:hover,
-.history-row[data-menu-open]:not(.selected) {
+.history-row:hover::before,
+.history-row[data-menu-open]:not(.selected)::before {
   background: var(--hover);
 }
 .history-item.selected,
-.history-row.selected {
+.history-row.selected::before {
   background: var(--sel);
 }
-.history-item.selected:not([data-key="working"]),
-.history-row.selected {
+.history-item.selected:not([data-key="working"]) {
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .history-item:focus-visible,
@@ -255,13 +254,20 @@
 .history-attribution {
   display: flex;
   align-items: center;
+  flex: 1;
   gap: 8px;
   min-width: 0;
   overflow: hidden;
 }
-.history-sub .ref-badge {
-  max-width: 140px;
-  overflow: hidden;
+.history-refs {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  max-width: clamp(64px, 55%, 144px);
+}
+.history-refs:empty {
+  display: none;
 }
 .history-sub time {
   flex: none;
@@ -292,6 +298,8 @@
   flex-direction: column;
 }
 .history-row {
+  position: relative;
+  isolation: isolate;
   width: 100%;
   min-height: 46px;
   display: grid;
@@ -305,8 +313,20 @@
   color: var(--ink);
   text-align: left;
 }
-.history-row.in-front:not(.selected) {
+/* Inset the highlight while the graph keeps the full height of each row. */
+.history-row::before {
+  position: absolute;
+  z-index: -1;
+  inset: 2px 0;
+  border-radius: inherit;
+  pointer-events: none;
+  content: "";
+}
+.history-row.in-front:not(.selected)::before {
   background: var(--agent-soft);
+}
+.history-row .history-main {
+  container: history-commit / inline-size;
 }
 .history-row .history-title {
   display: block;
@@ -332,6 +352,20 @@
   align-items: center;
   gap: 6px;
   overflow: hidden;
+}
+/* Measure the space left after the graph, whose width varies with the branches. */
+@container history-commit (max-width: 260px) {
+  .history-refs .ref-more {
+    display: none;
+  }
+}
+@container history-commit (max-width: 128px) {
+  .history-attribution > :is(.history-task, .history-author) {
+    display: none;
+  }
+  .history-sub time {
+    flex: 0 1 auto;
+  }
 }
 .commit-peek {
   position: fixed;
@@ -465,23 +499,12 @@
   align-items: center;
   gap: 4px;
   padding: 0 7px;
-  border: 1px solid;
   border-radius: 9px;
   font-size: 10.5px;
   white-space: nowrap;
 }
-.ref-badge.remote {
-  border-style: dashed;
-}
 .ref-badge .icon {
   flex: none;
-}
-.ref-current {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
 }
 
 /* ───── the selected one ───── */
