@@ -898,6 +898,9 @@ export const ptBR = {
   "Try a shorter or different search term.":
     "Tente um termo mais curto ou diferente.",
   "Recently opened": "Abertos recentemente",
+  "No recent items": "Nenhum item recente",
+  "Items you open will appear here.":
+    "Os itens que você abrir aparecerão aqui.",
   "Search workspace": "Buscar no espaço de trabalho",
   "Search projects, goals, tasks, notes…":
     "Buscar projetos, objetivos, tarefas, notas…",

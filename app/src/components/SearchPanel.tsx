@@ -1,4 +1,4 @@
-import { LoadingMark } from "./Loading";
+import { SkeletonRows } from "./Loading";
 import {
   useEffect,
   useId,
@@ -12,6 +12,7 @@ import { attachScrollFade } from "../hooks/scrollFade";
 import { folderOf, noteName } from "../lib/markdown";
 import type { Project, SearchResult, WorkspaceSearch } from "../lib/types";
 import { Icon, type IconName } from "./Icon";
+import { ClearableSearch } from "./ClearableSearch";
 import { Modal } from "./Modal";
 import { Highlight } from "./notes/textSearch";
 import { t, type Key } from "../lib/i18n";
@@ -47,6 +48,7 @@ export function SearchPanel({
     value: WorkspaceSearch | null;
   } | null>(null);
   const [retrying, setRetrying] = useState(false);
+  const [showSkeleton, setShowSkeleton] = useState(false);
   const [selected, setSelected] = useState(-1);
   const [visibleCount, setVisibleCount] = useState(50);
   const projectNames = useMemo(
@@ -55,6 +57,16 @@ export function SearchPanel({
   );
   const term = query.trim();
   const loading = Boolean(term) && (retrying || response?.term !== term);
+  const skeletonVisible = loading && showSkeleton;
+
+  useEffect(() => {
+    if (!loading) {
+      setShowSkeleton(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setShowSkeleton(true), 240);
+    return () => window.clearTimeout(timer);
+  }, [loading]);
 
   useLayoutEffect(() => {
     const frame = viewport.current;
@@ -126,74 +138,82 @@ export function SearchPanel({
     <Modal
       title={t("Search workspace")}
       onClose={onClose}
-      className={`search-modal${term ? " has-query" : ""}`}
+      className="search-modal"
       hideClose
     >
       <div className="search-body">
-        <div className="search-field">
-          <Icon name="search" size={17} />
-          <input
-            ref={input}
-            data-autofocus
-            role="combobox"
-            aria-autocomplete="list"
-            aria-expanded={!loading && results.length > 0}
-            aria-controls={listId}
-            aria-activedescendant={
-              !loading && activeResult ? `${listId}-${activeIndex}` : undefined
+        <ClearableSearch
+          className="search-field"
+          iconSize={17}
+          clearIcon="eraser"
+          type="text"
+          inputRef={input}
+          data-autofocus
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={!loading && results.length > 0}
+          aria-controls={listId}
+          aria-activedescendant={
+            !loading && activeResult ? `${listId}-${activeIndex}` : undefined
+          }
+          aria-label={t("Search workspace")}
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={t("Search projects, goals, tasks, notes…")}
+          value={query}
+          onChange={changeQuery}
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing || loading || !results.length) return;
+            if (e.key === "Enter") {
+              e.preventDefault();
+              onOpen(activeResult ?? results[0], term);
             }
-            aria-label={t("Search workspace")}
-            autoComplete="off"
-            spellCheck={false}
-            placeholder={t("Search projects, goals, tasks, notes…")}
-            value={query}
-            onChange={(e) => changeQuery(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.nativeEvent.isComposing || loading || !results.length)
-                return;
-              if (e.key === "Enter") {
-                e.preventDefault();
-                onOpen(activeResult ?? results[0], term);
-              }
-              if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-                e.preventDefault();
-                const step = e.key === "ArrowDown" ? 1 : -1;
-                const next = Math.max(
-                  0,
-                  Math.min(allResults.length - 1, activeIndex + step),
-                );
-                if (next >= visibleCount) {
-                  setVisibleCount(visibleCount + 50);
-                  requestAnimationFrame(() => {
-                    list.current?.children[next]?.scrollIntoView({
-                      block: "nearest",
-                    });
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+              e.preventDefault();
+              const step = e.key === "ArrowDown" ? 1 : -1;
+              const next = Math.max(
+                0,
+                Math.min(allResults.length - 1, activeIndex + step),
+              );
+              if (next >= visibleCount) {
+                setVisibleCount(visibleCount + 50);
+                requestAnimationFrame(() => {
+                  list.current?.children[next]?.scrollIntoView({
+                    block: "nearest",
                   });
-                }
-                setSelected(next);
-                list.current?.children[next]?.scrollIntoView({
-                  block: "nearest",
                 });
               }
-            }}
+              setSelected(next);
+              list.current?.children[next]?.scrollIntoView({
+                block: "nearest",
+              });
+            }
+          }}
+        />
+        <div
+          ref={viewport}
+          className={`search-viewport${skeletonVisible ? " show-skeleton" : ""}`}
+          aria-busy={loading}
+        >
+          <SkeletonRows
+            label={skeletonVisible ? t("Searching…") : undefined}
+            detail
+            className="search-loading"
           />
-          {loading && <LoadingMark label={t("Searching…")} />}
-          {query && (
-            <button
-              type="button"
-              className="icon-button search-clear"
-              aria-label={t("Clear search")}
-              onClick={() => {
-                changeQuery("");
-                input.current?.focus();
-              }}
-            >
-              <Icon name="eraser" size={14} />
-            </button>
-          )}
-        </div>
-        <div ref={viewport} className="search-viewport" aria-busy={loading}>
           <div ref={content} className="search-content scroll" inert={loading}>
+            {!response && results.length === 0 && (
+              <div className="search-feedback search-start">
+                <span className="search-result-icon">
+                  <Icon name="search" size={16} />
+                </span>
+                <div>
+                  <p className="search-feedback-title">
+                    {t("No recent items")}
+                  </p>
+                  <p>{t("Items you open will appear here.")}</p>
+                </div>
+              </div>
+            )}
             {failed && (
               <div className="search-feedback search-error">
                 <div role="alert">

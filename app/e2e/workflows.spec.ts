@@ -347,7 +347,9 @@ test("workspace search opens matches across projects and grows with results", as
   ).toHaveCount(0);
   await expect(input).toBeFocused();
   await expect(matches).toHaveCount(0);
+  await expect(dialog.getByText("No recent items")).toBeVisible();
   const empty = (await dialog.boundingBox())!;
+  expect(empty.height).toBeGreaterThan(180);
   expect(empty.height).toBeLessThan(230);
   await input.press("Escape");
   await expect(dialog).toBeHidden();
@@ -359,6 +361,7 @@ test("workspace search opens matches across projects and grows with results", as
     .click();
   await openSearch();
   await expect(matches.first()).toContainText("First project");
+  await expect(dialog.getByText("No recent items")).toBeHidden();
   const viewport = dialog.locator(".search-viewport");
   // The recent row can render before ResizeObserver sizes its viewport.
   await expect
@@ -383,6 +386,7 @@ test("workspace search opens matches across projects and grows with results", as
     await route.continue();
   });
   let pendingInputPadding = "";
+  const skeleton = dialog.getByRole("status", { name: "Searching…" });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.clock.install();
   await page.clock.pauseAt(new Date(Date.now() + 1000));
@@ -391,28 +395,32 @@ test("workspace search opens matches across projects and grows with results", as
     await expect(
       dialog.getByRole("button", { name: "Clear search" }),
     ).toBeVisible();
+    await expect(skeleton).toHaveCount(0);
     await page.clock.runFor(600);
     await expect(viewport).toHaveAttribute("aria-busy", "true");
-    await expect(viewport).toContainText("First project");
+    await expect(skeleton).toBeVisible();
+    await expect(skeleton.locator(".skeleton-row")).toHaveCount(3);
+    await expect(skeleton.locator(".skeleton-icon").last()).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(skeleton).toHaveCSS("opacity", "1");
+    await expect(viewport.locator(".search-content")).toHaveCSS("opacity", "0");
     expect((await dialog.boundingBox())!.height).toBeCloseTo(recentHeight, 0);
     await input.press("Enter");
     await expect(dialog).toBeVisible();
     await viewport.evaluate((element) => {
-      element.addEventListener(
-        "transitionrun",
-        (event) => {
-          const content = element.querySelector(".search-content")!;
-          element.setAttribute(
-            "data-scroll-during-resize",
-            `${getComputedStyle(element).overflowY}:${content.scrollHeight > content.clientHeight}`,
-          );
-          element.setAttribute(
-            "data-resize-transition",
-            (event as TransitionEvent).propertyName,
-          );
-        },
-        { once: true },
-      );
+      element.addEventListener("transitionrun", (event) => {
+        if (event.target !== element) return;
+        const content = element.querySelector(".search-content")!;
+        element.setAttribute(
+          "data-scroll-during-resize",
+          `${getComputedStyle(element).overflowY}:${content.scrollHeight > content.clientHeight}`,
+        );
+        element.setAttribute(
+          "data-resize-transition",
+          (event as TransitionEvent).propertyName,
+        );
+      });
     });
     pendingInputPadding = await input.evaluate(
       (element) => getComputedStyle(element).paddingRight,
@@ -422,6 +430,8 @@ test("workspace search opens matches across projects and grows with results", as
     await page.clock.resume();
   }
   await expect(matches).toHaveCount(5);
+  await expect(skeleton).toHaveCount(0);
+  await expect(viewport.locator(".search-loading")).toBeHidden();
   await expect(input).toBeFocused();
   await expect(input).toHaveCSS("padding-right", pendingInputPadding);
   await expect(dialog.locator(".search-viewport")).toHaveAttribute(
@@ -501,35 +511,11 @@ test("workspace search opens matches across projects and grows with results", as
   await expect(dialog.getByText("No results", { exact: true })).toBeVisible();
   await expect(dialog.locator(".search-foot")).toHaveCount(0);
 
-  let attempts = 0;
-  await page.route("**/api/command", async (route) => {
-    const body = route.request().postDataJSON();
-    if (
-      body?.command !== "search_workspace" ||
-      body.args.query !== "retry query"
-    )
-      return route.fallback();
-    await route.fulfill({
-      json:
-        ++attempts === 1
-          ? { error: "Simulated search error" }
-          : { result: { results: [], notesUnavailable: true } },
-    });
-  });
-  await input.fill("retry query");
-  await expect(dialog.getByRole("alert")).toContainText(
-    "Couldn't complete the search",
-  );
-  await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+  const clearSearch = dialog.getByRole("button", { name: "Clear search" });
+  await clearSearch.hover();
+  await page.mouse.down();
   await expect(input).toBeFocused();
-  await expect(input).toHaveValue("retry query");
-  await expect(dialog.getByRole("alert")).toHaveCount(0);
-  await expect(dialog.getByRole("status")).toContainText(
-    "Some notes folders were left out of the search.",
-  );
-  expect(attempts).toBe(2);
-
-  await dialog.getByRole("button", { name: "Clear search" }).click();
+  await page.mouse.up();
   await expect(input).toBeFocused();
   await expect(input).toHaveValue("");
   const recent = dialog.getByRole("listbox", { name: "Recently opened" });
@@ -564,6 +550,100 @@ test("workspace search opens matches across projects and grows with results", as
   await page.reload();
   await openSearch();
   await expect(matches).toHaveCount(0);
+});
+
+test("workspace search keeps partial matches usable and retries a failed query", async ({
+  page,
+  request,
+}, info) => {
+  const { home } = JSON.parse(
+    await readFile("../.trama-local/e2e-state.json", "utf8"),
+  );
+  const notes = join(
+    home,
+    `search-recovery-${info.project.name}-${info.repeatEachIndex}`,
+  );
+  await mkdir(notes);
+  await command(request, "create_workspace", {
+    name: `Search recovery ${info.project.name}`,
+  });
+  await command(request, "save_project", { name: "Current project" });
+  await command(request, "save_project", {
+    name: "Orion project",
+    documentsFolder: notes,
+  });
+  await rmdir(notes);
+
+  const guideQuery = "Orion guide";
+  let rejectGuideSearch = false;
+  let guideRequests = 0;
+  await page.route("**/api/command", async (route) => {
+    const { command: action, args } = route.request().postDataJSON();
+    if (action === "search_workspace" && args.query === guideQuery) {
+      guideRequests += 1;
+      if (rejectGuideSearch) {
+        rejectGuideSearch = false;
+        await route.fulfill({ json: { error: "Simulated search error" } });
+        return;
+      }
+    }
+    await route.continue();
+  });
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page
+    .getByRole("button", { name: "Current project", exact: true })
+    .click();
+  const openSearch = () =>
+    page.getByRole("button", { name: "Search", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Search workspace" });
+  const input = dialog.getByRole("combobox");
+  const matches = dialog.getByRole("option");
+  const partial = dialog.getByRole("status").filter({
+    hasText: "Some notes folders were left out of the search.",
+  });
+  await openSearch();
+  await input.fill("Orion");
+  await expect(partial).toBeVisible();
+  await expect(matches).toHaveCount(1);
+  await matches.filter({ hasText: "Orion project" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Orion project", exact: true }),
+  ).toHaveAttribute("aria-current", "page");
+
+  await openSearch();
+  await input.fill(guideQuery);
+  await expect(partial).toContainText("No results");
+  await expect(matches).toHaveCount(0);
+
+  await mkdir(notes);
+  await writeFile(join(notes, "Orion guide.md"), "# Orion guide\n");
+  rejectGuideSearch = true;
+  await input.fill("missing query");
+  await expect(dialog.locator(".search-viewport")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  await expect(dialog.getByText("No results", { exact: true })).toBeVisible();
+  await expect(partial).toHaveCount(0);
+  await input.fill(guideQuery);
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Couldn't complete the search",
+  );
+  await dialog.getByRole("button", { name: "Retry", exact: true }).click();
+
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue(guideQuery);
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
+  await expect(partial).toHaveCount(0);
+  await expect(matches).toHaveCount(1);
+  await expect(matches.first()).toContainText(guideQuery);
+  expect(guideRequests).toBe(3);
+  await input.press("Enter");
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("heading", { name: guideQuery })).toBeVisible();
 });
 
 test("sidebar pages reveal blocks with the project stagger", async ({

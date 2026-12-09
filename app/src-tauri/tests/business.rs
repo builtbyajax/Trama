@@ -458,6 +458,45 @@ fn workspace_search_keeps_archived_activity_linked_to_its_task() {
 }
 
 #[test]
+fn workspace_search_returns_partial_matches_until_the_missing_folder_is_restored() {
+    let store = memory();
+    let dir = tempfile::tempdir().unwrap();
+    let notes = dir.path().join("notes");
+    let project = store
+        .save_project(
+            None,
+            "Orion project",
+            None,
+            None,
+            Some(notes.to_string_lossy().into_owned()),
+            None,
+        )
+        .unwrap();
+    let search = |query| serde_json::to_value(store.search_workspace(query).unwrap()).unwrap();
+
+    let partial = search("Orion");
+    assert_eq!(partial["notesUnavailable"], true);
+    let matches = partial["results"].as_array().unwrap();
+    assert_eq!(matches.len(), 1);
+    assert_eq!(matches[0]["id"], project.id);
+    assert_eq!(matches[0]["kind"], "project");
+
+    let no_matches = search("Orion guide");
+    assert_eq!(no_matches["notesUnavailable"], true);
+    assert!(no_matches["results"].as_array().unwrap().is_empty());
+
+    std::fs::create_dir(&notes).unwrap();
+    std::fs::write(notes.join("Orion guide.md"), "# Getting started").unwrap();
+    let recovered = search("Orion guide");
+    assert_eq!(recovered["notesUnavailable"], false);
+    let matches = recovered["results"].as_array().unwrap();
+    assert_eq!(matches.len(), 1);
+    assert_eq!(matches[0]["kind"], "document");
+    assert_eq!(matches[0]["id"], "Orion guide.md");
+    assert_eq!(matches[0]["projectId"], project.id);
+}
+
+#[test]
 fn default_categories_cannot_be_deleted_or_renamed_by_either_client() {
     let s = memory();
     let p = project(&s, "Fixed categories");
