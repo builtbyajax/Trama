@@ -253,7 +253,7 @@ test("empty workspace guidance and compact notes keep their context", async ({
     .locator(".tree-row")
     .getByText("Requirements", { exact: true })
     .last();
-  await product.click({ modifiers: ["Control"] });
+  await product.click({ modifiers: ["ControlOrMeta"] });
   const engineeringTab = page.getByRole("tab", {
     name: "Requirements · engineering",
   });
