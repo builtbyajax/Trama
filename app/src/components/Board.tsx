@@ -666,6 +666,7 @@ export function Board({
                   <DoneColumn
                     tasks={concluded}
                     previewLimit={previewLimit}
+                    empty={empty}
                     over={Boolean(drag) && drop?.status === "done"}
                     selectedId={selectedId}
                     menuId={menuId}
@@ -991,14 +992,18 @@ function Column({
             {t("Show more")}
           </button>
         )}
-        {empty && (
-          <>
-            <i className="card-ghost" aria-hidden="true" />
-            <i className="card-ghost" aria-hidden="true" />
-          </>
-        )}
+        {empty && <EmptyColumnCards />}
       </div>
     </section>
+  );
+}
+
+function EmptyColumnCards() {
+  return (
+    <>
+      <i className="card-ghost" aria-hidden="true" />
+      <i className="card-ghost" aria-hidden="true" />
+    </>
   );
 }
 
@@ -1012,6 +1017,7 @@ export const doneShown = 30;
 function DoneColumn({
   tasks,
   previewLimit,
+  empty,
   over,
   selectedId,
   menuId,
@@ -1021,6 +1027,7 @@ function DoneColumn({
 }: {
   tasks: Task[];
   previewLimit?: number;
+  empty: boolean;
   over: boolean;
   selectedId?: string | null;
   menuId?: string | null;
@@ -1045,6 +1052,7 @@ function DoneColumn({
         </span>
       </header>
       <div ref={attachScrollFade} className="column-body scroll">
+        {empty && <EmptyColumnCards />}
         {tasks.slice(0, previewLimit ?? doneShown).map((task) => (
           <TaskCard
             key={task.id}
