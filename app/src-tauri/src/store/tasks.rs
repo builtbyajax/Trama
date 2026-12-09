@@ -354,12 +354,11 @@ impl Store {
             .and_then(|rows| rows.collect()));
         result
     }
-    /// Who held each task and when, for the overview: creation, status and assignee events of
-    /// every task still open or touched since `since`, oldest first.
+    /// Recent creation, status and assignee events for the overview, oldest first.
     pub fn handoff_events(&self, since: f64) -> Result<Vec<Event>> {
         let mut stmt = sql(self.db.prepare(
             "SELECT e.id,e.task_id,e.actor,e.kind,e.value,e.created_at,e.agent_profile_id FROM task_events e JOIN tasks t ON t.id=e.task_id \
-             WHERE e.kind IN('created','status','assignee') AND (t.updated_at>=? OR t.status<>'done') \
+             WHERE e.created_at>=? AND e.kind IN('created','status','assignee') \
              ORDER BY e.created_at,e.rowid",
         ))?;
         let result = sql(stmt

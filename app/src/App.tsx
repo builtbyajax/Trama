@@ -66,7 +66,8 @@ import {
   gestureKeyHeld,
   readNavigationGestures,
 } from "./lib/navigationGestures";
-import { Overview } from "./components/Overview";
+import { Overview, OverviewFilters } from "./components/Overview";
+import type { OverviewPeriod } from "./lib/overview";
 import {
   Sidebar,
   projectHues,
@@ -214,6 +215,16 @@ export function App() {
     [snapshot?.agentProfiles],
   );
   const [filters, setFilters] = useState<Record<string, BoardFilter>>({});
+  const [overviewPeriod, setOverviewPeriod] = useState<OverviewPeriod>("14");
+  const [overviewScope, setOverviewScope] = useState<{
+    database: string;
+    id: string;
+  } | null>(null);
+  const overviewProjectId =
+    overviewScope?.database === data?.databasePath &&
+    data?.projects.some((project) => project.id === overviewScope?.id)
+      ? (overviewScope?.id ?? "")
+      : "";
   // Whether the board's done column is open, per project and goal; unset follows the goal.
   const [selected, setSelected] = useState<{
     id: string;
@@ -1433,6 +1444,23 @@ export function App() {
                   <BoardViews value={boardView} onChange={setBoardView} />
                 </div>
               </ViewTransition>
+            ) : destination.kind === "overview" && data.projects.length > 0 ? (
+              <ViewTransition
+                key="overview"
+                default="none"
+                enter="topbar-controls-in"
+                exit="topbar-controls-out"
+              >
+                <OverviewFilters
+                  projects={data.projects}
+                  projectId={overviewProjectId}
+                  period={overviewPeriod}
+                  onProject={(id) =>
+                    setOverviewScope({ database: data.databasePath, id })
+                  }
+                  onPeriod={setOverviewPeriod}
+                />
+              </ViewTransition>
             ) : undefined
           }
         />
@@ -1767,8 +1795,16 @@ export function App() {
                     </div>
                   ) : (
                     <Overview
+                      key={data.databasePath}
                       projects={data.projects}
                       tasks={data.tasks}
+                      goals={data.goals}
+                      revision={revision}
+                      projectId={overviewProjectId}
+                      period={overviewPeriod}
+                      onOpenGoal={(goal) =>
+                        openGoalBoard(goal.projectId, goal.id)
+                      }
                       onOpenProject={(id) => navigate({ kind: "project", id })}
                       onOpenTask={openTask}
                     />

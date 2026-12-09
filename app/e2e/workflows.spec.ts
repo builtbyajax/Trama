@@ -1055,6 +1055,9 @@ test("topbar controls enter and exit while destination titles roll", async ({
   const title = header.locator(
     "[aria-current=page] .topbar-title > span:first-child",
   );
+  const overviewFilters = header.getByRole("group", {
+    name: "Overview filters",
+  });
   const vaultTabs = header.getByRole("radiogroup", { name: "Vault view" });
   const projectTabs = header.getByRole("radiogroup", { name: "Project view" });
   const finishTransition = () =>
@@ -1065,6 +1068,8 @@ test("topbar controls enter and exit while destination titles roll", async ({
       .toBe(false);
 
   await destination("Overview").click();
+  await expect(overviewFilters).toBeVisible();
+  await expect(root).toHaveAttribute("data-controls-in", "true");
   await finishTransition();
   await root.evaluate((html) => {
     delete html.dataset.controlsIn;
@@ -1073,8 +1078,10 @@ test("topbar controls enter and exit while destination titles roll", async ({
 
   await destination("Vaults").click();
   await expect(vaultTabs).toBeVisible();
+  await expect(overviewFilters).toHaveCount(0);
   await expect(title).toHaveText("Vaults");
   await expect(root).toHaveAttribute("data-controls-in", "true");
+  await expect(root).toHaveAttribute("data-controls-out", "true");
   expect(Number(await root.getAttribute("data-title-width"))).toBeLessThan(0);
   await finishTransition();
   await root.evaluate((html) => {
@@ -1083,6 +1090,7 @@ test("topbar controls enter and exit while destination titles roll", async ({
   });
 
   await header.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(overviewFilters).toBeVisible();
   await expect(vaultTabs).toHaveCount(0);
   await expect(root).toHaveAttribute("data-controls-out", "true");
   expect(Number(await root.getAttribute("data-title-width"))).toBeGreaterThan(
