@@ -37,32 +37,6 @@ impl SnapshotReader {
     }
 }
 
-#[cfg(test)]
-mod snapshot_reader_tests {
-    use super::*;
-
-    #[test]
-    fn polls_without_writing_and_notices_another_connection_commit() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("workspace.sqlite");
-        let writer = Store::open(&path).unwrap();
-        let mut reader = SnapshotReader::default();
-        let first = reader.poll(path.clone(), None).unwrap();
-        let version = first["version"].as_str();
-        writer.db.execute_batch("BEGIN IMMEDIATE").unwrap();
-        let unchanged = reader.poll(path.clone(), version).unwrap();
-        assert!(unchanged["snapshot"].is_null());
-        let opened = Store::open(&path).unwrap();
-        assert!(opened.snapshot().unwrap().projects.is_empty());
-        writer.db.execute_batch(
-            "INSERT INTO projects (id, name, created_at) VALUES ('new', 'New project', 0); COMMIT;",
-        ).unwrap();
-        let updated = reader.poll(path, version).unwrap();
-        assert_ne!(updated["version"], first["version"]);
-        assert_eq!(updated["snapshot"]["projects"][0]["name"], "New project");
-    }
-}
-
 static SNAPSHOT_READER: Mutex<SnapshotReader> = Mutex::new(SnapshotReader {
     generation: 0,
     workspace: None,
@@ -396,4 +370,30 @@ fn choose_file(title: &str) -> store::Result<Option<String>> {
         .map_err(|e| e.to_string())?;
     let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
     Ok((output.status.success() && !path.is_empty()).then_some(path))
+}
+
+#[cfg(test)]
+mod snapshot_reader_tests {
+    use super::*;
+
+    #[test]
+    fn polls_without_writing_and_notices_another_connection_commit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("workspace.sqlite");
+        let writer = Store::open(&path).unwrap();
+        let mut reader = SnapshotReader::default();
+        let first = reader.poll(path.clone(), None).unwrap();
+        let version = first["version"].as_str();
+        writer.db.execute_batch("BEGIN IMMEDIATE").unwrap();
+        let unchanged = reader.poll(path.clone(), version).unwrap();
+        assert!(unchanged["snapshot"].is_null());
+        let opened = Store::open(&path).unwrap();
+        assert!(opened.snapshot().unwrap().projects.is_empty());
+        writer.db.execute_batch(
+            "INSERT INTO projects (id, name, created_at) VALUES ('new', 'New project', 0); COMMIT;",
+        ).unwrap();
+        let updated = reader.poll(path, version).unwrap();
+        assert_ne!(updated["version"], first["version"]);
+        assert_eq!(updated["snapshot"]["projects"][0]["name"], "New project");
+    }
 }
