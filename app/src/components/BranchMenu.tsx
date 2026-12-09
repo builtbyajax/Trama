@@ -157,7 +157,7 @@ export function BranchMenu({
               id={listId}
               role="listbox"
               aria-label={t("Local branches")}
-              className="scroll"
+              className="popover-rows scroll"
               onMouseDown={(event) => event.preventDefault()}
             >
               {options.map((option, index) => (

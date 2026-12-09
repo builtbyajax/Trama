@@ -341,7 +341,7 @@ function Picker({
         id="doc-picker-list"
         role="listbox"
         aria-label={t("Notes")}
-        className="scroll"
+        className="popover-rows scroll"
         onMouseDown={(event) => event.preventDefault()}
       >
         {options.map((n, i) => (

@@ -342,27 +342,19 @@ kbd {
   background: var(--bg-menu);
   box-shadow: var(--shadow-pop);
   animation: popover-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
-.popover-list,
-.category-menu [role="listbox"],
-.doc-picker [role="listbox"] {
+.popover-rows {
+  min-height: 0;
   padding: var(--popover-inset) calc(var(--popover-inset) - var(--bar))
     var(--popover-inset) var(--popover-inset);
   overflow-y: scroll;
   scrollbar-gutter: stable;
   overflow-x: hidden;
   overscroll-behavior: contain;
-}
-.popover-list:is(.category-menu, .doc-picker) {
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  overflow: hidden;
-  scrollbar-gutter: auto;
-}
-.category-menu [role="listbox"],
-.doc-picker [role="listbox"] {
-  min-height: 0;
+  scroll-padding-block: min(32px, 20%);
 }
 @keyframes popover-in {
   from {
@@ -419,32 +411,42 @@ kbd {
 .context-menu {
   min-width: 180px;
   max-height: min(420px, calc(100vh - 16px));
-  display: flex;
-  flex-direction: column;
-  overflow-y: hidden;
-  scrollbar-gutter: auto;
-  padding: var(--popover-inset);
+  padding-inline: var(--popover-inset);
 }
 /* Only the rows scroll: the search above them and the pinned actions below stay in view. */
 .menu-rows {
-  flex: 0 1 auto;
-  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: inherit;
-  /* The bar uses the menu's existing right inset, matching the left inset. */
   margin-right: calc(-1 * var(--bar));
-  overflow-y: scroll;
-  scrollbar-gutter: stable;
-  overflow-x: hidden;
-  overscroll-behavior: contain;
+  padding: 0;
+}
+.menu-rows:first-child {
+  padding-top: var(--popover-inset);
+}
+.menu-rows:last-child {
+  padding-bottom: var(--popover-inset);
+}
+.menu-rows:has(+ .menu-separator) {
+  padding-bottom: 4px;
+}
+.context-menu > :first-child:not(.menu-rows) {
+  margin-top: var(--popover-inset);
+}
+.context-menu > :last-child:not(.menu-rows) {
+  margin-bottom: var(--popover-inset);
+}
+.menu-rows + .menu-separator {
+  margin-top: 0;
+}
+.menu-search + .menu-rows {
+  padding-top: 6px;
 }
 .menu-search {
   flex: none;
   display: flex;
   align-items: center;
   gap: 7px;
-  margin-bottom: 6px;
   padding: 0 12px;
   border-radius: 999px;
   background: var(--hover);

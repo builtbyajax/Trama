@@ -132,35 +132,37 @@ export function CategoryCombobox({
             id={listId}
             role="listbox"
             aria-label={t("Categories")}
-            className="popover-list scroll"
+            className="popover-list"
             style={style}
             onMouseDown={(event) => event.preventDefault()}
           >
-            {options.map((option, index) => (
-              <div
-                key={`${option.create}-${option.name}`}
-                id={`${listId}-o${index}`}
-                data-index={index}
-                role="option"
-                aria-selected={!option.create && option.name === exact}
-                className={`popover-option ${index === active ? "active" : ""} ${option.create ? "create" : ""}`}
-                onMouseMove={() => setActive(index)}
-                onClick={() => choose(index)}
-              >
-                <Icon
-                  name={option.create ? "plus" : categoryIcon(option.name)}
-                  size={13}
-                />
-                <span className="popover-label">
-                  {option.create
-                    ? t("Create category “{0}”", [option.name])
-                    : option.name}
-                </span>
-                {!option.create && option.name === exact && (
-                  <Icon name="check" size={13} />
-                )}
-              </div>
-            ))}
+            <div className="popover-rows scroll" role="presentation">
+              {options.map((option, index) => (
+                <div
+                  key={`${option.create}-${option.name}`}
+                  id={`${listId}-o${index}`}
+                  data-index={index}
+                  role="option"
+                  aria-selected={!option.create && option.name === exact}
+                  className={`popover-option ${index === active ? "active" : ""} ${option.create ? "create" : ""}`}
+                  onMouseMove={() => setActive(index)}
+                  onClick={() => choose(index)}
+                >
+                  <Icon
+                    name={option.create ? "plus" : categoryIcon(option.name)}
+                    size={13}
+                  />
+                  <span className="popover-label">
+                    {option.create
+                      ? t("Create category “{0}”", [option.name])
+                      : option.name}
+                  </span>
+                  {!option.create && option.name === exact && (
+                    <Icon name="check" size={13} />
+                  )}
+                </div>
+              ))}
+            </div>
           </div>,
           container,
         )}

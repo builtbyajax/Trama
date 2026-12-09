@@ -47,7 +47,10 @@ function Properties({
     align,
   });
   useLayoutEffect(() => {
-    if (open && container) panel.current?.focus({ preventScroll: true });
+    if (open && container)
+      panel.current
+        ?.querySelector<HTMLElement>(".popover-rows")
+        ?.focus({ preventScroll: true });
   }, [open, container]);
 
   if (!properties.length) return null;
@@ -70,10 +73,6 @@ function Properties({
         createPortal(
           <div
             ref={overlayRef}
-            id={id}
-            role="region"
-            aria-label={label}
-            tabIndex={0}
             className="popover-list note-props"
             style={style}
             onKeyDown={(event) => {
@@ -86,24 +85,32 @@ function Properties({
               close();
             }}
           >
-            <dl>
-              {properties.map(([key, values]) => (
-                <div key={key}>
-                  <dt>{key}</dt>
-                  <dd>
-                    {values.length ? (
-                      values.map((value, index) => (
-                        <span key={index} className="pill">
-                          {value}
-                        </span>
-                      ))
-                    ) : (
-                      <span className="muted">{t("empty")}</span>
-                    )}
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <div
+              id={id}
+              role="region"
+              aria-label={label}
+              tabIndex={0}
+              className="popover-rows"
+            >
+              <dl>
+                {properties.map(([key, values]) => (
+                  <div key={key}>
+                    <dt>{key}</dt>
+                    <dd>
+                      {values.length ? (
+                        values.map((value, index) => (
+                          <span key={index} className="pill">
+                            {value}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="muted">{t("empty")}</span>
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
           </div>,
           container,
         )}
@@ -212,22 +219,24 @@ function AttachedTasks({
             style={style}
             onMouseDown={(event) => event.preventDefault()}
           >
-            {sorted.map((task, index) => (
-              <div
-                key={task.id}
-                id={`note-task-${index}`}
-                role="menuitem"
-                className={`popover-option ${index === active ? "active" : ""} ${task.status === "done" ? "done" : ""}`}
-                onMouseMove={() => setActive(index)}
-                onClick={() => pick(index)}
-              >
-                <Glyph who={task.assignee} profileId={task.agentProfileId} />
-                <span className="popover-label">{task.title}</span>
-                <span className="note-task-status">
-                  {statusTitle[task.status]}
-                </span>
-              </div>
-            ))}
+            <div className="popover-rows" role="presentation">
+              {sorted.map((task, index) => (
+                <div
+                  key={task.id}
+                  id={`note-task-${index}`}
+                  role="menuitem"
+                  className={`popover-option ${index === active ? "active" : ""} ${task.status === "done" ? "done" : ""}`}
+                  onMouseMove={() => setActive(index)}
+                  onClick={() => pick(index)}
+                >
+                  <Glyph who={task.assignee} profileId={task.agentProfileId} />
+                  <span className="popover-label">{task.title}</span>
+                  <span className="note-task-status">
+                    {statusTitle[task.status]}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>,
           container,
         )}

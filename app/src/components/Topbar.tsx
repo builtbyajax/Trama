@@ -361,31 +361,38 @@ export function MoreMenu({
             style={style}
             onMouseDown={(event) => event.preventDefault()}
           >
-            {entries.map((entry, index) => (
-              <div
-                key={entry.label}
-                id={`more-${index}`}
-                role="menuitem"
-                aria-label={entry.hint ? entry.label : undefined}
-                aria-describedby={entry.hint ? `more-${index}-hint` : undefined}
-                aria-disabled={entry.disabled || undefined}
-                className={`popover-option ${index === active ? "active" : ""}`}
-                onMouseMove={() => setActive(index)}
-                onClick={() => pick(index)}
-              >
-                <span className="popover-label">
-                  {entry.label}
-                  {entry.hint && (
-                    <small className="more-menu-hint" id={`more-${index}-hint`}>
-                      {entry.hint}
-                    </small>
+            <div className="popover-rows" role="presentation">
+              {entries.map((entry, index) => (
+                <div
+                  key={entry.label}
+                  id={`more-${index}`}
+                  role="menuitem"
+                  aria-label={entry.hint ? entry.label : undefined}
+                  aria-describedby={
+                    entry.hint ? `more-${index}-hint` : undefined
+                  }
+                  aria-disabled={entry.disabled || undefined}
+                  className={`popover-option ${index === active ? "active" : ""}`}
+                  onMouseMove={() => setActive(index)}
+                  onClick={() => pick(index)}
+                >
+                  <span className="popover-label">
+                    {entry.label}
+                    {entry.hint && (
+                      <small
+                        className="more-menu-hint"
+                        id={`more-${index}-hint`}
+                      >
+                        {entry.hint}
+                      </small>
+                    )}
+                  </span>
+                  {!entry.hint && entry.keys && (
+                    <kbd className="menu-keys">{shortcutLabel(entry.keys)}</kbd>
                   )}
-                </span>
-                {!entry.hint && entry.keys && (
-                  <kbd className="menu-keys">{shortcutLabel(entry.keys)}</kbd>
-                )}
-              </div>
-            ))}
+                </div>
+              ))}
+            </div>
           </div>,
           container,
         )}

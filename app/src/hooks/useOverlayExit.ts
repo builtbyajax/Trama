@@ -156,11 +156,7 @@ export function useOverlayExit<T extends HTMLElement>(
       for (const item of leaving)
         if (item.source.className === node.className) item.remove();
       const stopFade = node.matches(".popover-list")
-        ? attachScrollFade(
-            node.matches(".context-menu, .category-menu")
-              ? node.querySelector<HTMLElement>(".menu-rows, [role='listbox']")
-              : node,
-          )
+        ? attachScrollFade(node.querySelector<HTMLElement>(".popover-rows"))
         : undefined;
       return () => {
         stopFade?.();

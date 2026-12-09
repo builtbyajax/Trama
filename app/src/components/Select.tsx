@@ -230,7 +230,7 @@ export function Select<T extends string>({
         createPortal(
           <div
             ref={overlayRef}
-            className={`popover-list ${searching ? "category-menu" : "scroll"}`}
+            className={`popover-list${searching ? " category-menu" : ""}`}
             style={style}
           >
             {searching && (
@@ -260,7 +260,7 @@ export function Select<T extends string>({
               tabIndex={-1}
               aria-label={label}
               aria-labelledby={labelledBy}
-              className={searching ? "scroll" : undefined}
+              className="popover-rows scroll"
               onMouseDown={(event) => event.preventDefault()}
             >
               {shown.map((option, index) => [

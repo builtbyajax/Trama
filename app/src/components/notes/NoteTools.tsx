@@ -332,22 +332,24 @@ function HeadingMenu({
             style={style}
             onMouseDown={keepFocus}
           >
-            {headings.map((h, index) => (
-              <div
-                key={h.kind}
-                role="option"
-                aria-selected={h.kind === block}
-                className={`popover-option ${h.kind} ${index === active ? "active" : ""}`}
-                onMouseMove={() => setActive(index)}
-                onClick={() => {
-                  choose(index);
-                  area.current?.focus();
-                }}
-              >
-                <span className="popover-label">{h.label}</span>
-                {h.kind === block && <Icon name="check" size={13} />}
-              </div>
-            ))}
+            <div className="popover-rows" role="presentation">
+              {headings.map((h, index) => (
+                <div
+                  key={h.kind}
+                  role="option"
+                  aria-selected={h.kind === block}
+                  className={`popover-option ${h.kind} ${index === active ? "active" : ""}`}
+                  onMouseMove={() => setActive(index)}
+                  onClick={() => {
+                    choose(index);
+                    area.current?.focus();
+                  }}
+                >
+                  <span className="popover-label">{h.label}</span>
+                  {h.kind === block && <Icon name="check" size={13} />}
+                </div>
+              ))}
+            </div>
           </div>,
           container,
         )}
@@ -499,7 +501,7 @@ function NoteLinkMenu({
               id={listId}
               role="listbox"
               aria-label={t("Notes")}
-              className="scroll"
+              className="popover-rows scroll"
               onMouseDown={keepFocus}
             >
               {options.map((option, index) => {

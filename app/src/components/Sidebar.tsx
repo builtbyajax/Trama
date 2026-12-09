@@ -940,7 +940,7 @@ export function ContextMenu({
           />
         </div>
       )}
-      <div className="menu-rows">
+      <div className="popover-rows menu-rows">
         {rows.map(row)}
         {rows.length === 0 && search && (
           <p className="menu-empty">{search.empty(query.trim())}</p>
