@@ -48,6 +48,7 @@ export function SearchPanel({
   } | null>(null);
   const [retrying, setRetrying] = useState(false);
   const [selected, setSelected] = useState(-1);
+  const [visibleCount, setVisibleCount] = useState(50);
   const projectNames = useMemo(
     () => new Map(projects.map(({ id, name }) => [id, name])),
     [projects],
@@ -99,6 +100,7 @@ export function SearchPanel({
     if (next === query) return;
     if (next.trim() !== term) {
       setSelected(-1);
+      setVisibleCount(50);
       setRetrying(false);
     }
     if (!next.trim()) setResponse(null);
@@ -108,14 +110,17 @@ export function SearchPanel({
   const shownTerm = response?.term ?? "";
   const failed = response?.value === null;
   const data = response?.value;
-  const results = response ? (data?.results ?? []) : recent;
+  const allResults = response ? (data?.results ?? []) : recent;
+  const results = allResults.slice(0, visibleCount);
   const activeIndex = shownTerm ? Math.max(0, selected) : selected;
   const activeResult = results[activeIndex];
   const partialNotice = data?.notesUnavailable
     ? t("Some notes folders were left out of the search.")
     : null;
   const count =
-    results.length === 1 ? t("1 result") : t("{0} results", [results.length]);
+    allResults.length === 1
+      ? t("1 result")
+      : t("{0} results", [allResults.length]);
 
   return (
     <Modal
@@ -155,8 +160,16 @@ export function SearchPanel({
                 const step = e.key === "ArrowDown" ? 1 : -1;
                 const next = Math.max(
                   0,
-                  Math.min(results.length - 1, activeIndex + step),
+                  Math.min(allResults.length - 1, activeIndex + step),
                 );
+                if (next >= visibleCount) {
+                  setVisibleCount(visibleCount + 50);
+                  requestAnimationFrame(() => {
+                    list.current?.children[next]?.scrollIntoView({
+                      block: "nearest",
+                    });
+                  });
+                }
                 setSelected(next);
                 list.current?.children[next]?.scrollIntoView({
                   block: "nearest",
@@ -269,6 +282,15 @@ export function SearchPanel({
                 );
               })}
             </div>
+            {results.length < allResults.length && (
+              <button
+                type="button"
+                className="button small"
+                onClick={() => setVisibleCount(visibleCount + 50)}
+              >
+                {t("Show more")}
+              </button>
+            )}
             {results.length > 0 && partialNotice && (
               <p className="search-feedback search-partial" role="status">
                 {partialNotice}
