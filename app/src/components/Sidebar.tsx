@@ -65,8 +65,6 @@ interface SidebarProps {
   rail?: boolean;
   collapsed?: boolean;
   preview?: boolean;
-  onPointerEnter?: (event: ReactPointerEvent<HTMLElement>) => void;
-  onPointerLeave?: () => void;
   /** The expanded width, dragged from the sidebar's edge and remembered by the app. */
   width?: number;
   onWidth?: (width: number) => void;
@@ -122,8 +120,6 @@ export function Sidebar({
   rail = false,
   collapsed = false,
   preview = false,
-  onPointerEnter,
-  onPointerLeave,
   width = 232,
   onWidth,
   onPeek,
@@ -205,8 +201,6 @@ export function Sidebar({
           ? undefined
           : ({ "--sidebar-size": `${ownWidth}px` } as CSSProperties)
       }
-      onPointerEnter={onPointerEnter}
-      onPointerLeave={onPointerLeave}
     >
       {!rail && !collapsed && (
         <div

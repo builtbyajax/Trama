@@ -13,11 +13,14 @@
   min-height: 0;
   display: flex;
   padding: 0 var(--island-gap) var(--island-gap) 0;
-  transition: padding-left var(--sidebar-slide-duration) var(--ease);
 }
 
-.window-body.sidebar-hidden {
-  padding-left: var(--island-gap);
+/* Inset only the content so the preview and the docked sidebar share the same edge. */
+.window-body > .island {
+  transition: margin-left var(--sidebar-slide-duration) var(--ease);
+}
+.window-body.sidebar-hidden > .island {
+  margin-left: var(--island-gap);
 }
 
 /* ───── top bar ───── */
@@ -224,7 +227,7 @@ button.crumb:hover {
 }
 .sidebar.is-preview {
   transform: translateX(0);
-  box-shadow: var(--shadow-pop);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
 }
 @media (prefers-reduced-motion: reduce) {
   .window-body {
@@ -664,6 +667,20 @@ html:active-view-transition-type(page-switch)::view-transition-new(root) {
 }
 ::view-transition-new(.page-switch) {
   mix-blend-mode: normal;
+  animation: none;
+}
+/* The same overlay stays above the page while the content behind it crossfades. */
+html:active-view-transition-type(page-switch) .sidebar.is-preview {
+  view-transition-name: sidebar-preview;
+}
+::view-transition-group(sidebar-preview) {
+  z-index: 2;
+  animation: none;
+}
+::view-transition-old(sidebar-preview) {
+  display: none;
+}
+::view-transition-new(sidebar-preview) {
   animation: none;
 }
 @keyframes page-switch-away {

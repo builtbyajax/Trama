@@ -46,9 +46,7 @@ export type NoteOpenRequest = {
  * tasks; the notes open in tabs, each read as a page with its headings as marks on the left.
  * Editing (⌘E) is its own screen: the Markdown alone or beside the page it makes, saved on its
  * own. The files are read again when the window comes back to the front, so edits made elsewhere
- * show up. The list hides with the window's sidebar button (⌘B) and then slides out over the
- * note while the pointer rests on the project's mark in the rail; editing hides it until the
- * editor closes. With the window's sidebar expanded, the list takes the sidebar's place instead.
+ * show up. The notes list takes the sidebar's place and follows the window's sidebar button (⌘B).
  */
 export function NotesView({
   projectId,
@@ -59,12 +57,6 @@ export function NotesView({
   openRequest,
   onOpenRequestHandled,
   listHost,
-  treeHidden,
-  onTreeHidden,
-  treePeek,
-  onTreeHover,
-  onTreeLeave,
-  onTreePeekEnd,
   onOpenTask,
   onChanged,
   notify,
@@ -80,14 +72,6 @@ export function NotesView({
   onOpenRequestHandled: (request: NoteOpenRequest) => void;
   /** The sidebar the list is drawn in, null until it mounts; undefined keeps it beside the note. */
   listHost?: HTMLElement | null;
-  treeHidden: boolean;
-  /** `forEditing` when the editor hides it, which is not kept for next time. */
-  onTreeHidden: (hidden: boolean, forEditing?: boolean) => void;
-  /** The hidden tree shown for a moment over the note; "leaving" while it slides away. */
-  treePeek: "off" | "on" | "leaving";
-  onTreeHover: () => void;
-  onTreeLeave: () => void;
-  onTreePeekEnd: () => void;
   onOpenTask: (task: Task) => void;
   /** A rename or deletion that may have changed the tasks' attachments. */
   onChanged: () => void;
@@ -110,18 +94,6 @@ export function NotesView({
   const [query, setQuery] = useState("");
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [treeOpen, setTreeOpen] = useState(false);
-  // Whether the tree was hidden before editing, to put it back when the editor closes.
-  const treeBeforeEdit = useRef<boolean | null>(null);
-  useEffect(() => {
-    if (editing) {
-      treeBeforeEdit.current ??= treeHidden;
-      onTreeHidden(true, true);
-    } else if (treeBeforeEdit.current !== null) {
-      onTreeHidden(treeBeforeEdit.current);
-      treeBeforeEdit.current = null;
-    }
-    // Only entering and leaving the editor move the tree.
-  }, [editing]);
   const reader = useRef<HTMLDivElement>(null);
   const {
     path,
@@ -503,11 +475,6 @@ export function NotesView({
       newEntry={newEntry || undefined}
       renameEntry={renameEntry || undefined}
       treeOpen={treeOpen}
-      treeHidden={treeHidden && !aside}
-      treePeek={treePeek}
-      onTreeHover={onTreeHover}
-      onTreeLeave={onTreeLeave}
-      onTreePeekEnd={onTreePeekEnd}
       onOpen={open}
       onNoteMenu={noteMenu}
       onFolderMenu={folderMenu}
@@ -516,7 +483,7 @@ export function NotesView({
   );
   return (
     <div
-      className={`notes ${editing ? "editing" : ""} ${treeHidden || aside ? "tree-hidden" : ""} ${aside ? "aside" : ""}`}
+      className={`notes ${editing ? "editing" : ""} ${aside ? "tree-hidden aside" : ""}`}
     >
       {aside ? listHost && createPortal(noteList, listHost) : noteList}
       {treeOpen && (

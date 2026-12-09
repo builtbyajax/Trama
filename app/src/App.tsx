@@ -312,74 +312,121 @@ export function App() {
   // The title of the diff open over the history; the topbar names it and its Back closes it.
   const [diffTitle, setDiffTitle] = useState<string | null>(null);
   const reading = panel === "git" && diffTitle !== null;
-  const {
-    sidebarExpanded,
-    sidebarWidth,
-    setSidebarWidth,
-    notesTreeHidden,
-    hideNotesTree,
-    historyHidden,
-    hideHistory,
-    diffFilesHidden,
-    hideDiffFiles,
-    toggleSidebar,
-    peek,
-    showPeek,
-    hidePeek,
-    endPeek,
-  } = useSidebarLayout(reading ? "diff" : panel);
-  // Notes uses its file list as the sidebar; collapsing never reveals the old icon rail.
+  const { sidebarExpanded, sidebarWidth, setSidebarWidth, toggleSidebar } =
+    useSidebarLayout();
+  // Notes and History swap the sidebar's contents and use the same open state.
   const notesAside =
     project && mode === "notes" && project.documentsFolder ? project : null;
   const historyAside =
     project && mode === "git" && project.repositoryPath ? project : null;
-  const sidebarVisible = reading
-    ? false
-    : historyAside
-      ? !historyHidden
-      : notesAside
-        ? !notesTreeHidden
-        : sidebarExpanded;
+  const sidebarVisible = !reading && sidebarExpanded;
   const inPreferences = destination.kind === "preferences";
   const [sidebarPreview, setSidebarPreview] = useState(false);
-  const sidebarPreviewTimer = useRef<number | undefined>(undefined);
+  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  const pointerOutsidePreview = useRef(false);
   const canPreviewSidebar = !inPreferences && !reading && !sidebarVisible;
   const previewingSidebar = canPreviewSidebar && sidebarPreview;
   useEffect(() => {
     setSidebarPreview(false);
-    return () => window.clearTimeout(sidebarPreviewTimer.current);
-  }, [canPreviewSidebar, destination, mode]);
+  }, [canPreviewSidebar]);
   useEffect(() => {
-    if (!previewingSidebar) return;
-    const dismiss = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSidebarPreview(false);
+    if (!previewingSidebar) {
+      pointerOutsidePreview.current = false;
+      return;
+    }
+    let timer: number | undefined;
+    const cancelClose = () => {
+      window.clearTimeout(timer);
+      timer = undefined;
     };
+    const close = () => {
+      cancelClose();
+      setSidebarPreview(false);
+    };
+    const keepOpen = () => {
+      pointerOutsidePreview.current = false;
+      cancelClose();
+    };
+    const closeSoon = () => {
+      pointerOutsidePreview.current = true;
+      if (!workspaceMenuOpen) timer ??= window.setTimeout(close, 180);
+    };
+    const trackPointer = (event: globalThis.PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest(".sidebar, .sidebar-button")
+      ) {
+        keepOpen();
+        return;
+      }
+      // A page transition can retarget pointer events to the document.
+      const sidebar = document
+        .querySelector(".sidebar.is-preview")
+        ?.getBoundingClientRect();
+      if (
+        sidebar &&
+        event.clientX >= sidebar.left &&
+        event.clientX <= sidebar.right &&
+        event.clientY >= sidebar.top &&
+        event.clientY <= sidebar.bottom
+      ) {
+        keepOpen();
+        return;
+      }
+      // The strip under the toggle belongs to the route into the sidebar.
+      const toggle = document
+        .querySelector(".sidebar-button")
+        ?.getBoundingClientRect();
+      const body = document
+        .querySelector(".window-body")
+        ?.getBoundingClientRect();
+      if (
+        toggle &&
+        body &&
+        event.clientX >= body.left &&
+        event.clientX <= toggle.right &&
+        event.clientY >= toggle.bottom &&
+        event.clientY <= body.top
+      )
+        keepOpen();
+      else closeSoon();
+    };
+    const leaveWindow = (event: globalThis.PointerEvent) => {
+      if (
+        !event.relatedTarget &&
+        (event.clientX <= 0 ||
+          event.clientX >= window.innerWidth ||
+          event.clientY <= 0 ||
+          event.clientY >= window.innerHeight)
+      )
+        closeSoon();
+    };
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !workspaceMenuOpen) close();
+    };
+    // The menu can close without another pointer event, including on Escape.
+    if (pointerOutsidePreview.current) closeSoon();
+    window.addEventListener("pointermove", trackPointer);
+    window.addEventListener("pointerover", trackPointer);
+    window.addEventListener("pointerout", leaveWindow);
+    window.addEventListener("blur", close);
     window.addEventListener("keydown", dismiss);
-    return () => window.removeEventListener("keydown", dismiss);
-  }, [previewingSidebar]);
+    return () => {
+      cancelClose();
+      window.removeEventListener("pointermove", trackPointer);
+      window.removeEventListener("pointerover", trackPointer);
+      window.removeEventListener("pointerout", leaveWindow);
+      window.removeEventListener("blur", close);
+      window.removeEventListener("keydown", dismiss);
+    };
+  }, [previewingSidebar, workspaceMenuOpen]);
   function showSidebarPreview(event: PointerEvent<HTMLElement>) {
     if (!canPreviewSidebar || event.pointerType !== "mouse") return;
-    window.clearTimeout(sidebarPreviewTimer.current);
     setSidebarPreview(true);
   }
-  function hideSidebarPreview() {
-    if (!previewingSidebar) return;
-    window.clearTimeout(sidebarPreviewTimer.current);
-    // Let the pointer cross from the toolbar button into the sidebar.
-    sidebarPreviewTimer.current = window.setTimeout(
-      () => setSidebarPreview(false),
-      180,
-    );
-  }
-  const toggleNav = inPreferences
-    ? undefined
-    : reading
-      ? () => hideDiffFiles(!diffFilesHidden)
-      : historyAside
-        ? () => hideHistory(!historyHidden)
-        : notesAside
-          ? () => hideNotesTree(!notesTreeHidden)
-          : toggleSidebar;
+  const toggleNav = inPreferences ? undefined : toggleSidebar;
   const [listControlsHost, setListControlsHost] =
     useState<HTMLDivElement | null>(null);
   const [notesHost, setNotesHost] = useState<HTMLDivElement | null>(null);
@@ -1181,9 +1228,7 @@ export function App() {
     <AgentProfilesContext.Provider value={profiles}>
       <div className="window">
         <Topbar
-          sidebarExpanded={
-            inPreferences || (reading ? !diffFilesHidden : sidebarVisible)
-          }
+          sidebarExpanded={inPreferences || sidebarExpanded}
           canBack={Boolean(selectedTask) || reading || canBack}
           canForward={canForward}
           crumbs={crumbs}
@@ -1215,9 +1260,6 @@ export function App() {
           onToggleSidebar={toggleNav}
           onSidebarPointerEnter={
             canPreviewSidebar ? showSidebarPreview : undefined
-          }
-          onSidebarPointerLeave={
-            canPreviewSidebar ? hideSidebarPreview : undefined
           }
           onBack={back}
           onForward={nav.forward}
@@ -1334,6 +1376,7 @@ export function App() {
                     onCreate={() => workspaces.setComposer({})}
                     onOpen={workspaces.open}
                     onManage={() => navigate({ kind: "preferences" }, true)}
+                    onMenuOpenChange={setWorkspaceMenuOpen}
                   />
                 )
               }
@@ -1341,12 +1384,6 @@ export function App() {
               rail={false}
               collapsed={!sidebarVisible}
               preview={previewingSidebar}
-              onPointerEnter={
-                previewingSidebar ? showSidebarPreview : undefined
-              }
-              onPointerLeave={
-                previewingSidebar ? hideSidebarPreview : undefined
-              }
               historyHost={historyAside ? setHistoryHost : undefined}
               width={sidebarWidth}
               onWidth={setSidebarWidth}
@@ -1417,12 +1454,6 @@ export function App() {
                         }
                         onOpenRequestHandled={clearNoteRequest}
                         listHost={notesAside ? notesHost : undefined}
-                        treeHidden={notesTreeHidden}
-                        onTreeHidden={hideNotesTree}
-                        treePeek={peek}
-                        onTreeHover={showPeek}
-                        onTreeLeave={hidePeek}
-                        onTreePeekEnd={endPeek}
                         onOpenTask={openTask}
                         onChanged={() => void refresh()}
                         notify={notify}
@@ -1533,9 +1564,9 @@ export function App() {
                         revision={revision}
                         focus={gitFocus}
                         listHost={historyAside ? historyHost : undefined}
-                        listHidden={historyHidden}
+                        listHidden={!sidebarExpanded}
                         diffOpen={diffTitle !== null}
-                        diffFilesHidden={diffFilesHidden}
+                        diffFilesHidden={!sidebarExpanded}
                         onDiff={setDiffTitle}
                         notify={notify}
                         onEditProject={() => setProjectComposer({ project })}

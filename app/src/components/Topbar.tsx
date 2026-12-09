@@ -59,7 +59,6 @@ export function Topbar({
   createMenu,
   onToggleSidebar,
   onSidebarPointerEnter,
-  onSidebarPointerLeave,
   onBack,
   onForward,
   onSearch,
@@ -78,7 +77,6 @@ export function Topbar({
   createMenu: MenuEntry[];
   onToggleSidebar?: () => void;
   onSidebarPointerEnter?: PointerEventHandler<HTMLButtonElement>;
-  onSidebarPointerLeave?: PointerEventHandler<HTMLButtonElement>;
   onBack: () => void;
   onForward: () => void;
   onSearch: () => void;
@@ -104,7 +102,6 @@ export function Topbar({
             className="icon-button window-button sidebar-button"
             onClick={onToggleSidebar}
             onPointerEnter={onSidebarPointerEnter}
-            onPointerLeave={onSidebarPointerLeave}
             disabled={!onToggleSidebar}
             aria-label={sidebarLabel}
             aria-pressed={sidebarExpanded}

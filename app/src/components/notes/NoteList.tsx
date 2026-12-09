@@ -51,11 +51,6 @@ export function NoteList({
   newEntry,
   renameEntry,
   treeOpen,
-  treeHidden,
-  treePeek,
-  onTreeHover,
-  onTreeLeave,
-  onTreePeekEnd,
   onOpen,
   onNoteMenu,
   onFolderMenu,
@@ -80,11 +75,6 @@ export function NoteList({
     row: (folder: boolean, depth: number) => ReactNode;
   };
   treeOpen: boolean;
-  treeHidden: boolean;
-  treePeek: "off" | "on" | "leaving";
-  onTreeHover: () => void;
-  onTreeLeave: () => void;
-  onTreePeekEnd: () => void;
   /** `newTab` when the note was ⌘-clicked. */
   onOpen: (
     note: string,
@@ -156,13 +146,8 @@ export function NoteList({
   );
   return (
     <nav
-      className={`notes-tree ${treeOpen ? "open" : ""} ${treeHidden && treePeek !== "off" ? `peek ${treePeek === "leaving" ? "leaving" : ""}` : ""}`}
+      className={`notes-tree ${treeOpen ? "open" : ""}`}
       aria-label={t("Notes")}
-      onMouseEnter={treeHidden ? onTreeHover : undefined}
-      onMouseLeave={treeHidden ? onTreeLeave : undefined}
-      onTransitionEnd={(event) => {
-        if (event.target === event.currentTarget) onTreePeekEnd();
-      }}
     >
       <label className="notes-search note-tree-search">
         <Icon name="search" size={13} />
