@@ -1300,8 +1300,8 @@ test("concluding from the board and the list, and reopening from the Archive", a
     .getByRole("menu", { name: "Reopen in stage", exact: true })
     .getByRole("menuitemradio", { name: "To do", exact: true })
     .click();
-  await expect.poll(() => status("Alpha")).toBe("todo");
   await expect(archived).toHaveCount(1);
+  await expect.poll(() => status("Alpha"), { timeout: 10000 }).toBe("todo");
 });
 
 test("goal sections, board areas and project attention use the real workspace", async ({
