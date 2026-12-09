@@ -335,7 +335,16 @@ test("workspace search opens matches across projects and grows with results", as
   await expect(matches.first()).toContainText("First project");
   const viewport = dialog.locator(".search-viewport");
   // The recent row can render before ResizeObserver sizes its viewport.
-  await expect(matches.first()).toBeInViewport({ ratio: 1 });
+  await expect
+    .poll(() =>
+      viewport.evaluate((frame) => {
+        const content = frame.querySelector<HTMLElement>(".search-content");
+        return Boolean(
+          content?.offsetHeight && frame.clientHeight === content.offsetHeight,
+        );
+      }),
+    )
+    .toBe(true);
   const recentHeight = (await dialog.boundingBox())!.height;
   let releaseSearch!: () => void;
   const searchGate = new Promise<void>((resolve) => {
