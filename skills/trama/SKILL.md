@@ -1,6 +1,6 @@
 ---
 name: trama
-description: Work with Trama workspaces, projects, goals and tasks through the `trama` MCP. Use when the person asks you to manage or deliver Trama work, organize categories, or inspect a project's Git and PRs.
+description: Work with Trama workspaces, projects, goals and tasks through the `trama` MCP. Use when the person asks you to manage or deliver Trama work or organize categories.
 ---
 
 # Trama through MCP
@@ -189,8 +189,8 @@ Goals group a project's tasks around one outcome, such as a version or a front o
 - **Partial edits.** `update_task` is a patch: send only the fields that change. `null` clears `agent_summary`, area, branch, commit and PR; title, briefing, category, assignee and status don't accept `null`.
 - **Order.** A column's order is the person's priority: the topmost card comes first. `list_tasks` returns tasks in that order. Follow it when choosing what to do. `move_task` takes `after_id`, the card before it in the target column; `null` puts the task at the top.
 - **Private annotations.** Personal annotations don't exist for you: no tool reads or searches them. Instructions come through the briefing or the conversation.
-- **Branch.** It's optional and must be a local branch that already exists in the project's repository: Trama doesn't create branches and refuses a name that doesn't exist. Create the branch with Git before recording it; `git_snapshot` lists the local branches. If a recorded branch is renamed or deleted, update the tasks that point to it.
-- **Commits.** `commit_hash` takes the full hash. Recording a commit or PR doesn't create anything: commits, pushes and PRs are made with other tools, when the person authorizes them. If history is rewritten, update the hashes of the tasks that point to the old commits. `git_snapshot`, `git_commit_details`, `git_working_diff` and `list_pull_requests` only read.
+- **Branch.** If you record a branch, it must already exist locally in the project's repository. Create it with Git before recording it. If a recorded branch is renamed or deleted, update the tasks that point to it.
+- **Commits and PRs.** Use Git and your GitHub tools to publish the delivery when the person authorizes it. Record the full hash in `commit_hash` and add the PR URL and number when available. If history is rewritten, update the hashes of the tasks that point to the old commits.
 - **Notes.** The project in `get_context` has `notes_folder`, the project's notes folder (a vault of `.md` files), or `null`. Save the document as `.md` inside it and call `attach_document` with the path, absolute or relative to `notes_folder`. Trama keeps only the path; the person reads and edits the note in the app. It only attaches `.md` files that already exist inside the folder; hidden folders are left out. Without `notes_folder`, don't attach: say where you saved the file. `detach_document` removes the attachment without deleting the file.
 - **Pagination.** `list_tasks`, `search_tasks`, `read_task_messages` and `read_task_events` take `limit` (up to 200) and `offset`. Keep going until `next_offset` is `null`.
 - **Errors.** If the result comes with `isError: true`, the text says what to fix, such as an invalid UUID, an incomplete hash or a category that doesn't exist. Fix it and try again. A task from another project shows up as nonexistent.

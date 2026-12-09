@@ -51,7 +51,7 @@ The recycle service unit test substitutes a temporary recycle folder. It does no
 
 `src-tauri/tests/mcp_contract.rs` launches the real `trama-agent` over stdin/stdout. It exercises every listed tool in workspace and project modes, protocol errors, validation, scope, pagination, task delivery, active workspace following, graceful shutdown and incompatible database failure. Read-tool responses are checked for a unique private annotation sentinel.
 
-`src-tauri/tests/fixtures/mcp-contract.json` stores normalized synthetic replies and schemas. IDs, dates, temporary paths and host-specific optional provider availability are normalized. Review intentional contract changes before replacing the snapshot:
+`src-tauri/tests/fixtures/mcp-contract.json` stores synthetic replies and schemas with normalized IDs, dates and temporary paths. Review intentional contract changes before replacing the snapshot:
 
 ```sh
 UPDATE_SNAPSHOTS=1 cargo test --locked --manifest-path src-tauri/Cargo.toml --features agent-cli --test mcp_contract

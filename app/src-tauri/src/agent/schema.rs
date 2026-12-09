@@ -21,7 +21,7 @@ pub fn tools(workspace: bool) -> Vec<Value> {
             properties["project_id"] = uuid.clone();
             required.push("project_id");
         }
-        all.push(json!({"name":name,"description":description,"inputSchema":{"type":"object","properties":properties,"required":required,"additionalProperties":false},"annotations":{"readOnlyHint":readonly,"destructiveHint":destructive,"openWorldHint":name=="list_pull_requests"}}));
+        all.push(json!({"name":name,"description":description,"inputSchema":{"type":"object","properties":properties,"required":required,"additionalProperties":false},"annotations":{"readOnlyHint":readonly,"destructiveHint":destructive,"openWorldHint":false}}));
     };
     add(
         "list_projects",
@@ -227,26 +227,6 @@ pub fn tools(workspace: bool) -> Vec<Value> {
         true,
         false,
     );
-    add("git_snapshot","Reads branches, commits, local changes and the relation to main/master in the connected repository.",json!({"limit":limit}),vec![],true,true,false);
-    add(
-        "git_commit_details",
-        "Reads a commit's message and patch from the connected repository.",
-        json!({"commit_id":text}),
-        vec!["commit_id"],
-        true,
-        true,
-        false,
-    );
-    add(
-        "git_working_diff",
-        "Reads the connected repository's local changes without changing files.",
-        json!({}),
-        vec![],
-        true,
-        true,
-        false,
-    );
-    add("list_pull_requests","Reads PRs, reviews and checks through the signed-in GitHub CLI. Returns unavailable when the provider can't be reached.",json!({}),vec![],true,true,false);
     all
 }
 pub fn validate(args: &Value, schema: &Value) -> Result<()> {

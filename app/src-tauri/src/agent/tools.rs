@@ -9,20 +9,13 @@ use crate::{
 };
 use serde::Serialize;
 use serde_json::{json, Map, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 impl Agent {
     fn scope(&self, args: &Map<String, Value>) -> Result<String> {
         match &self.project_id {
             Some(id) => Ok(self.store.project(id)?.id),
             None => Ok(self.store.project(required(args, "project_id")?)?.id),
         }
-    }
-    fn repository(&self, project: &str) -> Result<PathBuf> {
-        self.store
-            .project(project)?
-            .repository_path
-            .map(Into::into)
-            .ok_or_else(|| "Connect a repository to see the Git history.".into())
     }
     fn validate_branch(&self, project: &str, args: &Map<String, Value>) -> Result<()> {
         match text(args, "repository_branch").filter(|s| !s.is_empty()) {
@@ -355,18 +348,6 @@ impl Agent {
             }
             "list_task_documents" => Ok(json!({"documents":self.documents(task()?,&project)?})),
             "read_task_events" => Ok(page("events", self.events(task()?, &project)?, args)),
-            "git_snapshot" => encoded(git::snapshot(
-                &self.repository(&project)?,
-                args.get("limit").and_then(Value::as_u64).unwrap_or(100) as usize,
-            )),
-            "git_commit_details" => encoded(git::commit_details(
-                &self.repository(&project)?,
-                required(args, "commit_id")?,
-            )),
-            "git_working_diff" => {
-                Ok(json!({"file_diffs":git::working_diff(&self.repository(&project)?)?}))
-            }
-            "list_pull_requests" => encoded(Ok(git::pull_requests(&self.repository(&project)?))),
             _ => Err("Unknown tool.".into()),
         }
     }

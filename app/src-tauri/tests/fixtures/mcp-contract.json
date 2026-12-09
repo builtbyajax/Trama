@@ -282,7 +282,7 @@
           "listChanged": false
         }
       },
-      "instructions": "Manage the local Trama through these tools. Read get_context/get_task_details before editing. Send only the fields you want to change; null removes optional metadata. Flow: the agent's queue is assignee=agent and status=todo; when you start, move the task to inProgress (the person sees you're working on it); post decisions, blockers and questions with add_task_message; when you deliver, fill in agent_summary and the branch/commit/PR references and move it to review, where it waits for the person. Ideas and work not yet prioritized wait in backlog (Pendências); they are not your queue. Never move a task to done unless asked: done concludes it and takes it off the board to the Archive. Plans, reports and other Markdown documents go in the project's notes folder (notes_folder in get_context) and are attached to the task with attach_document. Personal annotations are private and never accessible. The activity is a history, not a queue that starts agents. Git/PR tools only read; use external tools to run code or publish deliveries. Goals group a project's tasks toward one outcome: set goal_id on a task to count it toward one; concluding a goal is the person's decision. In workspace mode, list projects first and pass project_id to project operations. Each connection is its own agent profile, shown to the person on the tasks it holds and in the activity: at the start, call set_profile with a short name for your role (color, shape and eyes are optional) and keep its profile_id; after a context reset or in a resumed session, call set_profile with that profile_id to continue as the same profile. A task you move to inProgress becomes yours; when your session ends, the tasks you had in progress go back to To do, still yours.",
+      "instructions": "Manage the local Trama through these tools. Read get_context/get_task_details before editing. Send only the fields you want to change; null removes optional metadata. Flow: the agent's queue is assignee=agent and status=todo; when you start, move the task to inProgress (the person sees you're working on it); post decisions, blockers and questions with add_task_message; when you deliver, fill in agent_summary and the branch/commit/PR references and move it to review, where it waits for the person. Ideas and work not yet prioritized wait in backlog (Pendências); they are not your queue. Never move a task to done unless asked: done concludes it and takes it off the board to the Archive. Plans, reports and other Markdown documents go in the project's notes folder (notes_folder in get_context) and are attached to the task with attach_document. Personal annotations are private and never accessible. The activity is a history, not a queue that starts agents. Goals group a project's tasks toward one outcome: set goal_id on a task to count it toward one; concluding a goal is the person's decision. In workspace mode, list projects first and pass project_id to project operations. Each connection is its own agent profile, shown to the person on the tasks it holds and in the activity: at the start, call set_profile with a short name for your role (color, shape and eyes are optional) and keep its profile_id; after a context reset or in a resumed session, call set_profile with that profile_id to continue as the same profile. A task you move to inProgress becomes yours; when your session ends, the tasks you had in progress go back to To do, still yours.",
       "resultType": "complete",
       "supportedVersions": [
         "2026-07-28",
@@ -347,7 +347,7 @@
           "listChanged": false
         }
       },
-      "instructions": "Manage the local Trama through these tools. Read get_context/get_task_details before editing. Send only the fields you want to change; null removes optional metadata. Flow: the agent's queue is assignee=agent and status=todo; when you start, move the task to inProgress (the person sees you're working on it); post decisions, blockers and questions with add_task_message; when you deliver, fill in agent_summary and the branch/commit/PR references and move it to review, where it waits for the person. Ideas and work not yet prioritized wait in backlog (Pendências); they are not your queue. Never move a task to done unless asked: done concludes it and takes it off the board to the Archive. Plans, reports and other Markdown documents go in the project's notes folder (notes_folder in get_context) and are attached to the task with attach_document. Personal annotations are private and never accessible. The activity is a history, not a queue that starts agents. Git/PR tools only read; use external tools to run code or publish deliveries. Goals group a project's tasks toward one outcome: set goal_id on a task to count it toward one; concluding a goal is the person's decision. In workspace mode, list projects first and pass project_id to project operations. Each connection is its own agent profile, shown to the person on the tasks it holds and in the activity: at the start, call set_profile with a short name for your role (color, shape and eyes are optional) and keep its profile_id; after a context reset or in a resumed session, call set_profile with that profile_id to continue as the same profile. A task you move to inProgress becomes yours; when your session ends, the tasks you had in progress go back to To do, still yours.",
+      "instructions": "Manage the local Trama through these tools. Read get_context/get_task_details before editing. Send only the fields you want to change; null removes optional metadata. Flow: the agent's queue is assignee=agent and status=todo; when you start, move the task to inProgress (the person sees you're working on it); post decisions, blockers and questions with add_task_message; when you deliver, fill in agent_summary and the branch/commit/PR references and move it to review, where it waits for the person. Ideas and work not yet prioritized wait in backlog (Pendências); they are not your queue. Never move a task to done unless asked: done concludes it and takes it off the board to the Archive. Plans, reports and other Markdown documents go in the project's notes folder (notes_folder in get_context) and are attached to the task with attach_document. Personal annotations are private and never accessible. The activity is a history, not a queue that starts agents. Goals group a project's tasks toward one outcome: set goal_id on a task to count it toward one; concluding a goal is the person's decision. In workspace mode, list projects first and pass project_id to project operations. Each connection is its own agent profile, shown to the person on the tasks it holds and in the activity: at the start, call set_profile with a short name for your role (color, shape and eyes are optional) and keep its profile_id; after a context reset or in a resumed session, call set_profile with that profile_id to continue as the same profile. A task you move to inProgress becomes yours; when your session ends, the tasks you had in progress go back to To do, still yours.",
       "protocolVersion": "2025-11-25",
       "serverInfo": {
         "name": "trama-agent-bridge",
@@ -486,7 +486,7 @@
           "listChanged": false
         }
       },
-      "instructions": "Manage the local Trama through these tools. Read get_context/get_task_details before editing. Send only the fields you want to change; null removes optional metadata. Flow: the agent's queue is assignee=agent and status=todo; when you start, move the task to inProgress (the person sees you're working on it); post decisions, blockers and questions with add_task_message; when you deliver, fill in agent_summary and the branch/commit/PR references and move it to review, where it waits for the person. Ideas and work not yet prioritized wait in backlog (Pendências); they are not your queue. Never move a task to done unless asked: done concludes it and takes it off the board to the Archive. Plans, reports and other Markdown documents go in the project's notes folder (notes_folder in get_context) and are attached to the task with attach_document. Personal annotations are private and never accessible. The activity is a history, not a queue that starts agents. Git/PR tools only read; use external tools to run code or publish deliveries. Goals group a project's tasks toward one outcome: set goal_id on a task to count it toward one; concluding a goal is the person's decision. In workspace mode, list projects first and pass project_id to project operations. Each connection is its own agent profile, shown to the person on the tasks it holds and in the activity: at the start, call set_profile with a short name for your role (color, shape and eyes are optional) and keep its profile_id; after a context reset or in a resumed session, call set_profile with that profile_id to continue as the same profile. A task you move to inProgress becomes yours; when your session ends, the tasks you had in progress go back to To do, still yours.",
+      "instructions": "Manage the local Trama through these tools. Read get_context/get_task_details before editing. Send only the fields you want to change; null removes optional metadata. Flow: the agent's queue is assignee=agent and status=todo; when you start, move the task to inProgress (the person sees you're working on it); post decisions, blockers and questions with add_task_message; when you deliver, fill in agent_summary and the branch/commit/PR references and move it to review, where it waits for the person. Ideas and work not yet prioritized wait in backlog (Pendências); they are not your queue. Never move a task to done unless asked: done concludes it and takes it off the board to the Archive. Plans, reports and other Markdown documents go in the project's notes folder (notes_folder in get_context) and are attached to the task with attach_document. Personal annotations are private and never accessible. The activity is a history, not a queue that starts agents. Goals group a project's tasks toward one outcome: set goal_id on a task to count it toward one; concluding a goal is the person's decision. In workspace mode, list projects first and pass project_id to project operations. Each connection is its own agent profile, shown to the person on the tasks it holds and in the activity: at the start, call set_profile with a short name for your role (color, shape and eyes are optional) and keep its profile_id; after a context reset or in a resumed session, call set_profile with that profile_id to continue as the same profile. A task you move to inProgress becomes yours; when your session ends, the tasks you had in progress go back to To do, still yours.",
       "protocolVersion": "2024-11-05",
       "serverInfo": {
         "name": "trama-agent-bridge",
@@ -1591,78 +1591,6 @@
             "type": "object"
           },
           "name": "read_task_events"
-        },
-        {
-          "annotations": {
-            "destructiveHint": false,
-            "openWorldHint": false,
-            "readOnlyHint": true
-          },
-          "description": "Reads branches, commits, local changes and the relation to main/master in the connected repository.",
-          "inputSchema": {
-            "additionalProperties": false,
-            "properties": {
-              "limit": {
-                "maximum": 200,
-                "minimum": 1,
-                "type": "integer"
-              }
-            },
-            "required": [],
-            "type": "object"
-          },
-          "name": "git_snapshot"
-        },
-        {
-          "annotations": {
-            "destructiveHint": false,
-            "openWorldHint": false,
-            "readOnlyHint": true
-          },
-          "description": "Reads a commit's message and patch from the connected repository.",
-          "inputSchema": {
-            "additionalProperties": false,
-            "properties": {
-              "commit_id": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "commit_id"
-            ],
-            "type": "object"
-          },
-          "name": "git_commit_details"
-        },
-        {
-          "annotations": {
-            "destructiveHint": false,
-            "openWorldHint": false,
-            "readOnlyHint": true
-          },
-          "description": "Reads the connected repository's local changes without changing files.",
-          "inputSchema": {
-            "additionalProperties": false,
-            "properties": {},
-            "required": [],
-            "type": "object"
-          },
-          "name": "git_working_diff"
-        },
-        {
-          "annotations": {
-            "destructiveHint": false,
-            "openWorldHint": true,
-            "readOnlyHint": true
-          },
-          "description": "Reads PRs, reviews and checks through the signed-in GitHub CLI. Returns unavailable when the provider can't be reached.",
-          "inputSchema": {
-            "additionalProperties": false,
-            "properties": {},
-            "required": [],
-            "type": "object"
-          },
-          "name": "list_pull_requests"
         }
       ]
     }
@@ -1902,117 +1830,6 @@
       }
     }
   },
-  "read-git_commit_details": {
-    "id": "<request-id>",
-    "jsonrpc": "2.0",
-    "result": {
-      "content": [
-        {
-          "text": "{\"diff\":\"diff --git a/fixture.md b/fixture.md\\nnew file mode 100644\\nindex 0000000..bb22154\\n--- /dev/null\\n+++ b/fixture.md\\n@@ -0,0 +1 @@\\n+Synthetic Git fixture\\n\",\"fileDiffs\":[{\"additions\":1,\"change\":\"added\",\"deletions\":0,\"hunks\":[{\"lines\":[{\"kind\":\"addition\",\"missingNewline\":false,\"newNumber\":1,\"oldNumber\":null,\"text\":\"Synthetic Git fixture\"}],\"newCount\":1,\"newStart\":1,\"oldCount\":0,\"oldStart\":0,\"section\":\"\"}],\"isBinary\":false,\"oldPath\":null,\"path\":\"fixture.md\"}]}",
-          "type": "text"
-        }
-      ],
-      "isError": false,
-      "structuredContent": {
-        "diff": "diff --git a/fixture.md b/fixture.md\nnew file mode 100644\nindex 0000000..bb22154\n--- /dev/null\n+++ b/fixture.md\n@@ -0,0 +1 @@\n+Synthetic Git fixture\n",
-        "fileDiffs": [
-          {
-            "additions": 1,
-            "change": "added",
-            "deletions": 0,
-            "hunks": [
-              {
-                "lines": [
-                  {
-                    "kind": "addition",
-                    "missingNewline": false,
-                    "newNumber": 1,
-                    "oldNumber": null,
-                    "text": "Synthetic Git fixture"
-                  }
-                ],
-                "newCount": 1,
-                "newStart": 1,
-                "oldCount": 0,
-                "oldStart": 0,
-                "section": ""
-              }
-            ],
-            "isBinary": false,
-            "oldPath": null,
-            "path": "fixture.md"
-          }
-        ]
-      }
-    }
-  },
-  "read-git_snapshot": {
-    "id": "<request-id>",
-    "jsonrpc": "2.0",
-    "result": {
-      "content": [
-        {
-          "text": "{\"branches\":[{\"aheadOfMain\":null,\"behindMain\":null,\"commitId\":\"<commit>\",\"name\":\"main\",\"upstream\":null},{\"aheadOfMain\":0,\"behindMain\":0,\"commitId\":\"<commit>\",\"name\":\"test/contract\",\"upstream\":null}],\"commits\":[{\"author\":\"Trama test\",\"body\":\"\",\"date\":1767225600.0,\"id\":\"<commit>\",\"parents\":[],\"refs\":[\"HEAD -> main\",\"test/contract\"],\"shortId\":\"6175fe1\",\"subject\":\"Initial fixture\"}],\"currentBranch\":\"main\",\"mainBranch\":\"main\",\"root\":\"<temp>/repo\",\"webUrl\":null,\"workingChanges\":[]}",
-          "type": "text"
-        }
-      ],
-      "isError": false,
-      "structuredContent": {
-        "branches": [
-          {
-            "aheadOfMain": null,
-            "behindMain": null,
-            "commitId": "<commit>",
-            "name": "main",
-            "upstream": null
-          },
-          {
-            "aheadOfMain": 0,
-            "behindMain": 0,
-            "commitId": "<commit>",
-            "name": "test/contract",
-            "upstream": null
-          }
-        ],
-        "commits": [
-          {
-            "author": "Trama test",
-            "body": "",
-            "date": 1767225600.0,
-            "id": "<commit>",
-            "parents": [],
-            "refs": [
-              "HEAD -> main",
-              "test/contract"
-            ],
-            "shortId": "6175fe1",
-            "subject": "Initial fixture"
-          }
-        ],
-        "currentBranch": "main",
-        "mainBranch": "main",
-        "root": "<temp>/repo",
-        "webUrl": null,
-        "workingChanges": []
-      }
-    }
-  },
-  "read-git_working_diff": {
-    "id": "<request-id>",
-    "jsonrpc": "2.0",
-    "result": {
-      "content": [
-        {
-          "text": "{\"file_diffs\":[]}",
-          "type": "text"
-        }
-      ],
-      "isError": false,
-      "structuredContent": {
-        "file_diffs": []
-      }
-    }
-  },
   "read-list_categories": {
     "id": "<request-id>",
     "jsonrpc": "2.0",
@@ -2147,23 +1964,6 @@
             "repository_path": null
           }
         ]
-      }
-    }
-  },
-  "read-list_pull_requests": {
-    "id": "<request-id>",
-    "jsonrpc": "2.0",
-    "result": {
-      "content": [
-        {
-          "text": "{\"items\":[],\"unavailable\":\"<provider unavailable>\"}",
-          "type": "text"
-        }
-      ],
-      "isError": false,
-      "structuredContent": {
-        "items": [],
-        "unavailable": "<provider unavailable>"
       }
     }
   },
@@ -3716,103 +3516,6 @@
             "type": "object"
           },
           "name": "read_task_events"
-        },
-        {
-          "annotations": {
-            "destructiveHint": false,
-            "openWorldHint": false,
-            "readOnlyHint": true
-          },
-          "description": "Reads branches, commits, local changes and the relation to main/master in the connected repository.",
-          "inputSchema": {
-            "additionalProperties": false,
-            "properties": {
-              "limit": {
-                "maximum": 200,
-                "minimum": 1,
-                "type": "integer"
-              },
-              "project_id": {
-                "format": "uuid",
-                "type": "string"
-              }
-            },
-            "required": [
-              "project_id"
-            ],
-            "type": "object"
-          },
-          "name": "git_snapshot"
-        },
-        {
-          "annotations": {
-            "destructiveHint": false,
-            "openWorldHint": false,
-            "readOnlyHint": true
-          },
-          "description": "Reads a commit's message and patch from the connected repository.",
-          "inputSchema": {
-            "additionalProperties": false,
-            "properties": {
-              "commit_id": {
-                "type": "string"
-              },
-              "project_id": {
-                "format": "uuid",
-                "type": "string"
-              }
-            },
-            "required": [
-              "commit_id",
-              "project_id"
-            ],
-            "type": "object"
-          },
-          "name": "git_commit_details"
-        },
-        {
-          "annotations": {
-            "destructiveHint": false,
-            "openWorldHint": false,
-            "readOnlyHint": true
-          },
-          "description": "Reads the connected repository's local changes without changing files.",
-          "inputSchema": {
-            "additionalProperties": false,
-            "properties": {
-              "project_id": {
-                "format": "uuid",
-                "type": "string"
-              }
-            },
-            "required": [
-              "project_id"
-            ],
-            "type": "object"
-          },
-          "name": "git_working_diff"
-        },
-        {
-          "annotations": {
-            "destructiveHint": false,
-            "openWorldHint": true,
-            "readOnlyHint": true
-          },
-          "description": "Reads PRs, reviews and checks through the signed-in GitHub CLI. Returns unavailable when the provider can't be reached.",
-          "inputSchema": {
-            "additionalProperties": false,
-            "properties": {
-              "project_id": {
-                "format": "uuid",
-                "type": "string"
-              }
-            },
-            "required": [
-              "project_id"
-            ],
-            "type": "object"
-          },
-          "name": "list_pull_requests"
         }
       ]
     }

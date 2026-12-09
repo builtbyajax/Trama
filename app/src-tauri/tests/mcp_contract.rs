@@ -166,11 +166,6 @@ impl Normalize {
                 if key == "version" && s == env!("CARGO_PKG_VERSION") {
                     return json!("<app-version>");
                 }
-                // Optional gh availability is host-specific; its concrete errors are tested
-                // with the PR adapter's fake runner rather than this transport snapshot.
-                if key == "unavailable" {
-                    return json!("<provider unavailable>");
-                }
                 let mut normalized = s;
                 for root in [&self.canonical, &self.root] {
                     // Git drops Windows' verbatim prefix and uses forward slashes.
@@ -481,7 +476,6 @@ fn every_tool_has_a_blackbox_contract_and_private_notes_never_leave_the_process(
             ("project_id", json!(p.id)),
             ("task_id", json!(t.id)),
             ("query", json!("PRIVATE-SENTINEL-7391")),
-            ("commit_id", json!(commit)),
         ] {
             if properties.contains_key(key) {
                 args.insert(key.into(), value);
@@ -574,6 +568,17 @@ fn every_tool_has_a_blackbox_contract_and_private_notes_never_leave_the_process(
     let hidden = scoped.call("get_task", json!({"task_id":foreign.id}));
     assert_eq!(hidden["result"]["isError"], true);
     replies.insert("foreign-task-hidden".into(), hidden);
+    for name in [
+        "git_snapshot",
+        "git_commit_details",
+        "git_working_diff",
+        "list_pull_requests",
+    ] {
+        for connection in [&mut m, &mut scoped] {
+            let reply = connection.request("tools/call", json!({"name":name}));
+            assert_eq!(reply["error"]["message"], "Unknown tool", "{name}: {reply}");
+        }
+    }
     snapshot("mcp-contract.json", json!(replies), dir.path());
 }
 
