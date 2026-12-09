@@ -1090,10 +1090,11 @@ async function drag(
   await page.mouse.up();
 }
 
-test("card drags scroll past the board edges and keep the viewport on release", async ({
+test("card drags scroll at the board edges and keep the viewport on release", async ({
   page,
   request,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   await command(request, "create_workspace", { name: `Drag ${Date.now()}` });
   const project = await command<{ id: string }>(request, "save_project", {
     projectId: null,
@@ -1135,28 +1136,38 @@ test("card drags scroll past the board edges and keep the viewport on release", 
     .filter({ hasText: "Scroll with me" });
   const source = (await card.boundingBox())!;
   const y = source.y + source.height / 2;
-  const outsideRight = bounds.x + bounds.width + 2;
-  async function scrollPastRight() {
+  const rightEdge = bounds.x + bounds.width - 8;
+  async function scrollToRightEdge() {
     await board.evaluate((node) => {
       node.scrollLeft = 0;
     });
+    await card.click({ trial: true });
     await page.mouse.move(source.x + source.width / 2, y);
     await page.mouse.down();
-    await page.mouse.move(outsideRight, y, { steps: 8 });
+    await page.mouse.move(source.x + source.width / 2 + 20, y, { steps: 4 });
+    await expect(page.locator(".drag-overlay")).toBeVisible();
+    await page.mouse.move(rightEdge, y, { steps: 12 });
     await expect.poll(scrollLeft).toBeGreaterThan(source.x + source.width);
   }
 
-  await scrollPastRight();
+  await scrollToRightEdge();
+  // Release above the lanes to cancel the move without resetting the viewport.
+  await page.mouse.move(rightEdge, bounds.y - 8);
+  await expect(board.locator(".drop-slot, .drop-target")).toHaveCount(0);
   await page.mouse.up();
   await expect(page.locator(".drag-overlay")).toHaveCount(0);
-  await expect(card).toHaveCount(1);
+  await expect(
+    board
+      .getByRole("region", { name: "To do" })
+      .getByRole("button", { name: /Scroll with me/ }),
+  ).toHaveCount(1);
   await expect.poll(scrollLeft).toBeGreaterThan(source.x + source.width);
 
-  await scrollPastRight();
+  await scrollToRightEdge();
   const rightPosition = await scrollLeft();
-  await page.mouse.move(bounds.x - 2, y);
+  await page.mouse.move(bounds.x + 8, y);
   await expect.poll(scrollLeft).toBeLessThan(rightPosition - 100);
-  await page.mouse.move(outsideRight, y);
+  await page.mouse.move(rightEdge, y);
   await expect
     .poll(() =>
       board.evaluate(
