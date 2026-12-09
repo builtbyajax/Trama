@@ -31,6 +31,20 @@ textarea {
   font: inherit;
   color: inherit;
 }
+/* Buttons can sit inside selectable content, such as a commit preview. */
+:is(
+  button,
+  [role="button"],
+  [role="checkbox"],
+  [role="menuitem"],
+  [role="option"],
+  [role="radio"],
+  [role="switch"],
+  [role="tab"]
+) {
+  -webkit-user-select: none;
+  user-select: none;
+}
 /* Controls and links keep the system arrow. */
 :any-link,
 button,
