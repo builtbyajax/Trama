@@ -134,14 +134,6 @@ export function AgentsPage({
     <>
       <div className={`page scroll agents-page ${current ? "with-sheet" : ""}`}>
         <div className="page-inner wide">
-          <header className="page-hero">
-            <h1>{t("Agents")}</h1>
-            <p>
-              {t(
-                "The agent sessions connected to this workspace and the tasks each one holds.",
-              )}
-            </p>
-          </header>
           {shown.length === 0 ? (
             <EmptyAgents onSetup={onSetup} notify={notify} />
           ) : (

@@ -1278,8 +1278,6 @@ export const ptBR = {
   "All stopped": "Todos parados",
   "Stopped agents": "Parados",
   Disconnected: "Desconectados",
-  "The agent sessions connected to this workspace and the tasks each one holds.":
-    "As sessões de agente conectadas a este espaço e as tarefas que cada uma segura.",
   "This agent holds no task right now.":
     "Este agente não está com nenhuma tarefa agora.",
   "No agent connected": "Nenhum agente conectado",

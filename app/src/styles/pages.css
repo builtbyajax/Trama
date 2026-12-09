@@ -988,22 +988,19 @@ button.holder:hover {
   height: 156px;
   overflow: hidden;
   padding: 14px;
-  border: 1px solid var(--line-subtle);
+  border: 0;
   border-radius: 12px;
   background: var(--card);
   color: inherit;
   text-align: left;
   /* The chosen card takes its agent's color in and lets it go the same way. */
-  transition:
-    border-color 0.24s ease,
-    background-color 0.24s ease;
+  transition: background-color 0.24s ease;
 }
 .agent-card:hover {
-  border-color: var(--line-strong);
+  background: var(--card-hover);
 }
 .agent-card[aria-pressed="true"] {
-  border-color: var(--agent);
-  background: color-mix(in srgb, var(--agent) 7%, var(--card));
+  background: color-mix(in srgb, var(--agent) 12%, var(--card));
 }
 .agent-card .agent-bot {
   margin-bottom: 8px;
@@ -1293,8 +1290,13 @@ button.holder:hover {
   min-width: 0;
   font-weight: 450;
 }
-.agents-empty {
-  margin-top: 48px;
+.agents-page:has(> .page-inner > .agents-empty) {
+  display: grid;
+  align-items: center;
+  padding-block: var(--sp-6);
+}
+.agents-page .agents-empty {
+  margin-block: 0;
 }
 .agents-empty p {
   margin: 0;
