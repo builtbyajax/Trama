@@ -162,6 +162,7 @@ pre {
 }
 .tooltip kbd,
 .hint-pill kbd,
+.shortcut-badge,
 .key-hint {
   flex: none;
   align-items: center;
@@ -183,6 +184,7 @@ pre {
 }
 .tooltip kbd,
 .hint-pill kbd,
+.shortcut-badge,
 [data-hints] .key-hint {
   display: inline-flex;
 }
