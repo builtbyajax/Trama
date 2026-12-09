@@ -12,7 +12,7 @@ import { t } from "../../lib/i18n";
 
 /** A project without a notes folder yet: one vault per project, chosen in the file browser or
  * typed. */
-export function ProjectNotesSetup({
+export function NotesFolderForm({
   project,
   onSaved,
   notify,
@@ -21,7 +21,7 @@ export function ProjectNotesSetup({
   onSaved: () => void;
   notify: (message: string, error?: boolean) => void;
 }) {
-  const [path, setPath] = useState("");
+  const [path, setPath] = useState(project.documentsFolder ?? "");
   const [busy, setBusy] = useState(false);
   async function selectFolder(typedPath?: string) {
     if (busy) return;
@@ -46,16 +46,7 @@ export function ProjectNotesSetup({
     }
   }
   return (
-    <div className="empty-state notes-setup">
-      <Icon name="vault" size={24} />
-      <strong>
-        {t("Choose the notes folder for")} {project.name}
-      </strong>
-      <p>
-        {t(
-          "The folder you choose becomes the project's vault: the .md notes in it and its subfolders show up here to read, search and edit. Hidden folders are left out.",
-        )}
-      </p>
+    <>
       <form
         className="input-row"
         onSubmit={(event: FormEvent) => {
@@ -64,6 +55,8 @@ export function ProjectNotesSetup({
         }}
       >
         <input
+          data-autofocus
+          disabled={busy}
           aria-label={t("Notes folder path")}
           placeholder={folderExample()}
           spellCheck={false}
@@ -76,7 +69,10 @@ export function ProjectNotesSetup({
           disabled={busy}
           onClick={() => void selectFolder()}
         >
-          <Icon name="folder" size={14} />
+          <Icon
+            name={project.documentsFolder ? "arrowsSwap" : "folderPlus"}
+            size={14}
+          />
           <span className="button-label">{t("Choose…")}</span>
         </button>
       </form>
@@ -85,6 +81,25 @@ export function ProjectNotesSetup({
           ? t("Choose in Finder, or type the path and press ↩.")
           : t("Choose in Explorer, or type the path and press Enter.")}
       </p>
+    </>
+  );
+}
+
+export function ProjectNotesSetup(
+  props: Parameters<typeof NotesFolderForm>[0],
+) {
+  return (
+    <div className="empty-state notes-setup">
+      <Icon name="vault" size={24} />
+      <strong>
+        {t("Choose the notes folder for")} {props.project.name}
+      </strong>
+      <p>
+        {t(
+          "The folder you choose becomes the project's vault: the .md notes in it and its subfolders show up here to read, search and edit. Hidden folders are left out.",
+        )}
+      </p>
+      <NotesFolderForm {...props} />
     </div>
   );
 }

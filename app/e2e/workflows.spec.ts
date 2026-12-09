@@ -4,7 +4,14 @@ import {
   type APIRequestContext,
   type Page,
 } from "@playwright/test";
-import { access, mkdir, readFile, writeFile } from "node:fs/promises";
+import {
+  access,
+  mkdir,
+  readFile,
+  realpath,
+  rmdir,
+  writeFile,
+} from "node:fs/promises";
 import { join } from "node:path";
 import type { GitSnapshot, Snapshot, Workspaces } from "../src/lib/types";
 async function command<T>(
@@ -286,6 +293,115 @@ test("startup recovers and History restores navigation when Git cannot load", as
   await expect(editProject).toBeHidden();
   await expect(page.locator(".sidebar-history .history-nav")).toBeVisible();
 });
+
+test("Notes restores navigation while its folder is missing and recovers on retry", async ({
+  page,
+  request,
+}, info) => {
+  const { home } = JSON.parse(
+    await readFile("../.trama-local/e2e-state.json", "utf8"),
+  );
+  const notes = join(home, `missing-notes-${info.project.name}`);
+  await command(request, "create_workspace", {
+    name: `Notes recovery ${info.project.name}`,
+  });
+  const projectName = "Notes recovery project";
+  await mkdir(notes);
+  await command(request, "save_project", {
+    name: projectName,
+    documentsFolder: notes,
+  });
+  await rmdir(notes);
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.getByRole("button", { name: projectName, exact: true }).click();
+  const notesTab = page.getByRole("radio", { name: "Notes", exact: true });
+  await notesTab.click();
+
+  const failure = page.getByText("The notes folder didn't open", {
+    exact: true,
+  });
+  const overview = page
+    .getByRole("navigation", { name: "Navigation" })
+    .getByRole("button", { name: "Overview", exact: true });
+  await expect(failure).toBeVisible();
+  await expect(overview).toBeVisible();
+  await page.getByRole("button", { name: "Vaults", exact: true }).click();
+  await expect(page.getByText("No vault could be opened.")).toBeVisible();
+  const vaultView = page
+    .locator(".topbar")
+    .getByRole("radiogroup", { name: "Vault view" });
+  await vaultView.getByRole("radio", { name: "Folders" }).click();
+  const folderIssues = page.getByRole("region", { name: "Vault folders" });
+  await expect(folderIssues.getByRole("listitem")).toHaveCSS(
+    "border-width",
+    "0px",
+  );
+  await expect(
+    folderIssues.getByRole("button", { name: "Change vault folder" }),
+  ).toBeVisible();
+  let releaseRead!: () => void;
+  const retryRead = new Promise<void>((resolve) => {
+    releaseRead = resolve;
+  });
+  await page.route("**/api/command", async (route) => {
+    if (route.request().postDataJSON()?.command === "list_documents")
+      await retryRead;
+    await route.continue();
+  });
+  const retry = folderIssues.getByRole("button", {
+    name: "Try again",
+    exact: true,
+  });
+  try {
+    await retry.click();
+    await expect(retry).toBeVisible();
+    await expect(retry).toBeDisabled();
+    await expect(retry).toBeFocused();
+    await expect(retry).toHaveAttribute("aria-busy", "true");
+    await expect(retry.getByText("Try again")).toBeVisible();
+    await expect(retry.locator(".vault-retry-dots > span")).toHaveCount(3);
+    await expect(retry.locator(".vault-retry-dots")).toHaveCSS("opacity", "1");
+    const dots = await retry
+      .locator(".vault-retry-dots > span")
+      .evaluateAll((elements) =>
+        elements.map((element) => {
+          const { width, height } = element.getBoundingClientRect();
+          return [width, height];
+        }),
+      );
+    expect(dots).toEqual([
+      [4, 4],
+      [4, 4],
+      [4, 4],
+    ]);
+    await expect(
+      folderIssues.getByText("The folder didn't open."),
+    ).toBeVisible();
+  } finally {
+    releaseRead();
+  }
+  await expect(retry).toBeEnabled();
+  await expect(retry.locator(".vault-retry-dots")).toHaveCSS("opacity", "0");
+  await expect(retry.locator(".vault-retry-mark > .icon")).toHaveCSS(
+    "opacity",
+    "1",
+  );
+  await mkdir(notes, { recursive: true });
+  await writeFile(join(notes, "Recovered note.md"), "# Recovered note");
+  await retry.click();
+  await expect(folderIssues.getByText("Folder connected")).toBeVisible();
+  await vaultView.getByRole("radio", { name: "Notes" }).click();
+  await page
+    .getByRole("table", { name: "Notes" })
+    .getByText("Recovered note")
+    .click();
+  await expect(failure).toBeHidden();
+  await expect(overview).toHaveCount(0);
+  await expect(
+    page.locator(".sidebar-notes").getByText("Recovered note", { exact: true }),
+  ).toBeVisible();
 });
 
 test("empty workspace guidance and compact notes keep their context", async ({
@@ -318,6 +434,7 @@ test("empty workspace guidance and compact notes keep their context", async ({
     name: projectName,
     documentsFolder: notes,
   });
+  await command(request, "save_project", { name: "Project without a vault" });
   const documentRequest = page.waitForRequest(
     (req) =>
       req.url().endsWith("/api/command") &&
@@ -335,18 +452,80 @@ test("empty workspace guidance and compact notes keep their context", async ({
   await page.reload();
   await page.getByRole("button", { name: "Vaults", exact: true }).click();
   await documentRequest;
-  const vaultHeader = page.locator(".vaults-head");
+  const vaultStatus = page.locator(".vaults-status");
+  const notesTable = page.getByRole("table", { name: "Notes", exact: true });
   try {
     await expect(
-      vaultHeader.getByRole("status", { name: "Reading the folder…" }),
+      vaultStatus.getByRole("status", { name: "Reading the folder…" }),
     ).toBeVisible();
     await expect(page.locator(".vault-loading-row")).toHaveCount(4);
+    await expect(notesTable).toHaveCSS("border-width", "0px");
   } finally {
     releaseRead();
   }
-  await expect(vaultHeader.getByRole("status")).toHaveText(
+  await expect(vaultStatus.getByRole("status")).toHaveText(
     "2 notes in 1 project",
   );
+  await expect(notesTable).toHaveCSS("border-width", "0px");
+  await page.screenshot({ path: info.outputPath("vaults-lists.png") });
+  const search = page.getByRole("searchbox", { name: "Search all vaults" });
+  await search.fill("a note that does not exist");
+  const vaultEmpty = page.locator(".results-empty");
+  await expect(vaultEmpty.getByRole("status")).toContainText("No notes found");
+  await expect(vaultEmpty).toHaveCSS("border-width", "0px");
+  await expect(vaultStatus.getByRole("status")).toBeEmpty();
+  await expect(
+    page.getByRole("table", { name: "Notes", exact: true }),
+  ).toHaveCount(0);
+  const vaultView = page
+    .locator(".topbar")
+    .getByRole("radiogroup", { name: "Vault view" });
+  const folders = page.getByRole("region", { name: "Vault folders" });
+  await expect(folders).toHaveCount(0);
+  await vaultView.getByRole("radio", { name: "Folders" }).click();
+  await expect(folders).toHaveText(/Project without a vault/);
+  const newFolder = join(notes, "linked-vault");
+  await mkdir(newFolder);
+  await folders.getByRole("button", { name: "Choose folder" }).click();
+  const folderDialog = page.getByRole("dialog", {
+    name: "Notes folder for Project without a vault",
+  });
+  const folderPath = folderDialog.getByRole("textbox", {
+    name: "Notes folder path",
+  });
+  await folderPath.fill(newFolder);
+  await folderPath.press("Enter");
+  await expect(folderDialog).toHaveCount(0);
+  await expect(
+    folders
+      .getByRole("listitem")
+      .filter({ hasText: "Project without a vault" }),
+  ).toContainText("Folder connected");
+  const copyFolder = folders.getByRole("button", {
+    name: "Copy path of Project without a vault",
+  });
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (path: string) => {
+          document.documentElement.dataset.copiedFolder = path;
+        },
+      },
+    });
+  });
+  await copyFolder.click();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-copied-folder",
+    await realpath(newFolder),
+  );
+  await expect(copyFolder.locator(".copy-icon")).toHaveClass(/\bcopied\b/);
+  await vaultView.getByRole("radio", { name: "Notes" }).click();
+  await expect(search).toHaveValue("a note that does not exist");
+  await page.screenshot({ path: info.outputPath("vaults-empty-search.png") });
+  await vaultEmpty.getByRole("button", { name: "Clear search" }).click();
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("");
   const locations = page.locator(".vault-note-location");
   await expect(locations.filter({ hasText: "/ engineering" })).toBeVisible();
   await expect(locations.filter({ hasText: "/ product" })).toBeVisible();

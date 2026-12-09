@@ -30,7 +30,8 @@ import {
 import { defaultFilter, matchesFilter, type BoardFilter } from "./lib/filters";
 import { NotesView } from "./components/notes/NotesView";
 import { ProjectNotesSetup } from "./components/notes/NotesSetup";
-import { Vaults } from "./components/notes/Vaults";
+import { Vaults, type VaultView } from "./components/notes/Vaults";
+import { Segmented } from "./components/Segmented";
 import { CategoryManager } from "./components/CategoryManager";
 import { Topbar, type Crumb, type TopbarGoal } from "./components/Topbar";
 import { Startup } from "./components/Startup";
@@ -147,6 +148,20 @@ function revealBoardPreview(goalId: string) {
   return frame !== null;
 }
 
+function slideTabs(forward: boolean, open: () => void) {
+  if (
+    typeof document.startViewTransition !== "function" ||
+    matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    open();
+    return;
+  }
+  startTransition(() => {
+    addTransitionType(forward ? "tab-slide-forward" : "tab-slide-back");
+    open();
+  });
+}
+
 export function App() {
   const { toast, notify, dismiss, hold, release } = useToast();
   const updater = useAppUpdater();
@@ -250,6 +265,11 @@ export function App() {
   );
   const [archiveView, setArchiveView] =
     useState<ArchiveView>(defaultArchiveView);
+  const [vaultView, setVaultView] = useState<VaultView>("notes");
+  useEffect(
+    () => setVaultView("notes"),
+    [destination.kind, data?.databasePath],
+  );
   const [stageTool, setStageTool] = useState<StageTool | null>(null);
   const [taskStatusMenu, setTaskStatusMenu] = useState<MenuRequest | null>(
     null,
@@ -468,24 +488,17 @@ export function App() {
   }
   function slideProjectTab(next: ProjectMode) {
     if (!project || next === mode) return;
-    const open = () => {
-      if (reading) setDiffTitle(null);
-      go({ destination, mode: next });
-    };
-    if (
-      typeof document.startViewTransition !== "function" ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches
-    ) {
-      open();
-      return;
-    }
     const forward =
       projectPages.findIndex((page) => page.mode === next) >
       projectPages.findIndex((page) => page.mode === mode);
-    startTransition(() => {
-      addTransitionType(forward ? "tab-slide-forward" : "tab-slide-back");
-      open();
+    slideTabs(forward, () => {
+      if (reading) setDiffTitle(null);
+      go({ destination, mode: next });
     });
+  }
+  function slideVaultTab(next: VaultView) {
+    if (next !== vaultView)
+      slideTabs(next === "folders", () => setVaultView(next));
   }
   function startTabDrag(event: PointerEvent<HTMLDivElement>) {
     if (
@@ -1220,10 +1233,29 @@ export function App() {
                   <ProjectPages value={mode} onChange={slideProjectTab} />
                 </ViewTransition>
               )}
+              {destination.kind === "notes" && (
+                <ViewTransition
+                  default="none"
+                  enter="topbar-controls-in"
+                  exit="topbar-controls-out"
+                >
+                  <Segmented
+                    className="project-page-tabs"
+                    size="small"
+                    label={t("Vault view")}
+                    value={vaultView}
+                    onChange={slideVaultTab}
+                    options={[
+                      { value: "notes", label: t("Notes") },
+                      { value: "folders", label: t("Folders") },
+                    ]}
+                  />
+                </ViewTransition>
+              )}
               <div className="topbar-notices" ref={setNoticeHost}>
                 {connectionMessage && (
                   <ConnectionNotice
-                    centered={!project}
+                    centered={!project && destination.kind !== "notes"}
                     message={connectionMessage}
                     onRefresh={refresh}
                   />
@@ -1574,7 +1606,11 @@ export function App() {
                       tasks={data.tasks}
                       documents={data.documents}
                       revision={revision}
+                      view={vaultView}
+                      onView={slideVaultTab}
                       onOpen={openNote}
+                      onChanged={() => void refresh()}
+                      notify={notify}
                     />
                   ) : destination.kind === "preferences" ? (
                     <Preferences

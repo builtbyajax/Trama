@@ -17,7 +17,6 @@ button:is(
   .filter-pick-button,
   .flow-editor-add,
   .workspace-target,
-  .vault-choose,
   .note-task,
   .note-tab-name,
   .recap-chip,
@@ -28,7 +27,6 @@ button:is(
 .segmented button,
 .segmented.small button,
 .note-tools .segmented button,
-.vaults-tools .segmented.round button,
 .topbar .segmented.project-page-tabs button,
 .sidebar-notes .notes-foot .button {
   padding-block-end: calc(2 * var(--button-label-rise));
@@ -126,7 +124,6 @@ button:is(
     .filter-pick-button,
     .flow-editor-add,
     .workspace-target,
-    .vault-choose,
     .note-task,
     .note-tab-name,
     .note-archive-index-action,
