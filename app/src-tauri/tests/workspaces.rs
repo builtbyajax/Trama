@@ -57,11 +57,15 @@ fn creating_puts_each_workspace_in_its_own_folder_and_renaming_moves_nothing() {
         .unwrap()
         .map(|e| e.unwrap().path())
         .collect();
-    let edited = r.edit(&a, "Renamed", Some(4), Some(" star ")).unwrap();
+    assert_eq!(
+        r.edit(&a, "Renamed", Some(4), Some("star")).unwrap_err(),
+        "Invalid workspace icon."
+    );
+    let edited = r.edit(&a, "Renamed", Some(4), Some(" compass ")).unwrap();
     let alpha = edited.workspaces.iter().find(|w| w.path == a).unwrap();
     assert_eq!(
         (&alpha.name, alpha.color, alpha.icon.as_deref()),
-        (&"Renamed".to_string(), Some(4), Some("star"))
+        (&"Renamed".to_string(), Some(4), Some("compass"))
     );
     let after: Vec<_> = fs::read_dir(home.join("Workspaces"))
         .unwrap()
@@ -83,7 +87,7 @@ fn creating_puts_each_workspace_in_its_own_folder_and_renaming_moves_nothing() {
 fn reopening_a_workspace_file_asks_for_its_name_and_keeps_its_look() {
     let dir = tempfile::tempdir().unwrap();
     let r = registry(&dir.path().join("home"));
-    let a = r.create("Alpha", Some(3), Some("star")).unwrap().active;
+    let a = r.create("Alpha", Some(3), Some("compass")).unwrap().active;
     r.remove(&a).unwrap();
     // Every workspace file is `workspace.sqlite`, so the file can't name it.
     assert_eq!(r.open(&a, None).unwrap_err(), "The workspace needs a name.");
@@ -94,7 +98,7 @@ fn reopening_a_workspace_file_asks_for_its_name_and_keeps_its_look() {
     assert_eq!(opened.active, a);
     assert_eq!(
         (again.name.as_str(), again.color, again.icon.as_deref()),
-        ("Again", Some(3), Some("star"))
+        ("Again", Some(3), Some("compass"))
     );
     // Once listed, it keeps its name.
     let reopened = r.open(&a, None).unwrap();
@@ -337,7 +341,7 @@ fn opening_existing_workspaces_migrates_once_and_switching_preserves_the_list() 
         Store::open(&historical).unwrap().tasks(None).unwrap()[0].title,
         "Migrated task"
     );
-    r.edit(text(&historical), "Edited", Some(1), Some("star"))
+    r.edit(text(&historical), "Edited", Some(1), Some("compass"))
         .unwrap();
     let cleared = r.edit(text(&historical), "Edited", None, None).unwrap();
     let item = cleared
