@@ -279,6 +279,9 @@ export function Vaults({
   const currentPage = Math.min(page, lastPage);
   const firstRow = currentPage * pageSize;
   const notesOnPage = Math.min(pageSize, rows.length - firstRow);
+  const visibleRows = searching
+    ? []
+    : rows.slice(firstRow, firstRow + pageSize);
   const visiblePages =
     lastPage < 5
       ? Array.from({ length: lastPage + 1 }, (_, index) => index)
@@ -454,94 +457,91 @@ export function Vaults({
                     {t("Edited")}
                   </span>
                 </div>
-                {!searching &&
-                  rows.slice(firstRow, firstRow + pageSize).map((row) => {
-                    const attached = tasksOf(row.project.id, row.path);
-                    const first = attached[0];
-                    const folder = folderOf(row.path);
-                    return (
-                      <button
-                        key={`${row.project.id}:${row.path}`}
-                        type="button"
-                        role="row"
-                        className="vault-tr"
-                        onClick={() =>
-                          onOpen(
-                            row.project.id,
-                            row.path,
-                            row.excerpt ? query.trim() : undefined,
-                          )
-                        }
-                      >
-                        <span role="cell" className="vault-note-name">
-                          <Icon name="file" size={14} />
-                          <span className="vault-note-lines">
-                            <span className="vault-note-title">
-                              <span className="truncate">
-                                <Highlight
-                                  text={noteName(row.path)}
-                                  query={query}
-                                />
-                              </span>
-                              {row.excerpt && (
-                                <span className="vault-excerpt truncate">
-                                  <Highlight text={row.excerpt} query={query} />
-                                </span>
-                              )}
+                {visibleRows.map((row) => {
+                  const attached = tasksOf(row.project.id, row.path);
+                  const first = attached[0];
+                  const folder = folderOf(row.path);
+                  return (
+                    <button
+                      key={`${row.project.id}:${row.path}`}
+                      type="button"
+                      role="row"
+                      className="vault-tr"
+                      onClick={() =>
+                        onOpen(
+                          row.project.id,
+                          row.path,
+                          row.excerpt ? query.trim() : undefined,
+                        )
+                      }
+                    >
+                      <span role="cell" className="vault-note-name">
+                        <Icon name="file" size={14} />
+                        <span className="vault-note-lines">
+                          <span className="vault-note-title">
+                            <span className="truncate">
+                              <Highlight
+                                text={noteName(row.path)}
+                                query={query}
+                              />
                             </span>
-                            <span
-                              className="vault-note-location"
-                              title={
-                                folder
-                                  ? `${row.project.name} / ${folder}`
-                                  : row.project.name
-                              }
-                            >
-                              <span className="truncate">
-                                {row.project.name}
+                            {row.excerpt && (
+                              <span className="vault-excerpt truncate">
+                                <Highlight text={row.excerpt} query={query} />
                               </span>
-                              {folder && (
-                                <span className="vault-note-folder truncate">{` / ${folder}`}</span>
-                              )}
-                            </span>
+                            )}
+                          </span>
+                          <span
+                            className="vault-note-location"
+                            title={
+                              folder
+                                ? `${row.project.name} / ${folder}`
+                                : row.project.name
+                            }
+                          >
+                            <span className="truncate">{row.project.name}</span>
+                            {folder && (
+                              <span className="vault-note-folder truncate">{` / ${folder}`}</span>
+                            )}
                           </span>
                         </span>
-                        <span role="cell" className="vault-tasks">
-                          {first ? (
-                            <>
-                              <span className="vault-task">
-                                <StatusIcon status={first.status} size={13} />
-                                <span className="truncate">{first.title}</span>
+                      </span>
+                      <span role="cell" className="vault-tasks">
+                        {first ? (
+                          <>
+                            <span className="vault-task">
+                              <StatusIcon status={first.status} size={13} />
+                              <span className="truncate">{first.title}</span>
+                            </span>
+                            {attached.length > 1 && (
+                              <span
+                                className="vault-more"
+                                data-tooltip={attached
+                                  .slice(1)
+                                  .map((task) => task.title)
+                                  .join("\n")}
+                              >
+                                +{attached.length - 1}
                               </span>
-                              {attached.length > 1 && (
-                                <span
-                                  className="vault-more"
-                                  data-tooltip={attached
-                                    .slice(1)
-                                    .map((task) => task.title)
-                                    .join("\n")}
-                                >
-                                  +{attached.length - 1}
-                                </span>
-                              )}
-                            </>
-                          ) : (
-                            <span className="vault-none">–</span>
-                          )}
-                        </span>
-                        <span role="cell" className="vault-project">
-                          <ProjectMark project={row.project} />
-                          <span className="truncate">{row.project.name}</span>
-                        </span>
-                        <span role="cell" className="vault-folder truncate">
-                          {folder || "–"}
-                        </span>
-                        <span role="cell" className="vault-edited end">
-                          {ago(row.modified)}
-                        </span>
-                      </button>
-                    );
-                  })}
+                            )}
+                          </>
+                        ) : (
+                          <span className="vault-none">–</span>
+                        )}
+                      </span>
+                      <span role="cell" className="vault-project">
+                        <ProjectMark project={row.project} />
+                        <span className="truncate">{row.project.name}</span>
+                      </span>
+                      <span role="cell" className="vault-folder truncate">
+                        {folder || "–"}
+                      </span>
+                      <span role="cell" className="vault-edited end">
+                        {ago(row.modified)}
+                      </span>
+                    </button>
+                  );
+                })}
                 {!searching && lastPage > 0 && (
                   <div className="vault-pages">
                     <span className="vault-page-range" role="status">

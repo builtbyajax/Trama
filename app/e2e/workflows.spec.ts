@@ -458,7 +458,7 @@ test("empty workspace guidance and compact notes keep their context", async ({
     await expect(
       vaultStatus.getByRole("status", { name: "Reading the folder…" }),
     ).toBeVisible();
-    await expect(page.locator(".vault-loading-row")).toHaveCount(4);
+    await expect(page.locator(".vault-loading-row")).toHaveCount(6);
     await expect(notesTable).toHaveCSS("border-width", "0px");
   } finally {
     releaseRead();

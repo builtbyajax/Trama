@@ -72,6 +72,34 @@
 .skeleton-rows {
   display: grid;
 }
+.search-skeleton {
+  display: grid;
+  gap: inherit;
+}
+.search-skeleton > :nth-last-child(3) {
+  opacity: 0.72;
+}
+.search-skeleton > :nth-last-child(2) {
+  opacity: 0.46;
+}
+.search-skeleton > :last-child {
+  opacity: 0.23;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .search-skeleton {
+    animation: fade-in 100ms ease-out both;
+  }
+  .archive-results[data-search-fading],
+  .vaults-page[data-search-fading]
+    :is(.results-empty, .vault-table > :not(.head)) {
+    animation: search-results-fade-out 100ms ease-out both;
+  }
+}
+@keyframes search-results-fade-out {
+  to {
+    opacity: 0;
+  }
+}
 .skeleton-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) 22px;
