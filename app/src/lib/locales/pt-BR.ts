@@ -893,6 +893,10 @@ export const ptBR = {
   Message: "Mensagem",
   "No results.": "Nenhum resultado.",
   "Clear search": "Limpar busca",
+  "No tasks found": "Nenhuma tarefa encontrada",
+  "No notes found": "Nenhuma nota encontrada",
+  "Try a shorter or different search term.":
+    "Tente um termo mais curto ou diferente.",
   "Recently opened": "Abertos recentemente",
   "Search workspace": "Buscar no espaço de trabalho",
   "Search projects, goals, tasks, notes…":

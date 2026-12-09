@@ -285,6 +285,15 @@ kbd {
 .select.open {
   background: var(--control-active);
 }
+.select.filter-select {
+  padding: 0 10px 0 13px;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  transition-property: background-color, box-shadow, color;
+}
+.select.filter-select:is(.open, .on) {
+  color: var(--ink);
+}
 .select .select-value {
   flex: 1;
   min-width: 0;
@@ -658,6 +667,44 @@ textarea::placeholder {
 }
 .input-row input {
   flex: 1;
+}
+.clearable-search {
+  --search-height: var(--h-field);
+  position: relative;
+}
+.clearable-search > input {
+  display: block;
+  height: var(--search-height);
+  padding-right: 38px;
+}
+.clearable-search > input::-webkit-search-cancel-button {
+  display: none;
+}
+.clearable-search > .search-clear {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: calc((var(--search-height) - var(--h-sm)) / 2);
+  transform: translateY(-50%);
+  width: var(--h-sm);
+  height: var(--h-sm);
+}
+.page-filter-bar,
+.page-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.page-filter-actions {
+  justify-content: flex-end;
+  margin-inline-start: auto;
+  min-inline-size: 0;
+}
+.page-filter-bar > .clearable-search {
+  --search-height: var(--h-md);
+}
+.page-filter-actions :is(.chip-button, .segmented.small, .select) {
+  height: var(--h-md);
 }
 .path-input {
   font-family: var(--mono);

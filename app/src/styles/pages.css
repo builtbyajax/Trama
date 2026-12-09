@@ -25,6 +25,39 @@
 .page-inner > .empty-state {
   margin-top: 12vh;
 }
+:is(.page-inner, .archive-results) > .results-empty {
+  justify-content: center;
+  min-block-size: 168px;
+  margin-top: 0;
+}
+:is(.archive-page, .vaults-page) > .page-inner:has(
+  > .empty-state,
+  > :is(.archive-results, .vault-folders) > .empty-state
+) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr;
+  min-block-size: 100%;
+}
+:is(.archive-page, .vaults-page) > .page-inner:has(
+  > .page-filter-bar + .empty-state,
+  > .page-filter-bar + .archive-results > .empty-state
+) {
+  grid-template-rows: auto 1fr;
+}
+:is(.archive-page, .vaults-page) :is(.archive-results, .vault-folders):has(> .empty-state) {
+  display: grid;
+}
+:is(.archive-page, .vaults-page) :is(.page-inner, .archive-results, .vault-folders) > .empty-state {
+  place-self: center;
+  margin: 0;
+}
+.results-empty-message {
+  display: grid;
+  gap: var(--sp-1);
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
 
 /* ───── page headings ───── */
 .page-hero {

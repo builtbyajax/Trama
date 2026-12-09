@@ -840,7 +840,7 @@ html:is(
   align-items: center;
   gap: 6px;
   max-width: 220px;
-  height: 26px;
+  height: var(--h-chip);
   padding: 0 10px;
   border: 0;
   border-radius: 999px;

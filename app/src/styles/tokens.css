@@ -87,6 +87,7 @@
 
   /* Control heights: small (inline/column), regular (toolbar/buttons), field (forms) */
   --h-sm: 24px;
+  --h-chip: 26px;
   --h-md: 30px;
   --h-field: 32px;
 
