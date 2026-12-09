@@ -10,9 +10,117 @@
       href="/src/assets/brand/trama-aberta-32.svg"
     />
     <title>Trama</title>
+    <style>
+      /* Keep the first paint the same color as the native window and app shell. */
+      html {
+        background: #0a0a0b;
+      }
+      #startup-mark {
+        position: fixed;
+        inset: 0;
+        margin: auto;
+        width: 68px;
+        height: 68px;
+        pointer-events: none;
+      }
+      #root:not(:empty):not(:has(.startup-loading)) + #startup-mark {
+        display: none;
+      }
+      #startup-mark > span {
+        position: absolute;
+        left: var(--x);
+        top: var(--y);
+        width: var(--width);
+        height: var(--height);
+        border-radius: 999px;
+        background: var(--agent, #a493ff);
+        transform-origin: var(--origin);
+        animation: startup-thread 1920ms var(--delay) infinite both;
+      }
+      #startup-mark > :nth-child(even) {
+        background: var(--accent, #8db8ff);
+      }
+      #startup-mark > :nth-child(1) {
+        --x: 17.1875%;
+        --y: 57.03125%;
+        --width: 65.625%;
+        --height: 9.375%;
+        --origin: left;
+        --start: scaleX(0);
+        --delay: -120ms;
+      }
+      #startup-mark > :nth-child(2) {
+        --x: 33.59375%;
+        --y: 17.1875%;
+        --width: 9.375%;
+        --height: 65.625%;
+        --origin: bottom;
+        --start: scaleY(0);
+        --delay: 360ms;
+      }
+      #startup-mark > :nth-child(3) {
+        --x: 17.1875%;
+        --y: 33.59375%;
+        --width: 65.625%;
+        --height: 9.375%;
+        --origin: right;
+        --start: scaleX(0);
+        --delay: 840ms;
+      }
+      #startup-mark > :nth-child(4) {
+        --x: 57.03125%;
+        --y: 17.1875%;
+        --width: 9.375%;
+        --height: 65.625%;
+        --origin: top;
+        --start: scaleY(0);
+        --delay: 1320ms;
+      }
+      @keyframes startup-thread {
+        0% {
+          transform: var(--start);
+        }
+        23%,
+        100% {
+          transform: none;
+        }
+        0%,
+        50% {
+          opacity: 1;
+        }
+        75%,
+        100% {
+          opacity: 0;
+        }
+        0%,
+        23% {
+          z-index: 4;
+        }
+        25%,
+        48% {
+          z-index: 3;
+        }
+        50%,
+        73% {
+          z-index: 2;
+        }
+        75%,
+        100% {
+          z-index: 1;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #startup-mark > span {
+          animation: none;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="startup-mark" aria-hidden="true">
+      <span></span><span></span><span></span><span></span>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

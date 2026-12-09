@@ -139,11 +139,28 @@ test("startup recovers from a failed read and History reserves its layout while 
               : [];
     await route.fulfill({ json: { result } });
   });
-  await page.goto("/");
+  let loadApp!: () => void;
+  const appGate = new Promise<void>((resolve) => {
+    loadApp = resolve;
+  });
+  await page.route("**/src/main.tsx", async (route) => {
+    await appGate;
+    await route.continue();
+  });
+  await page.goto("/", { waitUntil: "commit" });
+  const startupMark = page.locator("#startup-mark");
   try {
-    await expect(page.locator(".startup-mark rect")).toHaveCount(4);
-    await expect(page.locator(".startup-mark")).toHaveCSS("opacity", "1");
+    await expect(page.locator("#root")).toBeEmpty();
+    await expect(startupMark).toBeVisible();
+    await expect(page.locator("html")).toHaveCSS(
+      "background-color",
+      "rgb(10, 10, 11)",
+    );
+    loadApp();
+    await expect(page.locator(".startup-loading")).toHaveCount(1);
+    await expect(startupMark).toBeVisible();
   } finally {
+    loadApp();
     release();
   }
   await expect(
@@ -159,7 +176,7 @@ test("startup recovers from a failed read and History reserves its layout while 
   await expect(
     page.getByRole("button", { name: "Recovered project", exact: true }),
   ).toHaveAttribute("aria-current", "page");
-  await expect(page.locator(".startup-mark")).toHaveCount(0);
+  await expect(startupMark).toBeHidden();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.getByRole("radio", { name: "History", exact: true }).click();
   try {

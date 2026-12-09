@@ -6,10 +6,6 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.startup-mark {
-  opacity: 0;
-  animation: loading-visible 0s var(--startup-wait) forwards;
-}
 @keyframes loading-visible {
   to {
     opacity: 1;
