@@ -268,6 +268,7 @@ export interface GitBranch {
   upstream: string | null;
   aheadOfMain: number | null;
   behindMain: number | null;
+  mergedIntoMain?: boolean;
 }
 export interface WorkingChange {
   path: string;

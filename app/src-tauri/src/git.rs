@@ -25,6 +25,8 @@ pub struct Branch {
     pub upstream: Option<String>,
     pub ahead_of_main: Option<i64>,
     pub behind_main: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub merged_into_main: Option<bool>,
 }
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -89,6 +91,14 @@ pub fn run_git(path: &Path, args: &[&str]) -> Result<String> {
     Ok(String::from_utf8_lossy(&out.stdout).into())
 }
 pub fn snapshot(path: &Path, limit: usize) -> Result<GitSnapshot> {
+    read_snapshot(path, limit, true)
+}
+
+pub(crate) fn history(path: &Path, limit: usize) -> Result<GitSnapshot> {
+    read_snapshot(path, limit, false)
+}
+
+fn read_snapshot(path: &Path, limit: usize, count_divergence: bool) -> Result<GitSnapshot> {
     let root = run_git(path, &["rev-parse", "--show-toplevel"])?
         .trim()
         .to_string();
@@ -115,6 +125,7 @@ pub fn snapshot(path: &Path, limit: usize) -> Result<GitSnapshot> {
             upstream: nonempty(fields[2]),
             ahead_of_main: None,
             behind_main: None,
+            merged_into_main: None,
         });
     }
     let main_branch = branches
@@ -123,16 +134,34 @@ pub fn snapshot(path: &Path, limit: usize) -> Result<GitSnapshot> {
         .or_else(|| branches.iter().find(|b| b.name == "master"))
         .map(|b| b.name.clone());
     if let Some(main) = &main_branch {
-        for branch in &mut branches {
-            if &branch.name != main {
-                let relation = format!("{main}...{}", branch.name);
-                let counts = run_git(path, &["rev-list", "--left-right", "--count", &relation])?;
-                let counts: Vec<&str> = counts.split_whitespace().collect();
-                if counts.len() != 2 {
-                    return Err("Invalid branch relation.".into());
+        if !count_divergence {
+            let merged = run_git(
+                path,
+                &[
+                    "for-each-ref",
+                    "--merged",
+                    &format!("refs/heads/{main}"),
+                    "--format=%(refname:short)",
+                    "refs/heads",
+                ],
+            )?;
+            let merged: std::collections::HashSet<_> = merged.lines().collect();
+            for branch in &mut branches {
+                branch.merged_into_main = Some(merged.contains(branch.name.as_str()));
+            }
+        } else {
+            for branch in &mut branches {
+                if &branch.name != main {
+                    let relation = format!("{main}...{}", branch.name);
+                    let counts =
+                        run_git(path, &["rev-list", "--left-right", "--count", &relation])?;
+                    let counts: Vec<&str> = counts.split_whitespace().collect();
+                    if counts.len() != 2 {
+                        return Err("Invalid branch relation.".into());
+                    }
+                    branch.behind_main = counts[0].parse().ok();
+                    branch.ahead_of_main = counts[1].parse().ok();
                 }
-                branch.behind_main = counts[0].parse().ok();
-                branch.ahead_of_main = counts[1].parse().ok();
             }
         }
     }

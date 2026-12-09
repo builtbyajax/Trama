@@ -174,13 +174,14 @@ export function buildFronts(
     const known = Boolean(head && byId.has(head));
     const info = branch ? data.branches.find((b) => b.name === branch) : null;
     const inMain =
-      info && info.aheadOfMain !== null
+      info?.mergedIntoMain ??
+      (info && info.aheadOfMain !== null
         ? info.aheadOfMain === 0
         : known
           ? mainSet.has(head!)
           : branch === main && Boolean(info)
             ? true
-            : null;
+            : null);
     const inIntegration =
       integration === main ? inMain : known ? integrationSet.has(head!) : null;
     return { inMain, inIntegration };

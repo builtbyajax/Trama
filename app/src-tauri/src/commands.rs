@@ -321,7 +321,7 @@ pub fn execute(command: &str, args: Value) -> store::Result<Value> {
         "search_tasks" => encoded(store.search(text(&args, "query")?)),
         "search_workspace" => encoded(store.search_workspace(text(&args, "query")?)),
         "list_branches" => encoded(git::local_branches(&path()?)),
-        "git_snapshot" => encoded(git::snapshot(&path()?, 100)),
+        "git_snapshot" => encoded(git::history(&path()?, 100)),
         "git_commit_details" => encoded(git::commit_details(&path()?, text(&args, "commitId")?)),
         "git_working_diff" => encoded(git::working_diff(&path()?)),
         "git_range_diff" => encoded(git::range_diff(
