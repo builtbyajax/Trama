@@ -76,6 +76,8 @@ function UpdaterPreferences() {
         onNavigationGestures={() => {}}
         cardFields={defaultCardFields}
         onCardFields={() => {}}
+        boardColumnWidth="standard"
+        onBoardColumnWidth={() => {}}
         data={data}
         workspaces={null}
         onEditWorkspace={vi.fn()}

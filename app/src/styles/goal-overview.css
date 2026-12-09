@@ -12,19 +12,40 @@ html:active-view-transition-type(goal-overview)::view-transition-new(root) {
   animation: none;
 }
 .goal-thumbnail-grid {
+  /* Keep the column count tied to the window. The sidebar can change the available
+     width mid-slide without sending thumbnails to another row. */
+  --goal-grid-columns: 1;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(var(--goal-grid-columns), minmax(0, 1fr));
   gap: 44px 32px;
   margin-bottom: 32px;
 }
-.goal-thumbnail-grid.compact {
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+@media (min-width: 1150px) {
+  .goal-thumbnail-grid {
+    --goal-grid-columns: 2;
+  }
+}
+@media (min-width: 1540px) {
+  .goal-thumbnail-grid {
+    --goal-grid-columns: 3;
+  }
+}
+@media (min-width: 1930px) {
+  .goal-thumbnail-grid {
+    --goal-grid-columns: 4;
+  }
+}
+@media (min-width: 2320px) {
+  .goal-thumbnail-grid {
+    --goal-grid-columns: 5;
+  }
 }
 .goal-thumbnail-grid.loose {
   margin-top: var(--sp-6);
 }
 .goal-thumbnail {
   --goal-progress-offset: 2px;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: calc(var(--sp-2) - var(--goal-progress-offset));
@@ -95,19 +116,11 @@ html:active-view-transition-type(goal-overview)::view-transition-new(root) {
 .goal-thumbnail-frame {
   position: relative;
   display: block;
+  flex: none;
   margin-block-start: auto;
-  width: 100%;
   overflow: hidden;
-  border: 1px solid var(--line-subtle);
   border-radius: 14px;
   background: var(--bg-canvas);
-  transition: border-color var(--project-hover-duration) ease;
-}
-.goal-thumbnail:hover .goal-thumbnail-frame {
-  border-color: var(--line-strong);
-}
-.goal-thumbnail.current .goal-thumbnail-frame {
-  box-shadow: 0 0 0 1px var(--accent-line);
 }
 .goal-preview-content {
   position: absolute;
@@ -121,8 +134,7 @@ html:active-view-transition-type(goal-overview)::view-transition-new(root) {
   overflow: hidden;
 }
 .goal-preview-content .board {
-  gap: 6px;
-  padding: 8px;
+  padding-block-start: 8px;
   overflow: hidden;
 }
 .goal-preview-content .board > .column {
@@ -139,10 +151,4 @@ html:active-view-transition-type(goal-overview)::view-transition-new(root) {
 .goal-preview-content .board-list {
   padding: 8px 12px;
   overflow: hidden;
-}
-@media (max-width: 650px) {
-  .goal-thumbnail-grid,
-  .goal-thumbnail-grid.compact {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }

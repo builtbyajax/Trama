@@ -109,8 +109,6 @@ export const projectShortcut = (index: number): Key[] | undefined =>
 
 export interface ShortcutGroup {
   title: string;
-  /** In the sheet's second column; the rest stack in the first. */
-  second?: boolean;
   items: { label: string; keys: Key[][] }[];
 }
 
@@ -130,7 +128,6 @@ export const shortcutGroups: ShortcutGroup[] = [
   },
   {
     title: t("Navigation"),
-    second: true,
     items: [
       { label: t("Overview"), keys: [shortcuts.overview] },
       { label: t("Archive"), keys: [shortcuts.archive] },
@@ -188,7 +185,6 @@ export const shortcutGroups: ShortcutGroup[] = [
   },
   {
     title: t("Git and changes"),
-    second: true,
     items: [
       { label: t("Step through commits"), keys: [["up"], ["down"]] },
       { label: t("Open the commit's changes"), keys: [["enter"]] },

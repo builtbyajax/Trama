@@ -28,6 +28,10 @@ export function useNavigation(leave: () => boolean, arrived: () => void) {
   });
   function replace(target: Place, animate = false) {
     if (samePlace(target, place)) return;
+    // Preferences uses its own sidebar. A shared snapshot scales the old page to fit it.
+    const changingPreferencesLayout =
+      (place.destination.kind === "preferences") !==
+      (target.destination.kind === "preferences");
     const switchingProjects =
       place.destination.kind === "project" &&
       target.destination.kind === "project" &&
@@ -42,7 +46,9 @@ export function useNavigation(leave: () => boolean, arrived: () => void) {
     ) {
       startTransition(() => {
         addTransitionType(
-          animate || switchingProjects ? "page-switch" : "topbar-switch",
+          !changingPreferencesLayout && (animate || switchingProjects)
+            ? "page-switch"
+            : "topbar-switch",
         );
         setPlace(target);
       });

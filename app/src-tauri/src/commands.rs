@@ -354,12 +354,18 @@ fn choose_directory(_: &str, _: Option<&str>) -> store::Result<Option<String>> {
     Err("The browser's folder picker is unavailable on this platform.".into())
 }
 
-/// The browser preview's stand-in for the app's file dialog: a database file from Finder.
-#[cfg(feature = "dev-bridge")]
+/// The development bridge opens the native workspace file picker for the browser preview.
+#[cfg(all(feature = "dev-bridge", windows))]
 fn choose_file(title: &str) -> store::Result<Option<String>> {
-    if !cfg!(target_os = "macos") {
-        return Err("The browser's file picker only exists on macOS.".into());
-    }
+    Ok(rfd::FileDialog::new()
+        .set_title(title)
+        .add_filter("Trama", &["sqlite", "db"])
+        .pick_file()
+        .map(|path| path.to_string_lossy().into_owned()))
+}
+
+#[cfg(all(feature = "dev-bridge", target_os = "macos"))]
+fn choose_file(title: &str) -> store::Result<Option<String>> {
     let script = format!(
         "POSIX path of (choose file with prompt \"{}\" of type {{\"sqlite\", \"db\"}})",
         title.replace('\\', "\\\\").replace('"', "\\\"")
@@ -370,6 +376,11 @@ fn choose_file(title: &str) -> store::Result<Option<String>> {
         .map_err(|e| e.to_string())?;
     let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
     Ok((output.status.success() && !path.is_empty()).then_some(path))
+}
+
+#[cfg(all(feature = "dev-bridge", not(any(windows, target_os = "macos"))))]
+fn choose_file(_: &str) -> store::Result<Option<String>> {
+    Err("The browser's file picker is unavailable on this platform.".into())
 }
 
 #[cfg(test)]

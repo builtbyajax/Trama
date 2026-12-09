@@ -8,14 +8,19 @@
   background: var(--bg-window);
 }
 .window-body {
+  --sidebar-slide-duration: 220ms;
   flex: 1;
   min-height: 0;
   display: flex;
   padding: 0 var(--island-gap) var(--island-gap) 0;
 }
 
-.window-body.sidebar-hidden {
-  padding-left: var(--island-gap);
+/* Inset only the content so the preview and the docked sidebar share the same edge. */
+.window-body > .island {
+  transition: margin-left var(--sidebar-slide-duration) var(--ease);
+}
+.window-body.sidebar-hidden > .island {
+  margin-left: var(--island-gap);
 }
 
 /* ───── top bar ───── */
@@ -47,6 +52,9 @@
 .topbar:has(.window-controls) {
   padding-right: 0;
 }
+.topbar-actions:has(> .window-controls) {
+  align-self: stretch;
+}
 .window-controls {
   display: flex;
   align-self: flex-start;
@@ -56,20 +64,13 @@
   visibility: hidden;
 }
 .window-controls button {
-  position: relative;
+  display: grid;
+  place-items: center;
   width: 46px;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--ink-2);
-}
-/* The caption is centered in the top bar. Include the gap above each button. */
-.window-controls button::before {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  bottom: 100%;
-  height: calc((var(--topbar-h) - var(--caption-controls-h)) / 2);
-  background: inherit;
 }
 .window-controls button:hover {
   background: var(--hover);
@@ -207,12 +208,31 @@ button.crumb:hover {
 .sidebar {
   --sidebar-inset: 10px;
   position: relative;
+  z-index: 20;
   flex: none;
-  width: var(--sidebar-w);
+  width: var(--sidebar-size, var(--sidebar-w));
   display: flex;
   flex-direction: column;
   min-height: 0;
   padding: 4px var(--sidebar-inset);
+  background: var(--bg-window);
+  transition:
+    margin-right var(--sidebar-slide-duration) var(--ease),
+    transform var(--sidebar-slide-duration) var(--ease),
+    box-shadow var(--sidebar-slide-duration) var(--ease);
+}
+.sidebar.is-collapsed {
+  margin-right: calc(-1 * var(--sidebar-size));
+  transform: translateX(-100%);
+}
+.sidebar.is-preview {
+  transform: translateX(0);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+@media (prefers-reduced-motion: reduce) {
+  .window-body {
+    --sidebar-slide-duration: 0ms;
+  }
 }
 /* The grip on the sidebar's right edge, over the island's own edge: it draws no line of its own,
    only the resize cursor shows it. It only exists while the sidebar is expanded. */
@@ -654,6 +674,20 @@ html:active-view-transition-type(page-switch)::view-transition-new(root) {
   mix-blend-mode: normal;
   animation: none;
 }
+/* The same overlay stays above the page while the content behind it crossfades. */
+html:active-view-transition-type(page-switch) .sidebar.is-preview {
+  view-transition-name: sidebar-preview;
+}
+::view-transition-group(sidebar-preview) {
+  z-index: 2;
+  animation: none;
+}
+::view-transition-old(sidebar-preview) {
+  display: none;
+}
+::view-transition-new(sidebar-preview) {
+  animation: none;
+}
 @keyframes page-switch-away {
   to {
     opacity: 0;
@@ -875,7 +909,7 @@ html:is(
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px 20px 12px var(--page-x);
+  padding: 14px var(--page-x) 12px;
 }
 /* One line of chips; those that do not fit fold into a "+N" list (see CategoryChips). */
 .chips {
@@ -1657,10 +1691,20 @@ html:is(
   pointer-events: none;
 }
 .connection-symbol {
-  display: inline-flex;
+  display: grid;
+  place-items: center;
   animation: connection-symbol-in 250ms ease-out;
 }
+/* The wider base of these paths pulls their visual center down. */
+.connection-indicator[data-tone="warning"] .connection-symbol > .icon {
+  translate: 0 -0.75px;
+}
+.connection-indicator:is([data-tone="info"], [data-tone="success"])
+  .connection-symbol > .icon {
+  translate: 0 -0.5px;
+}
 .connection-indicator[data-tone="progress"] .icon {
+  transform-origin: center;
   animation: connection-spin 1s linear infinite;
 }
 .connection-message {

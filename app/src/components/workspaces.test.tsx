@@ -317,6 +317,8 @@ function General({
       onNavigationGestures={() => {}}
       cardFields={defaultCardFields}
       onCardFields={() => {}}
+      boardColumnWidth="standard"
+      onBoardColumnWidth={() => {}}
       data={data}
       workspaces={workspaces}
       onEditWorkspace={vi.fn()}

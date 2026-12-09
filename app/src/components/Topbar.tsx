@@ -5,6 +5,7 @@ import {
   useState,
   ViewTransition,
   type KeyboardEvent,
+  type PointerEventHandler,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -60,6 +61,7 @@ export function Topbar({
   goalProject,
   createMenu,
   onToggleSidebar,
+  onSidebarPointerEnter,
   onBack,
   onForward,
   onSearch,
@@ -77,6 +79,7 @@ export function Topbar({
   goalProject?: Project;
   createMenu: MenuEntry[];
   onToggleSidebar?: () => void;
+  onSidebarPointerEnter?: PointerEventHandler<HTMLButtonElement>;
   onBack: () => void;
   onForward: () => void;
   onSearch: () => void;
@@ -105,6 +108,7 @@ export function Topbar({
             type="button"
             className="icon-button window-button sidebar-button"
             onClick={onToggleSidebar}
+            onPointerEnter={onSidebarPointerEnter}
             disabled={!onToggleSidebar}
             aria-label={sidebarLabel}
             aria-pressed={sidebarExpanded}

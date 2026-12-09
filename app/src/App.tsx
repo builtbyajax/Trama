@@ -7,6 +7,7 @@ import {
   addTransitionType,
   startTransition,
   ViewTransition,
+  useCallback,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -30,7 +31,7 @@ import {
   type ProjectMode,
 } from "./components/BoardFilters";
 import { defaultFilter, matchesFilter, type BoardFilter } from "./lib/filters";
-import { NotesView } from "./components/notes/NotesView";
+import { NotesView, type NoteOpenRequest } from "./components/notes/NotesView";
 import { ProjectNotesSetup } from "./components/notes/NotesSetup";
 import { Vaults, type VaultView } from "./components/notes/Vaults";
 import { Segmented } from "./components/Segmented";
@@ -62,6 +63,7 @@ import { ProjectPage } from "./components/ProjectPage";
 import { GoalBoardTransition } from "./components/GoalBoardTransition";
 import { goalStage, overviewGoals, openOverviewGoals } from "./lib/versions";
 import { useStoredState } from "./hooks/useStoredState";
+import { readBoardColumnWidth, type BoardColumnWidth } from "./lib/boardWidth";
 import {
   gestureKeyHeld,
   readNavigationGestures,
@@ -285,6 +287,11 @@ export function App() {
     readCardFields,
     JSON.stringify,
   );
+  const [boardColumnWidth, setBoardColumnWidth] = useStoredState(
+    "trama.boardColumnWidth.v1",
+    readBoardColumnWidth,
+    (width: BoardColumnWidth) => width,
+  );
   const [archiveView, setArchiveView] =
     useState<ArchiveView>(defaultArchiveView);
   const [vaultView, setVaultView] = useState<VaultView>("notes");
@@ -315,12 +322,10 @@ export function App() {
           (w) => w.path !== workspaceLeave?.workspace.path && !w.missing,
         )
       : undefined;
-  const [noteRequest, setNoteRequest] = useState<{
-    path: string;
-    at: number;
-    find?: string;
-    edit?: boolean;
-  } | null>(null);
+  const [noteRequest, setNoteRequest] = useState<NoteOpenRequest | null>(null);
+  const clearNoteRequest = useCallback((request: NoteOpenRequest) => {
+    setNoteRequest((current) => (current === request ? null : current));
+  }, []);
   const project =
     destination.kind === "project"
       ? data?.projects.find((p) => p.id === destination.id)
@@ -370,22 +375,9 @@ export function App() {
   // The title of the diff open over the history; the topbar names it and its Back closes it.
   const [diffTitle, setDiffTitle] = useState<string | null>(null);
   const reading = panel === "git" && diffTitle !== null;
-  const {
-    sidebarExpanded,
-    sidebarWidth,
-    setSidebarWidth,
-    notesTreeHidden,
-    hideNotesTree,
-    historyHidden,
-    hideHistory,
-    diffFilesHidden,
-    hideDiffFiles,
-    toggleSidebar,
-    peek,
-    showPeek,
-    hidePeek,
-    endPeek,
-  } = useSidebarLayout(reading ? "diff" : panel);
+  const { sidebarExpanded, sidebarWidth, setSidebarWidth, toggleSidebar } =
+    useSidebarLayout();
+  // Notes and History swap the sidebar's contents and use the same open state.
   const [unavailableNotesFolder, setUnavailableNotesFolder] = useState<Pick<
     Project,
     "id" | "documentsFolder"
@@ -416,23 +408,114 @@ export function App() {
     !repositoryUnavailable
       ? project
       : null;
-  const sidebarVisible = reading
-    ? false
-    : historyAside
-      ? !historyHidden
-      : notesAside
-        ? !notesTreeHidden
-        : sidebarExpanded;
+  const sidebarVisible = !reading && sidebarExpanded;
   const inPreferences = destination.kind === "preferences";
-  const toggleNav = inPreferences
-    ? undefined
-    : reading
-      ? () => hideDiffFiles(!diffFilesHidden)
-      : historyAside
-        ? () => hideHistory(!historyHidden)
-        : notesAside
-          ? () => hideNotesTree(!notesTreeHidden)
-          : toggleSidebar;
+  const [sidebarPreview, setSidebarPreview] = useState(false);
+  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
+  const pointerOutsidePreview = useRef(false);
+  const canPreviewSidebar = !inPreferences && !reading && !sidebarVisible;
+  const previewingSidebar = canPreviewSidebar && sidebarPreview;
+  useEffect(() => {
+    setSidebarPreview(false);
+  }, [canPreviewSidebar]);
+  useEffect(() => {
+    if (!previewingSidebar) {
+      pointerOutsidePreview.current = false;
+      return;
+    }
+    let timer: number | undefined;
+    const cancelClose = () => {
+      window.clearTimeout(timer);
+      timer = undefined;
+    };
+    const close = () => {
+      cancelClose();
+      setSidebarPreview(false);
+    };
+    const keepOpen = () => {
+      pointerOutsidePreview.current = false;
+      cancelClose();
+    };
+    const closeSoon = () => {
+      pointerOutsidePreview.current = true;
+      if (!workspaceMenuOpen) timer ??= window.setTimeout(close, 180);
+    };
+    const trackPointer = (event: globalThis.PointerEvent) => {
+      if (event.pointerType !== "mouse") return;
+      const target = event.target;
+      if (
+        target instanceof Element &&
+        target.closest(".sidebar, .sidebar-button")
+      ) {
+        keepOpen();
+        return;
+      }
+      // A page transition can retarget pointer events to the document.
+      const sidebar = document
+        .querySelector(".sidebar.is-preview")
+        ?.getBoundingClientRect();
+      if (
+        sidebar &&
+        event.clientX >= sidebar.left &&
+        event.clientX <= sidebar.right &&
+        event.clientY >= sidebar.top &&
+        event.clientY <= sidebar.bottom
+      ) {
+        keepOpen();
+        return;
+      }
+      // The strip under the toggle belongs to the route into the sidebar.
+      const toggle = document
+        .querySelector(".sidebar-button")
+        ?.getBoundingClientRect();
+      const body = document
+        .querySelector(".window-body")
+        ?.getBoundingClientRect();
+      if (
+        toggle &&
+        body &&
+        event.clientX >= body.left &&
+        event.clientX <= toggle.right &&
+        event.clientY >= toggle.bottom &&
+        event.clientY <= body.top
+      )
+        keepOpen();
+      else closeSoon();
+    };
+    const leaveWindow = (event: globalThis.PointerEvent) => {
+      if (
+        !event.relatedTarget &&
+        (event.clientX <= 0 ||
+          event.clientX >= window.innerWidth ||
+          event.clientY <= 0 ||
+          event.clientY >= window.innerHeight)
+      )
+        closeSoon();
+    };
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !workspaceMenuOpen) close();
+    };
+    // The menu can close without another pointer event, including on Escape.
+    if (pointerOutsidePreview.current) closeSoon();
+    window.addEventListener("pointermove", trackPointer);
+    window.addEventListener("pointerover", trackPointer);
+    window.addEventListener("pointerout", leaveWindow);
+    window.addEventListener("blur", close);
+    window.addEventListener("keydown", dismiss);
+    return () => {
+      cancelClose();
+      window.removeEventListener("pointermove", trackPointer);
+      window.removeEventListener("pointerover", trackPointer);
+      window.removeEventListener("pointerout", leaveWindow);
+      window.removeEventListener("blur", close);
+      window.removeEventListener("keydown", dismiss);
+    };
+  }, [previewingSidebar, workspaceMenuOpen]);
+  function showSidebarPreview(event: PointerEvent<HTMLElement>) {
+    if (!canPreviewSidebar || event.pointerType !== "mouse") return;
+    setSidebarPreview(true);
+  }
+  const toggleNav = inPreferences ? undefined : toggleSidebar;
   const [listControlsHost, setListControlsHost] =
     useState<HTMLDivElement | null>(null);
   const [notesHost, setNotesHost] = useState<HTMLDivElement | null>(null);
@@ -660,8 +743,11 @@ export function App() {
     find?: string,
     edit?: boolean,
   ) {
-    go({ destination: { kind: "project", id: projectId }, mode: "notes" });
-    if (path) setNoteRequest({ path, at: Date.now(), find, edit });
+    if (
+      go({ destination: { kind: "project", id: projectId }, mode: "notes" })
+    ) {
+      setNoteRequest(path ? { projectId, path, find, edit } : null);
+    }
   }
   function newTask(status?: TaskStatus) {
     if (!snapshot) return;
@@ -1322,9 +1408,7 @@ export function App() {
         }}
       >
         <Topbar
-          sidebarExpanded={
-            inPreferences || (reading ? !diffFilesHidden : sidebarVisible)
-          }
+          sidebarExpanded={inPreferences || sidebarExpanded}
           canBack={Boolean(selectedTask) || reading || canBack}
           canForward={canForward}
           crumbs={crumbs}
@@ -1354,6 +1438,9 @@ export function App() {
             },
           ]}
           onToggleSidebar={toggleNav}
+          onSidebarPointerEnter={
+            canPreviewSidebar ? showSidebarPreview : undefined
+          }
           onBack={back}
           onForward={nav.forward}
           onSearch={() => setSearch(true)}
@@ -1479,7 +1566,7 @@ export function App() {
                 )
               }
             />
-          ) : sidebarVisible ? (
+          ) : !reading ? (
             <Sidebar
               projects={data.projects}
               reviewCounts={Object.fromEntries(
@@ -1520,11 +1607,14 @@ export function App() {
                     onCreate={() => workspaces.setComposer({})}
                     onOpen={workspaces.open}
                     onManage={() => navigate({ kind: "preferences" }, true)}
+                    onMenuOpenChange={setWorkspaceMenuOpen}
                   />
                 )
               }
               onShortcuts={() => setShortcutsOpen(true)}
               rail={false}
+              collapsed={!sidebarVisible}
+              preview={previewingSidebar}
               historyHost={historyAside ? setHistoryHost : undefined}
               width={sidebarWidth}
               onWidth={setSidebarWidth}
@@ -1578,15 +1668,14 @@ export function App() {
                         )}
                         tasks={data.tasks}
                         revision={revision}
-                        openRequest={noteRequest}
+                        openRequest={
+                          noteRequest?.projectId === project.id
+                            ? noteRequest
+                            : null
+                        }
+                        onOpenRequestHandled={clearNoteRequest}
                         listHost={notesAside ? notesHost : undefined}
                         onUnavailableFolder={setUnavailableNotesFolder}
-                        treeHidden={notesTreeHidden}
-                        onTreeHidden={hideNotesTree}
-                        treePeek={peek}
-                        onTreeHover={showPeek}
-                        onTreeLeave={hidePeek}
-                        onTreePeekEnd={endPeek}
                         onOpenTask={openTask}
                         onChanged={() => void refresh()}
                         notify={notify}
@@ -1652,6 +1741,7 @@ export function App() {
                           ) : (
                             <Board
                               key={project.id}
+                              columnWidth={boardColumnWidth}
                               allAreaNames={boardTasks.flatMap(
                                 (task) => task.area ?? [],
                               )}
@@ -1685,7 +1775,6 @@ export function App() {
                                   : null
                               }
                               onNewTask={() => newTask()}
-                              onEditFlow={() => setStageTool({ kind: "flow" })}
                             />
                           )}
                         </div>
@@ -1701,9 +1790,9 @@ export function App() {
                         revision={revision}
                         focus={gitFocus}
                         listHost={historyAside ? historyHost : undefined}
-                        listHidden={historyHidden}
+                        listHidden={!sidebarExpanded}
                         diffOpen={diffTitle !== null}
-                        diffFilesHidden={diffFilesHidden}
+                        diffFilesHidden={!sidebarExpanded}
                         onDiff={setDiffTitle}
                         onUnavailableRepository={setUnavailableRepository}
                         notify={notify}
@@ -1773,6 +1862,8 @@ export function App() {
                       onCardFields={setCardFields}
                       navigationGestures={navigationGestures}
                       onNavigationGestures={setNavigationGestures}
+                      boardColumnWidth={boardColumnWidth}
+                      onBoardColumnWidth={setBoardColumnWidth}
                       onEdit={(project) => setProjectComposer({ project })}
                       onAddProject={() => setProjectComposer({})}
                       updater={updater}

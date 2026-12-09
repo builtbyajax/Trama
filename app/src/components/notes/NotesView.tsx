@@ -42,14 +42,19 @@ import { useNoteTabs } from "./useNoteTabs";
 import { useVaultActions } from "./useVaultActions";
 import { t } from "../../lib/i18n";
 
+export type NoteOpenRequest = {
+  projectId: string;
+  path: string;
+  find?: string;
+  edit?: boolean;
+};
+
 /**
  * The project's notes folder. Beside it, the files, the notes changed last and those attached to
  * tasks; the notes open in tabs, each read as a page with its headings as marks on the left.
  * Editing (⌘E) is its own screen: the Markdown alone or beside the page it makes, saved on its
  * own. The files are read again when the window comes back to the front, so edits made elsewhere
- * show up. The list hides with the window's sidebar button (⌘B) and then slides out over the
- * note while the pointer rests on the project's mark in the rail; editing hides it until the
- * editor closes. With the window's sidebar expanded, the list takes the sidebar's place instead.
+ * show up. The notes list takes the sidebar's place and follows the window's sidebar button (⌘B).
  */
 export function NotesView({
   projectId,
@@ -58,14 +63,9 @@ export function NotesView({
   tasks,
   revision,
   openRequest,
+  onOpenRequestHandled,
   listHost,
   onUnavailableFolder,
-  treeHidden,
-  onTreeHidden,
-  treePeek,
-  onTreeHover,
-  onTreeLeave,
-  onTreePeekEnd,
   onOpenTask,
   onChanged,
   notify,
@@ -77,25 +77,13 @@ export function NotesView({
   tasks: Task[];
   revision: number;
   /** A note to open, asked from elsewhere (a task's attachment, a search in every vault). */
-  openRequest: {
-    path: string;
-    at: number;
-    find?: string;
-    edit?: boolean;
-  } | null;
+  openRequest: NoteOpenRequest | null;
+  onOpenRequestHandled: (request: NoteOpenRequest) => void;
   /** The sidebar the list is drawn in, null until it mounts; undefined keeps it beside the note. */
   listHost?: HTMLElement | null;
   onUnavailableFolder: (
     folder: Pick<Project, "id" | "documentsFolder"> | null,
   ) => void;
-  treeHidden: boolean;
-  /** `forEditing` when the editor hides it, which is not kept for next time. */
-  onTreeHidden: (hidden: boolean, forEditing?: boolean) => void;
-  /** The hidden tree shown for a moment over the note; "leaving" while it slides away. */
-  treePeek: "off" | "on" | "leaving";
-  onTreeHover: () => void;
-  onTreeLeave: () => void;
-  onTreePeekEnd: () => void;
   onOpenTask: (task: Task) => void;
   /** A rename or deletion that may have changed the tasks' attachments. */
   onChanged: () => void;
@@ -118,25 +106,13 @@ export function NotesView({
   editingRef.current = editing;
   // Edit screen: the text with the page beside it, or the text alone.
   const [dual, setDual] = useState(() => stored(dualKey) !== "off");
-  const { tabs, setTabs } = useNoteTabs(projectId, listing);
+  const { tabs, setTabs, hasSavedTabs } = useNoteTabs(projectId, listing);
   const [list, setList] = useState<List>("files");
   // While editing side by side, the reader follows the editor's scroll.
   const [follow, setFollow] = useState(() => stored(followKey) !== "off");
   const [query, setQuery] = useState("");
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [treeOpen, setTreeOpen] = useState(false);
-  // Whether the tree was hidden before editing, to put it back when the editor closes.
-  const treeBeforeEdit = useRef<boolean | null>(null);
-  useEffect(() => {
-    if (editing) {
-      treeBeforeEdit.current ??= treeHidden;
-      onTreeHidden(true, true);
-    } else if (treeBeforeEdit.current !== null) {
-      onTreeHidden(treeBeforeEdit.current);
-      treeBeforeEdit.current = null;
-    }
-    // Only entering and leaving the editor move the tree.
-  }, [editing]);
   const reader = useRef<HTMLDivElement>(null);
   const {
     path,
@@ -255,20 +231,29 @@ export function NotesView({
     [flush, loadFile, notify, projectId],
   );
 
-  // First note: the one asked for, else the last one read here, else the first in the tree.
-  // Closing every tab later leaves the page empty.
+  // Restore only open tabs. Pick a default note on the first visit to this project.
   const started = useRef(false);
   useEffect(() => {
-    if (!listing || path || started.current || openSequence.current !== 0)
+    if (
+      !listing ||
+      path ||
+      openRequest ||
+      started.current ||
+      openSequence.current !== 0
+    )
       return;
     started.current = true;
     const last = stored(lastKey(projectId));
-    const first =
-      (last && notes.includes(last) && last) ||
-      notes.find((n) => /(^|\/)(readme|index|leia-me)\.md$/i.test(n)) ||
-      notes[0];
+    const openTabs = tabs.filter((tab) => notes.includes(tab));
+    const first = hasSavedTabs
+      ? last && openTabs.includes(last)
+        ? last
+        : openTabs[0]
+      : (last && notes.includes(last) && last) ||
+        notes.find((n) => /(^|\/)(readme|index|leia-me)\.md$/i.test(n)) ||
+        notes[0];
     if (first) void open(first);
-  }, [listing, notes, path, open, projectId]);
+  }, [hasSavedTabs, listing, notes, open, openRequest, path, projectId, tabs]);
   function closeArchive() {
     setArchiveOpen(false);
     requestAnimationFrame(() =>
@@ -363,10 +348,11 @@ export function NotesView({
     notify,
   });
   useEditShortcuts(latest, editingRef, setEditing);
-  const handled = useRef<number | null>(null);
+  const handled = useRef<NoteOpenRequest | null>(null);
   useEffect(() => {
-    if (!openRequest || handled.current === openRequest.at) return;
-    handled.current = openRequest.at;
+    if (!openRequest || handled.current === openRequest) return;
+    handled.current = openRequest;
+    onOpenRequestHandled(openRequest);
     const edit = openRequest.edit;
     const opening = open(openRequest.path, null, openRequest.find ?? null);
     const sequence = openSequence.current;
@@ -378,7 +364,7 @@ export function NotesView({
       )
         setEditing(true);
     });
-  }, [openRequest, open]);
+  }, [onOpenRequestHandled, openRequest, open]);
 
   const text = draft ?? file?.text ?? "";
   const doc = useMemo(() => parseMarkdown(text), [text]);
@@ -508,11 +494,6 @@ export function NotesView({
       newEntry={newEntry || undefined}
       renameEntry={renameEntry || undefined}
       treeOpen={treeOpen}
-      treeHidden={treeHidden && !aside}
-      treePeek={treePeek}
-      onTreeHover={onTreeHover}
-      onTreeLeave={onTreeLeave}
-      onTreePeekEnd={onTreePeekEnd}
       onOpen={open}
       onNoteMenu={noteMenu}
       onFolderMenu={folderMenu}
@@ -521,7 +502,7 @@ export function NotesView({
   );
   return (
     <div
-      className={`notes ${editing ? "editing" : ""} ${treeHidden || aside ? "tree-hidden" : ""} ${aside ? "aside" : ""}`}
+      className={`notes ${editing ? "editing" : ""} ${aside ? "tree-hidden aside" : ""}`}
     >
       {aside ? listHost && createPortal(noteList, listHost) : noteList}
       {treeOpen && (

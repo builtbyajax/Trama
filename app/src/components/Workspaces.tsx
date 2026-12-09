@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import {
   chooseDatabase,
   createWorkspace,
@@ -51,6 +51,7 @@ export function WorkspaceButton({
   onCreate,
   onOpen,
   onManage,
+  onMenuOpenChange,
 }: {
   list: Workspaces;
   rail: boolean;
@@ -60,6 +61,7 @@ export function WorkspaceButton({
   onOpen: () => void;
   /** Preferences, where every workspace can be edited, moved or removed. */
   onManage: () => void;
+  onMenuOpenChange: (open: boolean) => void;
 }) {
   const button = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState<{
@@ -67,6 +69,12 @@ export function WorkspaceButton({
     y: number;
     width: number;
   } | null>(null);
+  const menuOpen = menu !== null;
+  useLayoutEffect(() => {
+    if (!menuOpen) return;
+    onMenuOpenChange(true);
+    return () => onMenuOpenChange(false);
+  }, [menuOpen, onMenuOpenChange]);
   const active = activeWorkspace(list);
   const name = workspaceName(active);
   const items: MenuItem[] = [
@@ -120,7 +128,7 @@ export function WorkspaceButton({
         type="button"
         className={`workspace-button ${menu ? "open" : ""}`}
         aria-haspopup="menu"
-        aria-expanded={Boolean(menu)}
+        aria-expanded={menuOpen}
         aria-label={t("Workspace: {0}", [name])}
         data-tooltip={rail ? t("Workspace: {0}", [name]) : undefined}
         data-tooltip-side="right"
@@ -335,7 +343,7 @@ export function FirstWorkspace({
         <div className="first-workspace-actions">
           <button
             type="button"
-            className="button"
+            className="button ghost"
             disabled={busy}
             onClick={() =>
               void run(async () => {

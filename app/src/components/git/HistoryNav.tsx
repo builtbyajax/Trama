@@ -128,6 +128,7 @@ export function HistoryNav({
   onSelect,
   onCommitMenu,
   onExpand,
+  onCopyHash,
   commitFiles,
 }: {
   data: GitSnapshot;
@@ -152,6 +153,7 @@ export function HistoryNav({
   /** Right click on a commit. */
   onCommitMenu: (event: MouseEvent<HTMLElement>, commit: GitCommit) => void;
   onExpand: () => void;
+  onCopyHash: (hash: string) => Promise<boolean>;
   /** A commit's changed files, for the count in its card. */
   commitFiles: (id: string) => Promise<FileDiff[]>;
 }) {
@@ -380,6 +382,7 @@ export function HistoryNav({
                 <CommitPeek
                   key={c.id}
                   commit={c}
+                  onCopyHash={onCopyHash}
                   files={() => commitFiles(c.id)}
                   refs={
                     <RefBadges
@@ -414,13 +417,15 @@ export function HistoryNav({
                         </span>
                         <span className="history-sub">
                           <span className="history-attribution">
-                            <RefBadges
-                              refs={c.refs}
-                              tint={color(row.color)}
-                              local={local}
-                              main={data.mainBranch}
-                              limit={1}
-                            />
+                            <span className="history-refs">
+                              <RefBadges
+                                refs={c.refs}
+                                tint={color(row.color)}
+                                local={local}
+                                main={data.mainBranch}
+                                limit={1}
+                              />
+                            </span>
                             {task ? (
                               <span className="history-task" title={task.title}>
                                 <Glyph

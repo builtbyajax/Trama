@@ -1226,7 +1226,6 @@ test("project and vault tabs slide and Alt-drag follows project tabs and sidebar
   });
   await command(request, "save_project", { name: "Second sliding project" });
   await page.addInitScript(() => {
-    localStorage.setItem("trama.notes.tree.v1", "hidden");
     document.addEventListener("animationstart", (event) => {
       if (!["tab-slide-in", "tab-slide-out"].includes(event.animationName))
         return;
@@ -1319,14 +1318,23 @@ test("project and vault tabs slide and Alt-drag follows project tabs and sidebar
   await tab("Notes").click();
   await expect(tab("Notes")).toHaveAttribute("aria-checked", "true");
   await expectSlide("forward");
+  await expect(page.locator(".window-body")).not.toHaveClass(/sidebar-hidden/);
+  await page
+    .getByRole("button", { name: "Collapse sidebar", exact: true })
+    .click();
   await expect(page.locator(".window-body")).toHaveClass(/sidebar-hidden/);
   await tab("Home").click();
   await expect(tab("Home")).toHaveAttribute("aria-checked", "true");
   await expectSlide("back");
+  await expect(page.locator(".window-body")).toHaveClass(/sidebar-hidden/);
+  await page
+    .getByRole("button", { name: "Expand sidebar", exact: true })
+    .click();
   await expect(page.locator(".window-body")).not.toHaveClass(/sidebar-hidden/);
   await tab("Notes").click();
   await expect(tab("Notes")).toHaveAttribute("aria-checked", "true");
   await expectSlide("forward");
+  await expect(page.locator(".window-body")).not.toHaveClass(/sidebar-hidden/);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await tab("Home").click();
   await expect(tab("Home")).toHaveAttribute("aria-checked", "true");

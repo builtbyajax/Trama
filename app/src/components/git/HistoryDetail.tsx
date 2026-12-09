@@ -47,6 +47,7 @@ export interface DetailActions {
   onOpenTask: (task: Task) => void;
   onSelect: (key: string) => void;
   onOpenPullRequest: (pr: PullRequest) => void;
+  onCopyHash: (hash: string) => Promise<boolean>;
   commitFiles: (id: string) => Promise<FileDiff[]>;
 }
 
@@ -367,6 +368,7 @@ export function HistoryDetail({
     mark = (
       <CommitPeek
         commit={commit}
+        onCopyHash={actions.onCopyHash}
         files={() => actions.commitFiles(commit.id)}
         refs={
           <RefBadges
@@ -450,7 +452,14 @@ export function HistoryDetail({
         {files.error ? (
           <FormError message={files.error} />
         ) : files.loading ? (
-          <SkeletonRows className="history-loading-files" />
+          <SkeletonRows
+            count={
+              selected.kind === "working"
+                ? Math.min(data.workingChanges.length, 3)
+                : undefined
+            }
+            className="history-loading-files"
+          />
         ) : list.length ? (
           <FileRows
             files={list}

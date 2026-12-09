@@ -29,6 +29,7 @@ import {
 } from "../lib/types";
 import { laneSections } from "../lib/lanes";
 import { stageName } from "../lib/flow";
+import { boardColumnBasis, type BoardColumnWidth } from "../lib/boardWidth";
 import { Icon, StatusIcon } from "./Icon";
 import { RollingCount } from "./RollingCount";
 import {
@@ -46,6 +47,7 @@ const columnPageSize = 48;
 
 interface BoardProps {
   previewLimit?: number;
+  columnWidth?: BoardColumnWidth;
   /** The names of every area of the project, so a color stays with its area. */
   allAreaNames?: string[];
   /** What the filters keep: the other cards stay in their place, faded. */
@@ -85,7 +87,6 @@ interface BoardProps {
   columnMenuId?: string | null;
   /** Offered by the empty board, with no task yet. */
   onNewTask?: () => void;
-  onEditFlow?: () => void;
 }
 
 /** Where a dragged card would land: a column and an index among the other cards in it. */
@@ -147,6 +148,7 @@ const measuring = { droppable: { strategy: MeasuringStrategy.Always } };
  * without one on the bar that rises at the bottom while dragging, is concluded.
  */
 export function Board({
+  columnWidth = "standard",
   tasks,
   previewLimit,
   stages = [],
@@ -166,7 +168,6 @@ export function Board({
   onColumnMenu,
   columnMenuId,
   onNewTask,
-  onEditFlow,
 }: BoardProps) {
   const goalNames = useMemo(
     () => new Map(goals.map((goal) => [goal.id, goal.name])),
@@ -614,6 +615,11 @@ export function Board({
               <div
                 ref={board}
                 className={`board scroll ${drag ? "dragging" : ""} ${empty ? "empty" : ""}`}
+                style={
+                  {
+                    "--board-column-width": boardColumnBasis(columnWidth),
+                  } as CSSProperties
+                }
               >
                 {columns.map((column) => {
                   const preview =
@@ -671,6 +677,7 @@ export function Board({
                   <DoneColumn
                     tasks={concluded}
                     previewLimit={previewLimit}
+                    empty={empty}
                     over={Boolean(drag) && drop?.status === "done"}
                     landedId={landedId}
                     selectedId={selectedId}
@@ -689,30 +696,17 @@ export function Board({
                       "Create the first task and choose who holds it. The columns follow the project's flow.",
                     )}
                   </p>
-                  <div className="board-empty-actions">
-                    <button
-                      type="button"
-                      className="button primary"
-                      aria-keyshortcuts={ariaKeys(shortcuts.newTask)}
-                      onClick={onNewTask}
-                    >
-                      <span className="button-label">{t("New task")}</span>
-                      <kbd aria-hidden="true">
-                        {shortcutLabel(shortcuts.newTask)}
-                      </kbd>
-                    </button>
-                    {onEditFlow && (
-                      <button
-                        type="button"
-                        className="button"
-                        onClick={onEditFlow}
-                      >
-                        <span className="button-label">
-                          {t("Edit the flow")}
-                        </span>
-                      </button>
-                    )}
-                  </div>
+                  <button
+                    type="button"
+                    className="button primary"
+                    aria-keyshortcuts={ariaKeys(shortcuts.newTask)}
+                    onClick={onNewTask}
+                  >
+                    <span className="button-label">{t("New task")}</span>
+                    <kbd aria-hidden="true">
+                      {shortcutLabel(shortcuts.newTask)}
+                    </kbd>
+                  </button>
                 </div>
               )}
               {!concluded && (
@@ -1016,14 +1010,18 @@ function Column({
             {t("Show more")}
           </button>
         )}
-        {empty && (
-          <>
-            <i className="card-ghost" aria-hidden="true" />
-            <i className="card-ghost" aria-hidden="true" />
-          </>
-        )}
+        {empty && <EmptyColumnCards />}
       </div>
     </section>
+  );
+}
+
+function EmptyColumnCards() {
+  return (
+    <>
+      <i className="card-ghost" aria-hidden="true" />
+      <i className="card-ghost" aria-hidden="true" />
+    </>
   );
 }
 
@@ -1037,6 +1035,7 @@ export const doneShown = 30;
 function DoneColumn({
   tasks,
   previewLimit,
+  empty,
   over,
   landedId,
   selectedId,
@@ -1047,6 +1046,7 @@ function DoneColumn({
 }: {
   tasks: Task[];
   previewLimit?: number;
+  empty: boolean;
   over: boolean;
   landedId?: string | null;
   selectedId?: string | null;
@@ -1072,6 +1072,7 @@ function DoneColumn({
         </span>
       </header>
       <div ref={attachScrollFade} className="column-body scroll">
+        {empty && <EmptyColumnCards />}
         {tasks.slice(0, previewLimit ?? doneShown).map((task) => (
           <TaskCard
             key={task.id}

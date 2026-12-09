@@ -17,7 +17,7 @@ const hueNames = [
   t("Gray"),
 ];
 
-/** Palette as a radio group: arrows move and choose, like native radios. */
+/** Tab visits every swatch. Arrows move and select within the palette. */
 export function ColorPicker({
   id,
   labelId,
@@ -30,14 +30,14 @@ export function ColorPicker({
 }: {
   id: string;
   labelId: string;
-  /** None chosen yet: the first color takes the focus. */
+  /** With no selection, clicking the field label focuses the first color. */
   value: number | null;
   onChange: (value: number) => void;
   /** The colors to choose from; the projects' by default. */
   palette?: { value: string; name: string }[];
 }) {
-  const focused = value ?? 0;
-  function keyDown(event: KeyboardEvent<HTMLDivElement>) {
+  const labelTarget = value ?? 0;
+  function keyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const step =
       event.key === "ArrowRight" || event.key === "ArrowDown"
         ? 1
@@ -46,33 +46,29 @@ export function ColorPicker({
           : 0;
     if (!step) return;
     event.preventDefault();
-    const next = (focused + step + palette.length) % palette.length;
+    const next = (index + step + palette.length) % palette.length;
     onChange(next);
     event.currentTarget
-      .querySelector<HTMLElement>(`[data-hue="${next}"]`)
+      .closest(".color-picker")
+      ?.querySelector<HTMLElement>(`[data-hue="${next}"]`)
       ?.focus();
   }
   return (
-    <div
-      className="color-picker"
-      role="radiogroup"
-      aria-labelledby={labelId}
-      onKeyDown={keyDown}
-    >
+    <div className="color-picker" role="radiogroup" aria-labelledby={labelId}>
       {palette.map(({ value: hue, name }, index) => (
         <button
           key={hue}
-          id={index === focused ? id : undefined}
+          id={index === labelTarget ? id : undefined}
           type="button"
           role="radio"
           aria-checked={index === value}
           aria-label={name}
           data-tooltip={name}
           data-hue={index}
-          tabIndex={index === focused ? 0 : -1}
           className="color-option"
           style={{ background: hue }}
           onClick={() => onChange(index)}
+          onKeyDown={(event) => keyDown(event, index)}
         />
       ))}
     </div>

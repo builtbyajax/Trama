@@ -8,16 +8,18 @@ export function useNoteTabs(
   projectId: string,
   listing: DocumentListing | null,
 ) {
-  const [tabs, setTabs] = useState<string[]>(() => {
+  const [savedTabs] = useState<string[] | null>(() => {
     try {
-      const saved: unknown = JSON.parse(stored(tabsKey(projectId)) ?? "[]");
+      const saved: unknown = JSON.parse(stored(tabsKey(projectId)) ?? "null");
       return Array.isArray(saved)
         ? saved.filter((t): t is string => typeof t === "string")
-        : [];
+        : null;
     } catch {
-      return [];
+      return null;
     }
   });
+  const [initialTabs] = useState(() => savedTabs ?? []);
+  const [tabs, setTabs] = useState(initialTabs);
   // Tabs of notes deleted or moved outside the app close on their own.
   useEffect(() => {
     if (!listing) return;
@@ -26,9 +28,9 @@ export function useNoteTabs(
       return kept.length === current.length ? current : kept;
     });
   }, [listing]);
-  useEffect(
-    () => store(tabsKey(projectId), JSON.stringify(tabs)),
-    [projectId, tabs],
-  );
-  return { tabs, setTabs };
+  useEffect(() => {
+    // Persist an explicitly emptied tab list, but keep a first visit distinct.
+    if (tabs !== initialTabs) store(tabsKey(projectId), JSON.stringify(tabs));
+  }, [initialTabs, projectId, tabs]);
+  return { tabs, setTabs, hasSavedTabs: savedTabs !== null };
 }

@@ -3,6 +3,8 @@ import type { CardFields } from "../lib/taskCards";
 import { CardPreferences } from "./CardPreferences";
 import { NavigationPreferences } from "./NavigationPreferences";
 import type { NavigationGestures } from "../lib/navigationGestures";
+import { BoardPreferences } from "./BoardPreferences";
+import type { BoardColumnWidth } from "../lib/boardWidth";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   agentPath,
@@ -22,12 +24,13 @@ import { language, languages, setLanguage, t } from "../lib/i18n";
 import type { AppUpdater } from "../hooks/useAppUpdater";
 
 export type PreferencesSection =
-  "general" | "navigation" | "cards" | "projects" | "agent" | "updates";
+  "general" | "navigation" | "board" | "cards" | "projects" | "agent" | "updates";
 
 const sections: { id: PreferencesSection; icon: IconName }[] = [
   { id: "general", icon: "gear" },
   { id: "navigation", icon: "compass" },
-  { id: "cards", icon: "board" },
+  { id: "board", icon: "navBoard" },
+  { id: "cards", icon: "layoutGrid" },
   { id: "projects", icon: "folder" },
   { id: "agent", icon: "terminal" },
   { id: "updates", icon: "refresh" },
@@ -42,9 +45,11 @@ const sectionTitle = (section: PreferencesSection) =>
         ? t("Projects")
         : section === "navigation"
           ? t("Navigation")
-          : section === "agent"
-            ? t("Agent and MCP")
-            : t("Updates");
+          : section === "board"
+            ? t("Board")
+            : section === "agent"
+              ? t("Agent and MCP")
+              : t("Updates");
 
 /** Takes the sidebar's place while Preferences is open, like the sections of macOS Settings. */
 export function PreferencesNav({
@@ -90,6 +95,8 @@ export function Preferences({
   onCardFields,
   navigationGestures,
   onNavigationGestures,
+  boardColumnWidth,
+  onBoardColumnWidth,
   onEdit,
   onAddProject,
   updater,
@@ -105,6 +112,8 @@ export function Preferences({
   onCardFields: (value: CardFields) => void;
   navigationGestures: NavigationGestures;
   onNavigationGestures: (value: NavigationGestures) => void;
+  boardColumnWidth: BoardColumnWidth;
+  onBoardColumnWidth: (value: BoardColumnWidth) => void;
   onEdit: (project: Project) => void;
   onAddProject: () => void;
   updater: AppUpdater;
@@ -152,7 +161,9 @@ export function Preferences({
             <p>
               {section === "cards"
                 ? t("What each task reveals before you open it.")
-                : lead}
+                : section === "board"
+                  ? t("How stages are displayed in the Kanban board.")
+                  : lead}
             </p>
             {section === "projects" && (
               <button type="button" className="button" onClick={onAddProject}>
@@ -169,6 +180,11 @@ export function Preferences({
             value={navigationGestures}
             onChange={onNavigationGestures}
             notify={notify}
+          />
+        ) : section === "board" ? (
+          <BoardPreferences
+            value={boardColumnWidth}
+            onChange={onBoardColumnWidth}
           />
         ) : section === "general" ? (
           <>
@@ -221,10 +237,12 @@ export function Preferences({
                   </div>
                   <button
                     type="button"
-                    className="button"
+                    className="icon-button project-edit-button"
+                    aria-label={`${t("Edit project")} — ${project.name}`}
+                    data-tooltip={t("Edit project")}
                     onClick={() => onEdit(project)}
                   >
-                    <span className="button-label">{t("Edit project")}</span>
+                    <Icon name="pencil" size={13} />
                   </button>
                 </li>
               ))}

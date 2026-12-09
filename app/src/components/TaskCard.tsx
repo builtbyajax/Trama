@@ -88,7 +88,7 @@ export function TaskCardContent({ task }: { task: Task }) {
         {fields.owner && !(profile && work) && (
           <Glyph who={task.assignee} profileId={task.agentProfileId} />
         )}
-        {(fields.owner || fields.updated || work) && (
+        {(fields.owner || fields.updated) && (
           <span className="card-owner">
             {fields.owner && (
               <span data-card-field="owner">
@@ -101,8 +101,7 @@ export function TaskCardContent({ task }: { task: Task }) {
             {fields.updated && (
               <span data-card-field="updated">{ago(task.updatedAt)}</span>
             )}
-            {work &&
-              ` · ${work === "live" ? t("agent working") : t("Stopped")}`}
+            {work === "stopped" && ` · ${t("Stopped")}`}
           </span>
         )}
       </div>

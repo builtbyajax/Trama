@@ -95,7 +95,7 @@
   --sidebar-w: 232px;
   --rail-w: 52px;
   --topbar-h: 44px;
-  --caption-controls-h: 36px;
+  --caption-controls-h: calc(var(--topbar-h) - 4px);
   --toolbar-h: 44px;
   --island-gap: 8px;
   --page-x: 24px;
