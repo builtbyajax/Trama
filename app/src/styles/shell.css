@@ -1634,10 +1634,20 @@ html:is(
   pointer-events: none;
 }
 .connection-symbol {
-  display: inline-flex;
+  display: grid;
+  place-items: center;
   animation: connection-symbol-in 250ms ease-out;
 }
+/* The wider base of these paths pulls their visual center down. */
+.connection-indicator[data-tone="warning"] .connection-symbol > .icon {
+  translate: 0 -0.75px;
+}
+.connection-indicator:is([data-tone="info"], [data-tone="success"])
+  .connection-symbol > .icon {
+  translate: 0 -0.5px;
+}
 .connection-indicator[data-tone="progress"] .icon {
+  transform-origin: center;
   animation: connection-spin 1s linear infinite;
 }
 .connection-message {
