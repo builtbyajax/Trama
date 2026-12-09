@@ -7,6 +7,7 @@ import {
   addTransitionType,
   startTransition,
   ViewTransition,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -28,7 +29,7 @@ import {
   type ProjectMode,
 } from "./components/BoardFilters";
 import { defaultFilter, matchesFilter, type BoardFilter } from "./lib/filters";
-import { NotesView } from "./components/notes/NotesView";
+import { NotesView, type NoteOpenRequest } from "./components/notes/NotesView";
 import { ProjectNotesSetup } from "./components/notes/NotesSetup";
 import { Vaults } from "./components/notes/Vaults";
 import { CategoryManager } from "./components/CategoryManager";
@@ -273,12 +274,10 @@ export function App() {
           (w) => w.path !== workspaceLeave?.workspace.path && !w.missing,
         )
       : undefined;
-  const [noteRequest, setNoteRequest] = useState<{
-    path: string;
-    at: number;
-    find?: string;
-    edit?: boolean;
-  } | null>(null);
+  const [noteRequest, setNoteRequest] = useState<NoteOpenRequest | null>(null);
+  const clearNoteRequest = useCallback((request: NoteOpenRequest) => {
+    setNoteRequest((current) => (current === request ? null : current));
+  }, []);
   const project =
     destination.kind === "project"
       ? data?.projects.find((p) => p.id === destination.id)
@@ -566,8 +565,11 @@ export function App() {
     find?: string,
     edit?: boolean,
   ) {
-    go({ destination: { kind: "project", id: projectId }, mode: "notes" });
-    if (path) setNoteRequest({ path, at: Date.now(), find, edit });
+    if (
+      go({ destination: { kind: "project", id: projectId }, mode: "notes" })
+    ) {
+      setNoteRequest(path ? { projectId, path, find, edit } : null);
+    }
   }
   function newTask(status?: TaskStatus) {
     if (!snapshot) return;
@@ -1408,7 +1410,12 @@ export function App() {
                         )}
                         tasks={data.tasks}
                         revision={revision}
-                        openRequest={noteRequest}
+                        openRequest={
+                          noteRequest?.projectId === project.id
+                            ? noteRequest
+                            : null
+                        }
+                        onOpenRequestHandled={clearNoteRequest}
                         listHost={notesAside ? notesHost : undefined}
                         treeHidden={notesTreeHidden}
                         onTreeHidden={hideNotesTree}

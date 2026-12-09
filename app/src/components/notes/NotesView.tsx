@@ -34,6 +34,13 @@ import { useNoteTabs } from "./useNoteTabs";
 import { useVaultActions } from "./useVaultActions";
 import { t } from "../../lib/i18n";
 
+export type NoteOpenRequest = {
+  projectId: string;
+  path: string;
+  find?: string;
+  edit?: boolean;
+};
+
 /**
  * The project's notes folder. Beside it, the files, the notes changed last and those attached to
  * tasks; the notes open in tabs, each read as a page with its headings as marks on the left.
@@ -50,6 +57,7 @@ export function NotesView({
   tasks,
   revision,
   openRequest,
+  onOpenRequestHandled,
   listHost,
   treeHidden,
   onTreeHidden,
@@ -68,12 +76,8 @@ export function NotesView({
   tasks: Task[];
   revision: number;
   /** A note to open, asked from elsewhere (a task's attachment, a search in every vault). */
-  openRequest: {
-    path: string;
-    at: number;
-    find?: string;
-    edit?: boolean;
-  } | null;
+  openRequest: NoteOpenRequest | null;
+  onOpenRequestHandled: (request: NoteOpenRequest) => void;
   /** The sidebar the list is drawn in, null until it mounts; undefined keeps it beside the note. */
   listHost?: HTMLElement | null;
   treeHidden: boolean;
@@ -99,7 +103,7 @@ export function NotesView({
   editingRef.current = editing;
   // Edit screen: the text with the page beside it, or the text alone.
   const [dual, setDual] = useState(() => stored(dualKey) !== "off");
-  const { tabs, setTabs } = useNoteTabs(projectId, listing);
+  const { tabs, setTabs, hasSavedTabs } = useNoteTabs(projectId, listing);
   const [list, setList] = useState<List>("files");
   // While editing side by side, the reader follows the editor's scroll.
   const [follow, setFollow] = useState(() => stored(followKey) !== "off");
@@ -236,20 +240,29 @@ export function NotesView({
     [flush, loadFile, notify, projectId],
   );
 
-  // First note: the one asked for, else the last one read here, else the first in the tree.
-  // Closing every tab later leaves the page empty.
+  // Restore only open tabs. Pick a default note on the first visit to this project.
   const started = useRef(false);
   useEffect(() => {
-    if (!listing || path || started.current || openSequence.current !== 0)
+    if (
+      !listing ||
+      path ||
+      openRequest ||
+      started.current ||
+      openSequence.current !== 0
+    )
       return;
     started.current = true;
     const last = stored(lastKey(projectId));
-    const first =
-      (last && notes.includes(last) && last) ||
-      notes.find((n) => /(^|\/)(readme|index|leia-me)\.md$/i.test(n)) ||
-      notes[0];
+    const openTabs = tabs.filter((tab) => notes.includes(tab));
+    const first = hasSavedTabs
+      ? last && openTabs.includes(last)
+        ? last
+        : openTabs[0]
+      : (last && notes.includes(last) && last) ||
+        notes.find((n) => /(^|\/)(readme|index|leia-me)\.md$/i.test(n)) ||
+        notes[0];
     if (first) void open(first);
-  }, [listing, notes, path, open, projectId]);
+  }, [hasSavedTabs, listing, notes, open, openRequest, path, projectId, tabs]);
   function closeArchive() {
     setArchiveOpen(false);
     requestAnimationFrame(() =>
@@ -344,10 +357,11 @@ export function NotesView({
     notify,
   });
   useEditShortcuts(latest, editingRef, setEditing);
-  const handled = useRef<number | null>(null);
+  const handled = useRef<NoteOpenRequest | null>(null);
   useEffect(() => {
-    if (!openRequest || handled.current === openRequest.at) return;
-    handled.current = openRequest.at;
+    if (!openRequest || handled.current === openRequest) return;
+    handled.current = openRequest;
+    onOpenRequestHandled(openRequest);
     const edit = openRequest.edit;
     const opening = open(openRequest.path, null, openRequest.find ?? null);
     const sequence = openSequence.current;
@@ -359,7 +373,7 @@ export function NotesView({
       )
         setEditing(true);
     });
-  }, [openRequest, open]);
+  }, [onOpenRequestHandled, openRequest, open]);
 
   const text = draft ?? file?.text ?? "";
   const doc = useMemo(() => parseMarkdown(text), [text]);
