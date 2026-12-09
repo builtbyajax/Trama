@@ -47,6 +47,7 @@ export interface DetailActions {
   onOpenTask: (task: Task) => void;
   onSelect: (key: string) => void;
   onOpenPullRequest: (pr: PullRequest) => void;
+  onCopyHash: (hash: string) => Promise<boolean>;
   commitFiles: (id: string) => Promise<FileDiff[]>;
 }
 
@@ -367,6 +368,7 @@ export function HistoryDetail({
     mark = (
       <CommitPeek
         commit={commit}
+        onCopyHash={actions.onCopyHash}
         files={() => actions.commitFiles(commit.id)}
         refs={
           <RefBadges

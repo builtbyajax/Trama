@@ -328,7 +328,7 @@ export function GitProject({
       label: t("Copy hash"),
       icon: "copy",
       separated: true,
-      onSelect: () => void copy(commit.id, t("Hash copied.")),
+      onSelect: () => void copyHash(commit.id),
     });
     return items;
   }
@@ -337,9 +337,14 @@ export function GitProject({
     try {
       await copyText(value);
       notify(label);
+      return true;
     } catch {
       notify(t("Couldn't copy."), true);
+      return false;
     }
+  }
+  function copyHash(hash: string) {
+    return copy(hash, t("Hash copied."));
   }
 
   // Asked for from a task: a commit, a PR or the task itself.
@@ -473,6 +478,7 @@ export function GitProject({
         });
       }}
       commitFiles={commitFiles}
+      onCopyHash={copyHash}
       onExpand={() =>
         void loadFiles().then(expand, (e) => notify(errorMessage(e), true))
       }
@@ -499,6 +505,7 @@ export function GitProject({
               onSelect: (key) => select(key, true),
               onOpenPullRequest: (pr) => openLink(pr.url),
               commitFiles,
+              onCopyHash: copyHash,
             }}
           />
         </div>
