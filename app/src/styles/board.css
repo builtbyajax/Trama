@@ -16,13 +16,13 @@
   /* Flex accounts for the native horizontal scrollbar's height in WebKit. */
   display: flex;
   gap: 8px;
-  padding: 0 20px 8px var(--page-x);
+  padding: 0 var(--page-x) 8px;
   overflow-x: auto;
   overflow-y: hidden;
   overscroll-behavior-x: contain;
 }
 .board > .column {
-  flex: 0 0 clamp(184px, calc((100% - 24px) / 4), 400px);
+  flex: 0 0 var(--board-column-width);
 }
 .board::-webkit-scrollbar {
   height: 8px;

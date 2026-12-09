@@ -1,6 +1,8 @@
 import { LoadingMark, SkeletonLine } from "./Loading";
 import type { CardFields } from "../lib/taskCards";
 import { CardPreferences } from "./CardPreferences";
+import { BoardPreferences } from "./BoardPreferences";
+import type { BoardColumnWidth } from "../lib/boardWidth";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   agentPath,
@@ -20,11 +22,12 @@ import { language, languages, setLanguage, t } from "../lib/i18n";
 import type { AppUpdater } from "../hooks/useAppUpdater";
 
 export type PreferencesSection =
-  "general" | "cards" | "projects" | "agent" | "updates";
+  "general" | "board" | "cards" | "projects" | "agent" | "updates";
 
 const sections: { id: PreferencesSection; icon: IconName }[] = [
   { id: "general", icon: "gear" },
-  { id: "cards", icon: "board" },
+  { id: "board", icon: "navBoard" },
+  { id: "cards", icon: "layoutGrid" },
   { id: "projects", icon: "folder" },
   { id: "agent", icon: "terminal" },
   { id: "updates", icon: "refresh" },
@@ -33,13 +36,15 @@ const sections: { id: PreferencesSection; icon: IconName }[] = [
 const sectionTitle = (section: PreferencesSection) =>
   section === "general"
     ? t("General")
-    : section === "cards"
-      ? t("Task cards")
-      : section === "projects"
-        ? t("Projects")
-        : section === "agent"
-          ? t("Agent and MCP")
-          : t("Updates");
+    : section === "board"
+      ? t("Board")
+      : section === "cards"
+        ? t("Task cards")
+        : section === "projects"
+          ? t("Projects")
+          : section === "agent"
+            ? t("Agent and MCP")
+            : t("Updates");
 
 /** Takes the sidebar's place while Preferences is open, like the sections of macOS Settings. */
 export function PreferencesNav({
@@ -83,6 +88,8 @@ export function Preferences({
   notify,
   cardFields,
   onCardFields,
+  boardColumnWidth,
+  onBoardColumnWidth,
   onEdit,
   onAddProject,
   updater,
@@ -96,6 +103,8 @@ export function Preferences({
   notify: (message: string, error?: boolean) => void;
   cardFields: CardFields;
   onCardFields: (value: CardFields) => void;
+  boardColumnWidth: BoardColumnWidth;
+  onBoardColumnWidth: (value: BoardColumnWidth) => void;
   onEdit: (project: Project) => void;
   onAddProject: () => void;
   updater: AppUpdater;
@@ -141,7 +150,9 @@ export function Preferences({
             <p>
               {section === "cards"
                 ? t("What each task reveals before you open it.")
-                : lead}
+                : section === "board"
+                  ? t("How stages are displayed in the Kanban board.")
+                  : lead}
             </p>
             {section === "projects" && (
               <button type="button" className="button" onClick={onAddProject}>
@@ -153,6 +164,11 @@ export function Preferences({
         </header>
         {section === "cards" ? (
           <CardPreferences fields={cardFields} onChange={onCardFields} />
+        ) : section === "board" ? (
+          <BoardPreferences
+            value={boardColumnWidth}
+            onChange={onBoardColumnWidth}
+          />
         ) : section === "general" ? (
           <>
             <section className="settings-group">

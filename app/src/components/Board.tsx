@@ -29,6 +29,7 @@ import {
 } from "../lib/types";
 import { laneSections } from "../lib/lanes";
 import { stageName } from "../lib/flow";
+import { boardColumnBasis, type BoardColumnWidth } from "../lib/boardWidth";
 import { Icon, StatusIcon } from "./Icon";
 import { RollingCount } from "./RollingCount";
 import {
@@ -46,6 +47,7 @@ const columnPageSize = 48;
 
 interface BoardProps {
   previewLimit?: number;
+  columnWidth?: BoardColumnWidth;
   /** The names of every area of the project, so a color stays with its area. */
   allAreaNames?: string[];
   /** What the filters keep: the other cards stay in their place, faded. */
@@ -143,6 +145,7 @@ const measuring = { droppable: { strategy: MeasuringStrategy.Always } };
  * without one on the bar that rises at the bottom while dragging, is concluded.
  */
 export function Board({
+  columnWidth = "standard",
   tasks,
   previewLimit,
   stages = [],
@@ -609,6 +612,11 @@ export function Board({
               <div
                 ref={board}
                 className={`board scroll ${drag ? "dragging" : ""} ${empty ? "empty" : ""}`}
+                style={
+                  {
+                    "--board-column-width": boardColumnBasis(columnWidth),
+                  } as CSSProperties
+                }
               >
                 {columns.map((column) => {
                   const preview =

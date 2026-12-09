@@ -852,7 +852,7 @@ html:is(
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px 20px 12px var(--page-x);
+  padding: 14px var(--page-x) 12px;
 }
 /* One line of chips; those that do not fit fold into a "+N" list (see CategoryChips). */
 .chips {

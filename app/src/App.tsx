@@ -60,6 +60,7 @@ import { ProjectPage } from "./components/ProjectPage";
 import { GoalBoardTransition } from "./components/GoalBoardTransition";
 import { goalStage, overviewGoals, openOverviewGoals } from "./lib/versions";
 import { useStoredState } from "./hooks/useStoredState";
+import { readBoardColumnWidth, type BoardColumnWidth } from "./lib/boardWidth";
 import { Overview } from "./components/Overview";
 import { Sidebar, projectHues, type Destination } from "./components/Sidebar";
 import { GitProject } from "./components/git/GitProject";
@@ -248,6 +249,11 @@ export function App() {
     "trama.cardFields.v1",
     readCardFields,
     JSON.stringify,
+  );
+  const [boardColumnWidth, setBoardColumnWidth] = useStoredState(
+    "trama.boardColumnWidth.v1",
+    readBoardColumnWidth,
+    (width: BoardColumnWidth) => width,
   );
   const [archiveView, setArchiveView] =
     useState<ArchiveView>(defaultArchiveView);
@@ -1519,6 +1525,7 @@ export function App() {
                           ) : (
                             <Board
                               key={project.id}
+                              columnWidth={boardColumnWidth}
                               allAreaNames={boardTasks.flatMap(
                                 (task) => task.area ?? [],
                               )}
@@ -1626,6 +1633,8 @@ export function App() {
                       notify={notify}
                       cardFields={cardFields}
                       onCardFields={setCardFields}
+                      boardColumnWidth={boardColumnWidth}
+                      onBoardColumnWidth={setBoardColumnWidth}
                       onEdit={(project) => setProjectComposer({ project })}
                       onAddProject={() => setProjectComposer({})}
                       updater={updater}

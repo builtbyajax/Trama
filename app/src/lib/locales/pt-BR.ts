@@ -1361,6 +1361,32 @@ export const ptBR = {
   "Stage that takes the tasks": "Etapa que recebe as tarefas",
   "New stage in {0}": "Nova etapa em {0}",
   "Board preview": "Prévia do quadro",
+  "Column width": "Largura das colunas",
+  "Compact|column width": "Compacta",
+  "Standard|column width": "Padrão",
+  "Wide|column width": "Ampla",
+  "Show more stages side by side.": "Mostra mais etapas lado a lado.",
+  "Balance card width and the number of visible stages.":
+    "Equilibra o espaço dos cartões e a quantidade de etapas visíveis.",
+  "Give card titles more room.":
+    "Dá mais espaço para ler os títulos dos cartões.",
+  "How stages are displayed in the Kanban board.":
+    "Como as etapas aparecem no Quadro Kanban.",
+  "Preview window width": "Largura da janela na prévia",
+  "Simulate a window width to see how many columns fit on the board.":
+    "Simule a largura da janela para ver quantas colunas cabem no quadro.",
+  "Sidebar open": "Barra lateral aberta",
+  "Validation|board stage": "Validação",
+  "Approval|board stage": "Aprovação",
+  "Investigate order search": "Investigar busca por número de pedido",
+  "Check keyboard navigation on the sign-in screen":
+    "Validar a navegação por teclado na tela de acesso",
+  "Review layouts on narrow screens": "Revisar layouts em telas estreitas",
+  "Check empty states": "Conferir os estados vazios",
+  "Confirm the final design": "Confirmar o design final",
+  "Document the workflow": "Documentar o fluxo",
+  "{0} of {1} columns fit in full · {2} px per column":
+    "{0} de {1} colunas cabem inteiras · {2} px por coluna",
   "How the board looks": "Como o quadro fica",
   "{0} columns, {1} at a time in this window. The statuses show at the foot of the board.":
     "{0} colunas, cabem {1} por vez nesta janela. Os status aparecem embaixo do quadro.",
