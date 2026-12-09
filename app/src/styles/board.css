@@ -631,6 +631,8 @@
   stroke-linecap: round;
   /* Fixed stitches in pixels, so small cards and the wide summary box run at the same pace. */
   stroke-dasharray: 5 4;
+}
+.agent-trail[data-animate] rect {
   animation: agent-stitch 1.2s linear infinite;
 }
 @keyframes agent-stitch {
@@ -639,7 +641,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .agent-trail rect,
+  .agent-trail[data-animate] rect,
   .agent-pulse {
     animation: none;
   }

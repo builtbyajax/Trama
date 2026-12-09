@@ -478,7 +478,7 @@ export function TaskSheet({
               </div>
               {work && (
                 <p className={`agent-working ${work}`}>
-                  {work === "live" && <AgentTrail />}
+                  {work === "live" && <AgentTrail animate={Boolean(holder)} />}
                   <Glyph who="agent" profileId={holder?.id} />
                   {work === "stopped"
                     ? t("{0} stopped on this task", [agentName(holder)])

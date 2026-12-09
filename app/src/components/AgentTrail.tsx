@@ -8,7 +8,7 @@ const stitch = 9; // dash 5 + gap 4, in CSS (board.css)
  * `pathLength` is rounded to a whole number of stitches, so there is no seam where the outline
  * starts, whatever the card's size. With Reduce Motion it stays still.
  */
-export function AgentTrail() {
+export function AgentTrail({ animate }: { animate: boolean }) {
   const rect = useRef<SVGRectElement>(null);
   useLayoutEffect(() => {
     const element = rect.current;
@@ -26,6 +26,25 @@ export function AgentTrail() {
     observer.observe(element.ownerSVGElement ?? element);
     return () => observer.disconnect();
   }, []);
+  useLayoutEffect(() => {
+    const svg = rect.current?.ownerSVGElement;
+    if (!animate || !svg || svg.closest(".goal-preview-content")) return;
+    const observer =
+      typeof IntersectionObserver === "undefined"
+        ? null
+        : new IntersectionObserver(([entry]) => {
+            svg.toggleAttribute(
+              "data-animate",
+              entry.isIntersecting && entry.intersectionRatio > 0,
+            );
+          });
+    if (observer) observer.observe(svg);
+    else svg.dataset.animate = "";
+    return () => {
+      observer?.disconnect();
+      delete svg.dataset.animate;
+    };
+  }, [animate]);
   return (
     <svg className="agent-trail" aria-hidden="true">
       {/* Attributes rather than CSS geometry, which WebKit does not apply to <rect>. */}
