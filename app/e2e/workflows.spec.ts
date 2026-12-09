@@ -1151,13 +1151,47 @@ test("workspace, board, goals, transfer and note conflicts persist through the r
       "This note was changed outside Trama while you were editing.",
     ),
   ).toBeVisible();
+  await expect(editor).toHaveValue("# My unsaved change\n");
   expect(await readFile(note, "utf8")).toBe("# External change\n");
   await page
     .getByRole("button", { name: "Discard and reload", exact: true })
     .click();
   await expect(editor).toHaveValue("# External change\n");
+  let rejectSave = true;
+  await page.route("**/api/command", async (route) => {
+    const { command: action, args } = route.request().postDataJSON();
+    if (
+      action === "write_document" &&
+      args.path === `note-${run}.md` &&
+      rejectSave
+    ) {
+      rejectSave = false;
+      await route.fulfill({ json: { error: "Simulated save error" } });
+      return;
+    }
+    await route.continue();
+  });
   await editor.fill("# Saved edit\n");
+  await expect(
+    page.getByText("Couldn't save: Simulated save error"),
+  ).toBeVisible();
+  await expect(editor).toHaveValue("# Saved edit\n");
+  expect(await readFile(note, "utf8")).toBe("# External change\n");
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect.poll(() => readFile(note, "utf8")).toBe("# Saved edit\n");
+  await expect(
+    page.getByText("Couldn't save: Simulated save error"),
+  ).toBeHidden();
+
+  await writeFile(note, "# Another external change\n");
+  await editor.fill("# Keep this draft\n");
+  await expect(
+    page.getByRole("button", { name: "Keep my text" }),
+  ).toBeVisible();
+  await expect(editor).toHaveValue("# Keep this draft\n");
+  expect(await readFile(note, "utf8")).toBe("# Another external change\n");
+  await page.getByRole("button", { name: "Keep my text", exact: true }).click();
+  await expect.poll(() => readFile(note, "utf8")).toBe("# Keep this draft\n");
   await openBoard(page);
   for (const title of ["First task", "Second task"]) {
     await page

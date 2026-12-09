@@ -69,6 +69,13 @@ fn external_changes_cause_conflicts_without_losing_text_or_leaving_temporary_fil
         fs::read_to_string(root.join("note.md")).unwrap(),
         "External edit"
     );
+    let current = documents::read(&root, "note.md").unwrap();
+    let retried = documents::write(&root, "note.md", "Recovered draft", &current.version).unwrap();
+    assert_eq!(retried.text, "Recovered draft");
+    assert_eq!(
+        fs::read_to_string(root.join("note.md")).unwrap(),
+        "Recovered draft"
+    );
     assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
 }
 
