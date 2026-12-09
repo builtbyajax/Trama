@@ -5,6 +5,74 @@ use crate::{
     workspaces,
 };
 use serde_json::{json, Value};
+use std::{path::PathBuf, sync::Mutex};
+
+#[derive(Default)]
+struct SnapshotReader {
+    generation: u64,
+    workspace: Option<(PathBuf, Store)>,
+}
+
+impl SnapshotReader {
+    fn poll(&mut self, path: PathBuf, known: Option<&str>) -> store::Result<Value> {
+        if !self
+            .workspace
+            .as_ref()
+            .is_some_and(|(open, _)| open == &path)
+        {
+            self.workspace = Some((path.clone(), Store::open(&path)?));
+            self.generation += 1;
+        }
+        let (_, store) = self.workspace.as_ref().expect("workspace opened above");
+        store.check_supported_schema()?;
+        store.end_stale_sessions()?;
+        let (data, local, idle) = store.snapshot_version()?;
+        let version = format!("{}:{data}:{local}:{idle}", self.generation);
+        let snapshot = if known == Some(&version) {
+            None
+        } else {
+            Some(store.snapshot()?)
+        };
+        Ok(json!({"version": version, "snapshot": snapshot}))
+    }
+}
+
+#[cfg(test)]
+mod snapshot_reader_tests {
+    use super::*;
+
+    #[test]
+    fn polls_without_writing_and_notices_another_connection_commit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("workspace.sqlite");
+        let writer = Store::open(&path).unwrap();
+        let mut reader = SnapshotReader::default();
+        let first = reader.poll(path.clone(), None).unwrap();
+        let version = first["version"].as_str();
+        writer.db.execute_batch("BEGIN IMMEDIATE").unwrap();
+        let unchanged = reader.poll(path.clone(), version).unwrap();
+        assert!(unchanged["snapshot"].is_null());
+        let opened = Store::open(&path).unwrap();
+        assert!(opened.snapshot().unwrap().projects.is_empty());
+        writer.db.execute_batch(
+            "INSERT INTO projects (id, name, created_at) VALUES ('new', 'New project', 0); COMMIT;",
+        ).unwrap();
+        let updated = reader.poll(path, version).unwrap();
+        assert_ne!(updated["version"], first["version"]);
+        assert_eq!(updated["snapshot"]["projects"][0]["name"], "New project");
+    }
+}
+
+static SNAPSHOT_READER: Mutex<SnapshotReader> = Mutex::new(SnapshotReader {
+    generation: 0,
+    workspace: None,
+});
+
+fn snapshot_reader() -> std::sync::MutexGuard<'static, SnapshotReader> {
+    SNAPSHOT_READER
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+}
 fn text<'a>(args: &'a Value, name: &str) -> store::Result<&'a str> {
     args[name]
         .as_str()
@@ -16,6 +84,26 @@ fn encoded<T: serde::Serialize>(value: store::Result<T>) -> store::Result<Value>
 pub fn execute(command: &str, args: Value) -> store::Result<Value> {
     // Workspace commands come before opening the database: they choose which one that is.
     let workspace = || text(&args, "path");
+    // Keep workspace changes and their reader in sync, including closing a file before deletion.
+    let mut reader = matches!(
+        command,
+        "poll_snapshot"
+            | "open_workspace"
+            | "create_workspace"
+            | "switch_workspace"
+            | "remove_workspace"
+            | "delete_workspace"
+    )
+    .then(snapshot_reader);
+    if command == "poll_snapshot" {
+        return reader
+            .as_mut()
+            .expect("reader acquired above")
+            .poll(store::default_database_path()?, args["version"].as_str());
+    }
+    if let Some(reader) = &mut reader {
+        reader.workspace = None;
+    }
     match command {
         "list_workspaces" => return encoded(Ok(workspaces::list())),
         "dismiss_organized" => return encoded(workspaces::dismiss_organized()),

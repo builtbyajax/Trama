@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { errorMessage, loadSnapshot } from "../lib/api";
+import { errorMessage, loadSnapshot, pollSnapshot } from "../lib/api";
 import type { Snapshot } from "../lib/types";
 
 /**
@@ -13,20 +13,33 @@ export function useSnapshot(onLoaded: (snapshot: Snapshot) => void) {
   const [revision, setRevision] = useState(0);
   const snapshotRef = useRef<Snapshot | null>(null);
   const initialLoad = useRef(onLoaded);
+  const version = useRef<string | null>(null);
+  const request = useRef(0);
+  const polling = useRef(false);
   const refresh = useCallback(async (force = true) => {
+    if (!force && polling.current) return;
+    const current = ++request.current;
+    polling.current = true;
     try {
-      const loaded = await loadSnapshot();
+      const result =
+        !snapshotRef.current && force
+          ? { version: null, snapshot: await loadSnapshot() }
+          : await pollSnapshot(force ? null : version.current);
+      if (current !== request.current) return;
+      version.current = result.version;
+      const loaded = result.snapshot;
       setError(null);
-      if (JSON.stringify(snapshotRef.current) !== JSON.stringify(loaded)) {
+      if (loaded) {
         const first = snapshotRef.current === null;
         snapshotRef.current = loaded;
         setSnapshot(loaded);
         setRevision((v) => v + 1);
         if (first) initialLoad.current(loaded);
       }
-      if (force) setRevision((v) => v + 1);
     } catch (e) {
-      setError(errorMessage(e));
+      if (current === request.current) setError(errorMessage(e));
+    } finally {
+      if (current === request.current) polling.current = false;
     }
   }, []);
   useEffect(() => {

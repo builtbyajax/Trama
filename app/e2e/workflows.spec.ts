@@ -116,9 +116,18 @@ test("startup recovers from a failed read and History reserves its layout while 
   let recovering = false;
   await page.route("**/api/command", async (route) => {
     const action = route.request().postDataJSON()?.command;
-    if (action === "load_snapshot" && !recovering) {
+    if (
+      (action === "load_snapshot" || action === "poll_snapshot") &&
+      !recovering
+    ) {
       await gate;
       await route.fulfill({ json: { error: "Simulated workspace error" } });
+      return;
+    }
+    if (action === "poll_snapshot") {
+      await route.fulfill({
+        json: { result: { version: "recovered", snapshot: null } },
+      });
       return;
     }
     if (action === "git_snapshot") await gitGate;

@@ -359,7 +359,7 @@ impl Store {
         let timeout = std::time::Duration::from_secs(5);
         sql(db.busy_timeout(timeout))?;
         // Refuse a newer file before even changing its journal mode.
-        migrations::check_version(&db)?;
+        let version = migrations::check_version(&db)?;
         sql(db.execute_batch("PRAGMA foreign_keys=ON;"))?;
         // Journal-mode lock upgrades can return BUSY without invoking SQLite's busy handler.
         let deadline = std::time::Instant::now() + timeout;
@@ -379,22 +379,24 @@ impl Store {
             }
         }
         sql(db.busy_timeout(timeout))?;
-        // One immediate transaction for every step: a window and an agent opening an old
-        // database together must not both migrate it.
-        let tx = sql(db.transaction_with_behavior(TransactionBehavior::Immediate))?;
-        let version = migrations::check_version(&tx)?;
-        if version < SCHEMA_VERSION && path != Path::new(":memory:") {
-            let has_tables: bool = sql(tx.query_row(
-                "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table')",
-                [],
-                |r| r.get(0),
-            ))?;
-            if has_tables {
-                backups::create(path, version)?;
+        if version < SCHEMA_VERSION {
+            // One immediate transaction for every step: a window and an agent opening an old
+            // database together must not both migrate it.
+            let tx = sql(db.transaction_with_behavior(TransactionBehavior::Immediate))?;
+            let version = migrations::check_version(&tx)?;
+            if version < SCHEMA_VERSION && path != Path::new(":memory:") {
+                let has_tables: bool = sql(tx.query_row(
+                    "SELECT EXISTS(SELECT 1 FROM sqlite_schema WHERE type='table')",
+                    [],
+                    |r| r.get(0),
+                ))?;
+                if has_tables {
+                    backups::create(path, version)?;
+                }
             }
+            migrations::migrate(&tx)?;
+            sql(tx.commit())?;
         }
-        migrations::migrate(&tx)?;
-        sql(tx.commit())?;
         sql(db.set_db_config(
             rusqlite::config::DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE,
             false,
@@ -535,6 +537,17 @@ impl Store {
             events: self.events(task_id, project_id)?,
             documents: self.documents(Some((task_id, project_id)))?,
         })
+    }
+    pub(crate) fn snapshot_version(&self) -> Result<(i64, u64, i64)> {
+        let version = sql(self
+            .db
+            .query_row("PRAGMA data_version", [], |row| row.get(0)))?;
+        let idle = sql(self.db.query_row(
+            "SELECT COUNT(*) FROM agent_profiles WHERE ended_at IS NULL AND active_at < ?1",
+            [now() - agents::ACTIVE_SECONDS],
+            |row| row.get(0),
+        ))?;
+        Ok((version, self.db.total_changes(), idle))
     }
     pub fn snapshot(&self) -> Result<Snapshot> {
         Ok(Snapshot {

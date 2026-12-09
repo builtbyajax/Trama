@@ -44,6 +44,10 @@ export async function call<T>(
   return body.result;
 }
 export const loadSnapshot = () => call<Snapshot>("load_snapshot");
+export const pollSnapshot = (version: string | null) =>
+  call<{ version: string; snapshot: Snapshot | null }>("poll_snapshot", {
+    version,
+  });
 export const saveProject = (
   name: string,
   repositoryPath: string | null,
