@@ -1,11 +1,19 @@
 import { LoadingMark } from "../Loading";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { errorMessage, listDocuments, readDocument } from "../../lib/api";
 import { noteName, parseMarkdown, slug, toggleTodo } from "../../lib/markdown";
 import {
   type DocumentFile,
   type DocumentListing,
+  type Project,
   type Task,
   type TaskDocument,
 } from "../../lib/types";
@@ -51,6 +59,7 @@ export function NotesView({
   revision,
   openRequest,
   listHost,
+  onUnavailableFolder,
   treeHidden,
   onTreeHidden,
   treePeek,
@@ -76,6 +85,9 @@ export function NotesView({
   } | null;
   /** The sidebar the list is drawn in, null until it mounts; undefined keeps it beside the note. */
   listHost?: HTMLElement | null;
+  onUnavailableFolder: (
+    folder: Pick<Project, "id" | "documentsFolder"> | null,
+  ) => void;
   treeHidden: boolean;
   /** `forEditing` when the editor hides it, which is not kept for next time. */
   onTreeHidden: (hidden: boolean, forEditing?: boolean) => void;
@@ -91,6 +103,13 @@ export function NotesView({
 }) {
   const [listing, setListing] = useState<DocumentListing | null>(null);
   const [listError, setListError] = useState("");
+  const folderUnavailable = Boolean(listError && !listing);
+  const hasListing = listing !== null;
+  useLayoutEffect(() => {
+    if (hasListing) onUnavailableFolder(null);
+    else if (folderUnavailable)
+      onUnavailableFolder({ id: projectId, documentsFolder: root });
+  }, [hasListing, folderUnavailable, onUnavailableFolder, projectId, root]);
   const [editing, setEditing] = useState(false);
   const [openingNote, setOpeningNote] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -409,7 +428,7 @@ export function NotesView({
       />
     ),
   };
-  if (listError && !listing)
+  if (folderUnavailable)
     return (
       <div className="empty-state">
         <Icon name="warning" size={22} />

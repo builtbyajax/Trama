@@ -329,11 +329,36 @@ export function App() {
     hidePeek,
     endPeek,
   } = useSidebarLayout(reading ? "diff" : panel);
-  // Notes uses its file list as the sidebar; collapsing never reveals the old icon rail.
+  const [unavailableNotesFolder, setUnavailableNotesFolder] = useState<Pick<
+    Project,
+    "id" | "documentsFolder"
+  > | null>(null);
+  const notesFolderUnavailable =
+    unavailableNotesFolder &&
+    unavailableNotesFolder.id === project?.id &&
+    unavailableNotesFolder.documentsFolder === project.documentsFolder;
   const notesAside =
-    project && mode === "notes" && project.documentsFolder ? project : null;
+    project &&
+    mode === "notes" &&
+    project.documentsFolder &&
+    !notesFolderUnavailable
+      ? project
+      : null;
+  const [unavailableRepository, setUnavailableRepository] = useState<Pick<
+    Project,
+    "id" | "repositoryPath"
+  > | null>(null);
+  const repositoryUnavailable =
+    unavailableRepository &&
+    unavailableRepository.id === project?.id &&
+    unavailableRepository.repositoryPath === project.repositoryPath;
   const historyAside =
-    project && mode === "git" && project.repositoryPath ? project : null;
+    project &&
+    mode === "git" &&
+    project.repositoryPath &&
+    !repositoryUnavailable
+      ? project
+      : null;
   const sidebarVisible = reading
     ? false
     : historyAside
@@ -1366,6 +1391,7 @@ export function App() {
                         revision={revision}
                         openRequest={noteRequest}
                         listHost={notesAside ? notesHost : undefined}
+                        onUnavailableFolder={setUnavailableNotesFolder}
                         treeHidden={notesTreeHidden}
                         onTreeHidden={hideNotesTree}
                         treePeek={peek}
@@ -1477,7 +1503,10 @@ export function App() {
                       </GoalBoardTransition>
                     ) : mode === "git" ? (
                       <GitProject
-                        key={project.id}
+                        key={JSON.stringify([
+                          project.id,
+                          project.repositoryPath,
+                        ])}
                         project={project}
                         tasks={data.tasks}
                         revision={revision}
@@ -1487,6 +1516,7 @@ export function App() {
                         diffOpen={diffTitle !== null}
                         diffFilesHidden={diffFilesHidden}
                         onDiff={setDiffTitle}
+                        onUnavailableRepository={setUnavailableRepository}
                         notify={notify}
                         onEditProject={() => setProjectComposer({ project })}
                         onOpenTask={openTask}

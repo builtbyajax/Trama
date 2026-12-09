@@ -199,7 +199,6 @@
 .history-row.selected {
   background: var(--sel);
 }
-.history-item.selected:not([data-key="working"]),
 .history-row.selected {
   box-shadow: inset 0 0 0 1px var(--line);
 }
@@ -673,7 +672,6 @@
   align-items: flex-start;
   gap: 4px;
   padding: 10px 14px;
-  border: 1px solid var(--agent-line);
   border-radius: var(--radius-card);
   background: var(--agent-soft);
 }

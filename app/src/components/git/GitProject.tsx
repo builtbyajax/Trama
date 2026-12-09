@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { LoadingMark, SkeletonLine, SkeletonRows } from "../Loading";
 import {
   copyText,
@@ -55,6 +55,7 @@ export function GitProject({
   diffFilesHidden,
   notify,
   onDiff,
+  onUnavailableRepository,
   onEditProject,
   onOpenTask,
   onRefresh,
@@ -73,6 +74,9 @@ export function GitProject({
   notify: (text: string, error?: boolean) => void;
   /** Tells the app the title of the diff that opened, or null when it closed. */
   onDiff: (title: string | null) => void;
+  onUnavailableRepository: (
+    repository: Pick<Project, "id" | "repositoryPath"> | null,
+  ) => void;
   onEditProject: () => void;
   onOpenTask: (task: Task) => void;
   onRefresh: () => void;
@@ -81,6 +85,7 @@ export function GitProject({
   const [prs, setPrs] = useState<PullRequests | null>(null);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [selection, setSelection] = useState("");
   const [branch, setBranch] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -133,7 +138,12 @@ export function GitProject({
     return () => {
       active = false;
     };
-  }, [project.id, project.repositoryPath, revision]);
+  }, [project.id, project.repositoryPath, revision, retry]);
+  useLayoutEffect(() => {
+    // A refresh failure can keep the timeline when it already has usable data.
+    if (data) onUnavailableRepository(null);
+    else if (error) onUnavailableRepository(project);
+  }, [data, error, onUnavailableRepository, project]);
 
   const projectTasks = useMemo(
     () => tasks.filter((t) => t.projectId === project.id),
@@ -388,7 +398,11 @@ export function GitProject({
           {error}
         </p>
         <div className="empty-actions">
-          <button className="button" onClick={onRefresh}>
+          <button
+            className="button"
+            onClick={() => setRetry((attempt) => attempt + 1)}
+            disabled={refreshing}
+          >
             <span className="button-label">{t("Try again")}</span>
           </button>
           <button className="button primary" onClick={onEditProject}>

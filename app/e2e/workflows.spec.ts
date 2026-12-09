@@ -72,7 +72,7 @@ async function showGoals(page: Page) {
   ).toBeVisible();
 }
 
-test("startup recovers from a failed read and History reserves its layout while loading", async ({
+test("startup recovers and History restores navigation when Git cannot load", async ({
   page,
 }) => {
   const snapshot: Snapshot = {
@@ -114,8 +114,12 @@ test("startup recovers from a failed read and History reserves its layout while 
     releaseGit = resolve;
   });
   let recovering = false;
+  let gitFailed = false;
+  let rejectGit = false;
+  const replacementRepository = "/test/replacement-repo";
+  let snapshotChanged = false;
   await page.route("**/api/command", async (route) => {
-    const action = route.request().postDataJSON()?.command;
+    const { command: action, args } = route.request().postDataJSON();
     if (
       (action === "load_snapshot" || action === "poll_snapshot") &&
       !recovering
@@ -126,11 +130,44 @@ test("startup recovers from a failed read and History reserves its layout while 
     }
     if (action === "poll_snapshot") {
       await route.fulfill({
-        json: { result: { version: "recovered", snapshot: null } },
+        json: {
+          result: {
+            version: snapshotChanged ? "replaced" : "recovered",
+            snapshot:
+              snapshotChanged && args.version !== "replaced" ? snapshot : null,
+          },
+        },
       });
       return;
     }
-    if (action === "git_snapshot") await gitGate;
+    if (action === "git_snapshot" && !gitFailed) {
+      await gitGate;
+      gitFailed = true;
+      await route.fulfill({
+        json: { error: "Couldn't read a Git repository in this folder." },
+      });
+      return;
+    }
+    if (action === "git_snapshot" && rejectGit) {
+      await route.fulfill({
+        json: { error: "Couldn't read a Git repository in this folder." },
+      });
+      return;
+    }
+    if (action === "save_project") {
+      const { repositoryPath } = args;
+      expect(repositoryPath).toBe(replacementRepository);
+      snapshot.projects[0].repositoryPath = repositoryPath;
+      git.root = repositoryPath;
+      snapshotChanged = true;
+      rejectGit = false;
+      await route.fulfill({ json: { result: snapshot.projects[0] } });
+      return;
+    }
+    if (action === "choose_directory") {
+      await route.fulfill({ json: { result: replacementRepository } });
+      return;
+    }
     const result =
       action === "load_snapshot"
         ? snapshot
@@ -202,8 +239,53 @@ test("startup recovers from a failed read and History reserves its layout while 
     releaseGit();
   }
   await expect(
+    page.getByText("Couldn't read the repository", { exact: true }),
+  ).toBeVisible();
+  const navigation = page.getByRole("navigation", {
+    name: "Navigation",
+    exact: true,
+  });
+  await expect(
+    navigation.getByRole("button", { name: "Overview", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Collapse sidebar" }).click();
+  await expect(navigation).toHaveCount(0);
+  await page.getByRole("button", { name: "Expand sidebar" }).click();
+  await expect(
+    navigation.getByRole("button", { name: "Overview" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect(
     page.getByText("The history shows up here after the first commit."),
   ).toBeVisible();
+  await expect(page.locator(".sidebar-history .history-nav")).toBeVisible();
+
+  rejectGit = true;
+  await projectTab(page, "Home").click();
+  await page.getByRole("radio", { name: "History", exact: true }).click();
+  await expect(
+    page.getByText("Couldn't read the repository", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    navigation.getByRole("button", { name: "Overview" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Choose another repository" }).click();
+  const editProject = page.getByRole("dialog", { name: "Edit project" });
+  const changeRepository = editProject.getByRole("button", {
+    name: "Change repository folder",
+  });
+  await changeRepository.hover();
+  await expect(editProject.locator(".tooltip")).toHaveText(
+    "Change repository folder",
+  );
+  await changeRepository.click();
+  await expect(
+    editProject.getByTitle(replacementRepository, { exact: true }),
+  ).toBeVisible();
+  await editProject.getByRole("button", { name: "Save project" }).click();
+  await expect(editProject).toBeHidden();
+  await expect(page.locator(".sidebar-history .history-nav")).toBeVisible();
+});
 });
 
 test("empty workspace guidance and compact notes keep their context", async ({
