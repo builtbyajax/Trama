@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef, useState } from "react";
+import { memo, useLayoutEffect, useRef } from "react";
 import { t } from "../lib/i18n";
 import type { BoardView, FlowStage, Goal, Task } from "../lib/types";
 import { Board } from "./Board";
@@ -8,6 +8,16 @@ import { GoalProgressBar, goalDay, overdue } from "./Goals";
 
 /** The size the board is drawn at before it is scaled into the thumbnail. */
 const PREVIEW = { width: 800, height: 212 };
+// Use the thumbnail's width minus the frame's two 1px borders.
+const frameWidth = "(100cqw - 2px)";
+const frameSize = {
+  height: `min(${PREVIEW.height}px, calc(${frameWidth} * ${PREVIEW.height / PREVIEW.width}))`,
+};
+const responsiveTransform = `scale(min(1, calc(${frameWidth} / ${PREVIEW.width}px)))`;
+const previewSize = {
+  width: `max(${PREVIEW.width}px, 100%)`,
+  height: PREVIEW.height,
+};
 const none = () => {};
 const emptyGoals: Goal[] = [];
 
@@ -35,21 +45,30 @@ export const GoalThumbnail = memo(function GoalThumbnail({
   onMenu?: (x: number, y: number, trigger: HTMLElement, goal: Goal) => void;
 }) {
   const frame = useRef<HTMLSpanElement>(null);
-  const [width, setWidth] = useState(360);
+  const preview = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const element = frame.current;
-    if (!element) return;
-    const measure = () => setWidth(element.clientWidth);
-    measure();
-    const observer = new ResizeObserver(measure);
+    const content = preview.current;
+    if (!element || !content) return;
+    // Let browsers with CSS length division size the frame and preview in the same frame.
+    if (CSS.supports("transform", responsiveTransform)) {
+      content.style.transform = responsiveTransform;
+      return;
+    }
+    const fit = (width: number) => {
+      const scale = Math.min(1, width / PREVIEW.width);
+      content.style.transform = `scale(${scale})`;
+    };
+    fit(element.clientWidth);
+    const observer = new ResizeObserver(([entry]) => {
+      fit(entry.contentRect.width);
+    });
     observer.observe(element);
     return () => observer.disconnect();
   }, []);
   const open = tasks.filter((task) => task.status !== "done");
   const done = tasks.filter((task) => task.status === "done");
   const { id } = goal;
-  const previewWidth = Math.max(PREVIEW.width, width);
-  const scale = width / previewWidth;
   return (
     // Not a <button>: the board drawn inside has buttons of its own.
     <div
@@ -114,16 +133,13 @@ export const GoalThumbnail = memo(function GoalThumbnail({
           className="goal-thumbnail-frame"
           data-goal-board-anchor={id}
           ref={frame}
-          style={{ height: Math.ceil(PREVIEW.height * scale) + 2 }}
+          style={frameSize}
         >
           <span
             className="goal-preview-content"
+            ref={preview}
             inert
-            style={{
-              width: previewWidth,
-              height: PREVIEW.height,
-              transform: `scale(${scale})`,
-            }}
+            style={previewSize}
           >
             {view === "list" ? (
               <BoardList
