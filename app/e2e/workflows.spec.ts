@@ -54,27 +54,22 @@ async function selectWorkspaceAction(
   await page.keyboard.press("Enter");
 }
 
-// A project opens on its Project tab; the board is one tab over.
-const boardTab = (page: Page) =>
+const projectTab = (page: Page, name: "Home" | "Board") =>
   page
-    .getByLabel("Project view", { exact: true })
-    .getByRole("radio", { name: /^Board/ })
-    .click();
+    .getByRole("radiogroup", { name: "Project view", exact: true })
+    .getByRole("radio", { name, exact: true });
+const boardTab = (page: Page) => projectTab(page, "Board").click();
+
 async function openBoard(page: Page) {
   await boardTab(page);
-  const tile = page.locator("[data-goal-thumbnail]").first();
-  if (await tile.isVisible()) await tile.click();
-  await expect(page.locator(".goal-board-flight")).toHaveCount(0);
+  await expect(page.locator(".goal-board-surface")).toBeVisible();
 }
+
 async function showGoals(page: Page) {
-  await boardTab(page);
-  if (!(await page.locator(".goal-overview").isVisible()))
-    await page.keyboard.press("Meta+-");
+  await projectTab(page, "Home").click();
   await expect(
-    page
-      .getByLabel("Project view", { exact: true })
-      .getByRole("radio", { name: /^Board/ }),
-  ).toHaveAttribute("aria-checked", "true");
+    page.getByRole("region", { name: "Goals", exact: true }),
+  ).toBeVisible();
 }
 
 test("startup recovers from a failed read and History reserves its layout while loading", async ({
@@ -737,6 +732,8 @@ test("workspace, board, goals, transfer and note conflicts persist through the r
   const { home } = JSON.parse(
     await readFile("../.trama-local/e2e-state.json", "utf8"),
   );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const run = `${info.project.name}-${info.repeatEachIndex}-${Date.now()}`;
   const name = `Flow ${run}`;
   await page.goto("/");
@@ -771,11 +768,8 @@ test("workspace, board, goals, transfer and note conflicts persist through the r
     .getByRole("dialog")
     .getByRole("button", { name: "Create project", exact: true })
     .click();
-  await page
-    .getByLabel("Project view", { exact: true })
-    .getByRole("radio", { name: /^Project/ })
-    .click();
-  await page.getByRole("button", { name: "New goal", exact: true }).click();
+  await showGoals(page);
+  await page.getByRole("button", { name: "Create goal", exact: true }).click();
   await page
     .getByRole("dialog")
     .getByLabel("Name", { exact: true })
@@ -785,7 +779,8 @@ test("workspace, board, goals, transfer and note conflicts persist through the r
     .getByRole("button", { name: "Create goal", exact: true })
     .click();
   for (const title of ["First task", "Second task"]) {
-    await page.getByRole("button", { name: "New task", exact: true }).click();
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    await page.getByRole("menuitem", { name: /^New task/ }).click();
     await page
       .getByLabel("What needs to be done?", { exact: true })
       .fill(title);
@@ -801,7 +796,12 @@ test("workspace, board, goals, transfer and note conflicts persist through the r
       .getByRole("button", { name: "Create task", exact: true })
       .click();
   }
-  const cards = page.locator(".card[data-task-id]");
+  await showGoals(page);
+  await page
+    .getByRole("region", { name: "Goals", exact: true })
+    .getByRole("button", { name: /Release test/ })
+    .click();
+  const cards = page.locator(".goal-board-surface .card[data-task-id]");
   await expect(cards).toHaveCount(2);
   await cards.filter({ hasText: "First task" }).click();
   await page.getByRole("combobox", { name: "Status", exact: true }).click();
@@ -854,7 +854,9 @@ test("workspace, board, goals, transfer and note conflicts persist through the r
     from!.y + from!.height / 2,
     { steps: 3 },
   );
+  await expect(page.locator(".drag-overlay")).toBeVisible();
   await page.mouse.move(to!.x + to!.width / 2, to!.y + 30, { steps: 15 });
+  await expect(reviewColumn.locator(".drop-slot")).toBeVisible();
   await page.mouse.up();
   await expect
     .poll(
@@ -923,19 +925,20 @@ test("workspace, board, goals, transfer and note conflicts persist through the r
   await page
     .getByRole("button", { name: "Conclude goal", exact: true })
     .click();
-  await expect(page.locator(".goal-section-toggle")).toContainText("1");
-  await page.locator(".goal-section-toggle").click();
   const concludedGoal = page
-    .locator(".goal-concluded-row")
-    .filter({ hasText: "Release test" });
-  await expect(concludedGoal).toBeVisible();
-  await concludedGoal.click();
-  await page.getByRole("button", { name: "Reopen goal", exact: true }).click();
+    .getByRole("region", { name: "Recently delivered", exact: true })
+    .getByRole("button", { name: /Release test/ });
+  await concludedGoal.click({ button: "right" });
+  await page
+    .getByRole("menuitem", { name: "Reopen goal", exact: true })
+    .click();
   await page
     .getByRole("dialog", { name: "Reopen goal?", exact: true })
     .getByRole("button", { name: "Just reopen", exact: true })
     .click();
-  await expect(page.locator(".goal-crumb")).toContainText("Release test");
+  await expect(
+    page.getByRole("region", { name: "Recently delivered" }),
+  ).toHaveCount(0);
   data = await command<Snapshot>(request, "load_snapshot");
   expect(data.goals[0].completedAt).toBeNull();
   expect(data.tasks.every((task) => task.status === "done")).toBe(true);
