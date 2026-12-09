@@ -50,6 +50,8 @@ export function Select<T extends string>({
   disabled = false,
   search,
   align,
+  popupMinWidth,
+  popupMaxHeight,
   mark,
 }: {
   value: T;
@@ -67,6 +69,8 @@ export function Select<T extends string>({
   search?: string;
   /** "end" opens the list from the trigger's right edge, towards the left. */
   align?: "start" | "end";
+  popupMinWidth?: number;
+  popupMaxHeight?: number;
   /** Shown in the trigger instead of the chosen option's icon. */
   mark?: ReactNode;
 }) {
@@ -93,8 +97,10 @@ export function Select<T extends string>({
   // with group headings run longer, so they get the room to show whole. A searchable list holds
   // names, which need more room still.
   const { style, container } = usePopover(open, trigger, list, close, {
-    minWidth: searching ? 230 : size === "sm" ? 180 : 0,
-    maxHeight: options.some((option) => option.group) ? 440 : undefined,
+    minWidth: popupMinWidth ?? (searching ? 230 : size === "sm" ? 180 : 0),
+    maxHeight:
+      popupMaxHeight ??
+      (options.some((option) => option.group) ? 440 : undefined),
     align,
   });
   const selected = options.find((option) => option.value === value);
