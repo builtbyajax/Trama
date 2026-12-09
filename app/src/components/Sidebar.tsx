@@ -949,18 +949,18 @@ export function ContextMenu({
           />
         </div>
       )}
-      <div className="menu-rows">
-        {rows.map(row)}
-        {rows.length === 0 && search && (
-          <p className="menu-empty">{search.empty(query.trim())}</p>
-        )}
-      </div>
-      {pinned.length > 0 && (
-        <>
-          <div role="separator" className="menu-separator" />
-          {pinned.map(row)}
-        </>
+      {(rows.length > 0 || search) && (
+        <div className="menu-rows">
+          {rows.map(row)}
+          {rows.length === 0 && search && (
+            <p className="menu-empty">{search.empty(query.trim())}</p>
+          )}
+        </div>
       )}
+      {rows.length > 0 && pinned.length > 0 && (
+        <div role="separator" className="menu-separator" />
+      )}
+      {pinned.map(row)}
     </div>,
     document.body,
   );
