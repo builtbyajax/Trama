@@ -42,7 +42,10 @@ import type { MenuRequest } from "./TaskMenu";
 import { t } from "../lib/i18n";
 import { ariaKeys, shortcutLabel, shortcuts } from "../lib/shortcuts";
 
+const columnPageSize = 48;
+
 interface BoardProps {
+  previewLimit?: number;
   /** The names of every area of the project, so a color stays with its area. */
   allAreaNames?: string[];
   /** What the filters keep: the other cards stay in their place, faded. */
@@ -142,6 +145,7 @@ const measuring = { droppable: { strategy: MeasuringStrategy.Always } };
  */
 export function Board({
   tasks,
+  previewLimit,
   stages = [],
   matches,
   allAreaNames = [],
@@ -615,6 +619,7 @@ export function Board({
                     <Column
                       key={column.id}
                       column={column}
+                      previewLimit={previewLimit}
                       matches={matches}
                       bodyRef={(node) => {
                         if (node) bodies.current.set(column.id, node);
@@ -662,6 +667,7 @@ export function Board({
                 {concluded && (
                   <DoneColumn
                     tasks={concluded}
+                    previewLimit={previewLimit}
                     over={Boolean(drag) && drop?.status === "done"}
                     selectedId={selectedId}
                     menuId={menuId}
@@ -757,6 +763,7 @@ export function Board({
 
 function Column({
   column,
+  previewLimit,
   matches,
   bodyRef,
   draggedId,
@@ -777,6 +784,7 @@ function Column({
   onOpen,
 }: {
   column: Lane;
+  previewLimit?: number;
   matches?: (task: Task) => boolean;
   bodyRef: (node: HTMLDivElement | null) => void;
   draggedId?: string;
@@ -800,12 +808,15 @@ function Column({
   onOpen: (task: Task) => void;
 }) {
   const { setNodeRef } = useDroppable({ id: column.id });
+  const [limit, setLimit] = useState(columnPageSize);
+  const showMore = () => setLimit((value) => value + columnPageSize);
   const slotRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => attachScrollFade(listRef.current), []);
   const positions = useRef(new Map<string, number>());
   const shifts = useRef(new Map<HTMLElement, Animation>());
   useLayoutEffect(() => {
+    if (previewLimit !== undefined) return;
     const next = new Map<string, number>();
     listRef.current
       ?.querySelectorAll<HTMLElement>(".card[data-task-id]")
@@ -877,6 +888,18 @@ function Column({
     />
   );
   const { tasks, stage, status } = column;
+  const needed = Math.max(
+    slot ? slot.index + 2 : 0,
+    keyboardSlot ? keyboardSlot.index + 2 : 0,
+    tasks.findIndex((task) => task.id === (landedId ?? selectedId)) + 1,
+  );
+  const shown = matches ? tasks.filter(matches).length : tasks.length;
+  const shownTasks = tasks.slice(
+    0,
+    previewLimit ??
+      (shown === tasks.length ? Math.max(needed, limit) : tasks.length),
+  );
+  const more = previewLimit === undefined && shownTasks.length < tasks.length;
   const dragged = draggedId
     ? tasks.find((task) => task.id === draggedId)
     : undefined;
@@ -894,14 +917,16 @@ function Column({
       >
         <TaskCardContent task={{ ...slot.task, status }} />
       </div>,
-      ...tasks
+      ...shownTasks
         .filter((task) => task !== dragged)
         .map((task, i) => card(task, null, i < slot.index ? i : i + 1)),
     ];
     if (dragged) nodes.push(card(dragged, "hidden"));
   } else {
     // At its original place the dragged card doubles as the slot.
-    nodes = tasks.map((task) => card(task, task === dragged ? "origin" : null));
+    nodes = shownTasks.map((task) =>
+      card(task, task === dragged ? "origin" : null),
+    );
     if (keyboardSlot) {
       // The preview index counts the other cards; the moved card keeps its place as an outline.
       const others = tasks.filter((task) => task.id !== keyboardSlot.task.id);
@@ -921,7 +946,6 @@ function Column({
       );
     }
   }
-  const shown = matches ? tasks.filter(matches).length : tasks.length;
   return (
     <section
       ref={setNodeRef}
@@ -966,8 +990,22 @@ function Column({
           bodyRef(node);
         }}
         className="column-body scroll"
+        onScroll={
+          more
+            ? (event) => {
+                const { scrollHeight, scrollTop, clientHeight } =
+                  event.currentTarget;
+                if (scrollHeight - scrollTop - clientHeight < 240) showMore();
+              }
+            : undefined
+        }
       >
         {nodes}
+        {more && !slot && (
+          <button className="button small" type="button" onClick={showMore}>
+            {t("Show more")}
+          </button>
+        )}
         {empty && (
           <>
             <i className="card-ghost" aria-hidden="true" />
@@ -988,6 +1026,7 @@ export const doneShown = 30;
  */
 function DoneColumn({
   tasks,
+  previewLimit,
   over,
   selectedId,
   menuId,
@@ -996,6 +1035,7 @@ function DoneColumn({
   onArchive,
 }: {
   tasks: Task[];
+  previewLimit?: number;
   over: boolean;
   selectedId?: string | null;
   menuId?: string | null;
@@ -1020,7 +1060,7 @@ function DoneColumn({
         </span>
       </header>
       <div ref={attachScrollFade} className="column-body scroll">
-        {tasks.slice(0, doneShown).map((task) => (
+        {tasks.slice(0, previewLimit ?? doneShown).map((task) => (
           <TaskCard
             key={task.id}
             task={task}

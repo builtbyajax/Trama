@@ -49,6 +49,7 @@ interface Group {
 export function BoardList({
   projectId,
   controlsHost,
+  previewLimit,
   stages,
   activeGoal,
   allAreaNames,
@@ -62,6 +63,7 @@ export function BoardList({
 }: {
   projectId: string;
   controlsHost?: HTMLElement | null;
+  previewLimit?: number;
   stages: FlowStage[];
   activeGoal?: Goal;
   allAreaNames: string[];
@@ -223,14 +225,18 @@ export function BoardList({
                   {t("Waiting for you")}
                   <span className="count">{waiting.length}</span>
                 </h2>
-                <ul className="rows">{waiting.map(row)}</ul>
+                <ul className="rows">
+                  {waiting.slice(0, previewLimit).map(row)}
+                </ul>
               </section>
             )}
-            {groups.map((group) => (
+            {groups.slice(0, previewLimit).map((group) => (
               <section className="work-group" key={group.key}>
                 <h2 className="work-group-head">{group.head}</h2>
                 {!closed[group.key] && (
-                  <ul className="rows">{group.tasks.map(row)}</ul>
+                  <ul className="rows">
+                    {group.tasks.slice(0, previewLimit).map(row)}
+                  </ul>
                 )}
               </section>
             ))}

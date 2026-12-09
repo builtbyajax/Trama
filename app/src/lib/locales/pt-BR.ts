@@ -294,6 +294,7 @@ export const ptBR = {
   "Searching…": "Buscando…",
   "Show in Finder": "Mostrar no Finder",
   "Show less": "Mostrar menos",
+  "Show more": "Mostrar mais",
   "shows all shortcuts.": "abre todos os atalhos.",
   "Side by side": "Lado a lado",
   "Target: {0}. Press Space to drop or Esc to cancel.":

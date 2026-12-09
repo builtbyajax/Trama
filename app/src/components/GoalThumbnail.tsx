@@ -127,6 +127,7 @@ export const GoalThumbnail = memo(function GoalThumbnail({
           >
             {view === "list" ? (
               <BoardList
+                previewLimit={3}
                 projectId=""
                 stages={stages}
                 activeGoal={goal}
@@ -137,6 +138,7 @@ export const GoalThumbnail = memo(function GoalThumbnail({
               />
             ) : (
               <Board
+                previewLimit={3}
                 allAreaNames={names}
                 tasks={open}
                 stages={stages}
