@@ -3,8 +3,10 @@ import {
   useCallback,
   useRef,
   useState,
+  ViewTransition,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import { usePopover } from "../hooks/usePopover";
@@ -16,6 +18,7 @@ import { ProjectMark } from "./ProjectMark";
 import { usesWindowControls, WindowControls } from "./WindowControls";
 import { ContextMenu, type MenuItem } from "./Sidebar";
 import { t } from "../lib/i18n";
+import { RollingTitle } from "./RollingTitle";
 
 export interface Crumb {
   label: string;
@@ -86,6 +89,10 @@ export function Topbar({
     sidebarExpanded ? "Collapse sidebar" : "Expand sidebar",
   );
   const showWindowControls = usesWindowControls();
+  const projectCrumb = crumbs[0]?.project ? crumbs[0] : undefined;
+  const project = goal ? goalProject : projectCrumb?.project;
+  const trail = projectCrumb ? crumbs.slice(1) : crumbs;
+  const projectAnchor = useRef<HTMLSpanElement>(null);
   return (
     <header
       className={`topbar ${pages ? "has-project-pages" : ""}`}
@@ -141,46 +148,84 @@ export function Topbar({
         </button>
         <span className="topbar-divider" aria-hidden="true" />
         <nav className="crumbs" aria-label={t("Local")}>
-          {goal && goalProject && (
-            <GoalCrumb goal={goal} project={goalProject} />
-          )}
-          {crumbs.map((crumb, index) => {
-            const last = index === crumbs.length - 1;
-            const content = (
-              <>
-                {crumb.project && <ProjectMark project={crumb.project} />}
+          {project && (
+            <ViewTransition
+              default="none"
+              enter="topbar-crumb-in"
+              exit="topbar-crumb-out"
+            >
+              <span className="crumb-item project-crumb-item">
                 <span
-                  className="truncate button-label"
-                  data-tooltip={crumb.label}
+                  ref={projectAnchor}
+                  className="crumb lead project-crumb"
+                  aria-current={
+                    !goal && trail.length === 0 ? "page" : undefined
+                  }
                 >
-                  {crumb.label}
+                  <ProjectMark project={project} />
+                  <RollingTitle label={project.name} />
+                  {goal ? (
+                    <ViewTransition
+                      default="none"
+                      enter="topbar-crumb-in"
+                      exit="topbar-crumb-out"
+                    >
+                      <GoalCrumb
+                        goal={goal}
+                        project={project}
+                        anchor={projectAnchor}
+                      />
+                    </ViewTransition>
+                  ) : (
+                    trail.length > 0 &&
+                    projectCrumb?.onClick && (
+                      <button
+                        type="button"
+                        className="project-crumb-link"
+                        aria-label={project.name}
+                        onClick={projectCrumb.onClick}
+                      />
+                    )
+                  )}
                 </span>
-              </>
-            );
-            return (
-              <span key={index} className="crumb-item">
-                {index > 0 && (
-                  <span className="crumb-sep" aria-hidden="true">
-                    /
-                  </span>
-                )}
-                {crumb.onClick && !last ? (
-                  <button
-                    type="button"
-                    className={`crumb ${index === 0 ? "lead" : ""}`}
-                    onClick={crumb.onClick}
-                  >
-                    {content}
-                  </button>
-                ) : (
-                  <span
-                    className={`crumb ${index === 0 ? "lead" : ""} ${last ? "current" : ""}`}
-                    aria-current={last ? "page" : undefined}
-                  >
-                    {content}
-                  </span>
-                )}
               </span>
+            </ViewTransition>
+          )}
+          {trail.map((crumb, index) => {
+            const last = index === trail.length - 1;
+            const lead = index === 0 && !project;
+            const content = <RollingTitle label={crumb.label} />;
+            return (
+              <ViewTransition
+                key={index}
+                default="none"
+                enter="topbar-crumb-in"
+                exit="topbar-crumb-out"
+              >
+                <span className="crumb-item">
+                  {(index > 0 || projectCrumb) && (
+                    <span className="crumb-sep" aria-hidden="true">
+                      /
+                    </span>
+                  )}
+                  {crumb.onClick && !last ? (
+                    <button
+                      type="button"
+                      className={`crumb ${lead ? "lead" : ""}`}
+                      onClick={crumb.onClick}
+                    >
+                      {content}
+                    </button>
+                  ) : (
+                    <span
+                      className={`crumb ${lead ? "lead" : ""} ${last ? "current" : ""}`}
+                      aria-current={last ? "page" : undefined}
+                    >
+                      {content}
+                    </span>
+                  )}
+                </span>
+              </ViewTransition>
             );
           })}
         </nav>
@@ -222,41 +267,47 @@ export function TopbarSearch({ onSearch }: { onSearch: () => void }) {
   );
 }
 
-function GoalCrumb({ goal, project }: { goal: TopbarGoal; project: Project }) {
+function GoalCrumb({
+  goal,
+  project,
+  anchor,
+}: {
+  goal: TopbarGoal;
+  project: Project;
+  anchor: RefObject<HTMLSpanElement | null>;
+}) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   return (
-    <span className="crumb-item topbar-goal-item">
+    <span className="goal-crumb-suffix">
       <button
         ref={trigger}
         type="button"
-        className="crumb lead current goal-crumb"
+        className="goal-crumb"
         aria-haspopup="menu"
         aria-expanded={!!menu}
         aria-label={`${project.name} · ${t("Goal")}: ${goal.name}`}
         onClick={() => {
           if (menu) return setMenu(null);
-          const rect = trigger.current!.getBoundingClientRect();
-          setMenu({ x: rect.left, y: rect.bottom + 6 });
+          const rect = anchor.current?.getBoundingClientRect();
+          if (rect) setMenu({ x: rect.left, y: rect.bottom + 6 });
         }}
       >
-        <ProjectMark project={project} />
-        <span className="truncate button-label" data-tooltip={project.name}>
-          {project.name}
-        </span>
         <span className="crumb-sep" aria-hidden="true">
           ·
         </span>
-        <span className="goal-context button-label" data-tooltip={goal.name}>
-          {goal.version ?? goal.name}
-        </span>
+        <RollingTitle
+          className="goal-context"
+          label={goal.version ?? goal.name}
+          tooltip={goal.name}
+        />
         <Icon name="chevronDown" size={13} />
       </button>
       {menu && (
         <ContextMenu
           x={menu.x}
           y={menu.y}
-          anchor={trigger}
+          anchor={anchor}
           label={t("Goal")}
           search={goal.search}
           items={goal.items}

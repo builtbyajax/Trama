@@ -32,13 +32,18 @@ export function useNavigation(leave: () => boolean, arrived: () => void) {
       place.destination.kind === "project" &&
       target.destination.kind === "project" &&
       place.destination.id !== target.destination.id;
+    const switchingControls =
+      place.destination.kind !== target.destination.kind ||
+      place.mode !== target.mode;
     if (
-      (animate || switchingProjects) &&
+      (animate || switchingProjects || switchingControls) &&
       typeof document.startViewTransition === "function" &&
       !matchMedia("(prefers-reduced-motion: reduce)").matches
     ) {
       startTransition(() => {
-        addTransitionType("page-switch");
+        addTransitionType(
+          animate || switchingProjects ? "page-switch" : "topbar-switch",
+        );
         setPlace(target);
       });
     } else setPlace(target);

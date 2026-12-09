@@ -1212,7 +1212,13 @@ export function App() {
           pages={
             <>
               {project && (
-                <ProjectPages value={mode} onChange={slideProjectTab} />
+                <ViewTransition
+                  default="none"
+                  enter="topbar-controls-in"
+                  exit="topbar-controls-out"
+                >
+                  <ProjectPages value={mode} onChange={slideProjectTab} />
+                </ViewTransition>
               )}
               <div className="topbar-notices" ref={setNoticeHost}>
                 {connectionMessage && (
@@ -1261,7 +1267,16 @@ export function App() {
           }
           views={
             project && !reading && mode === "board" ? (
-              <BoardViews value={boardView} onChange={setBoardView} />
+              <ViewTransition
+                key="board"
+                default="none"
+                enter="topbar-controls-in"
+                exit="topbar-controls-out"
+              >
+                <div className="topbar-board-views">
+                  <BoardViews value={boardView} onChange={setBoardView} />
+                </div>
+              </ViewTransition>
             ) : undefined
           }
         />

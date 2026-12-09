@@ -661,12 +661,14 @@ html:active-view-transition-type(page-switch)::view-transition-new(root) {
   }
 }
 html:is(
+    :active-view-transition-type(topbar-switch),
     :active-view-transition-type(tab-slide-forward),
     :active-view-transition-type(tab-slide-back)
   )::view-transition-old(root) {
   display: none;
 }
 html:is(
+    :active-view-transition-type(topbar-switch),
     :active-view-transition-type(tab-slide-forward),
     :active-view-transition-type(tab-slide-back)
   )::view-transition-new(root) {
@@ -723,6 +725,56 @@ html:is(
   ::view-transition-old(.tab-slide-back),
   ::view-transition-new(.tab-slide-forward),
   ::view-transition-new(.tab-slide-back) {
+    animation-duration: 0s;
+  }
+}
+::view-transition-group(.topbar-controls-in),
+::view-transition-group(.topbar-controls-out),
+::view-transition-group(.topbar-crumb-in),
+::view-transition-group(.topbar-crumb-out) {
+  animation: none;
+}
+::view-transition-new(.topbar-crumb-in) {
+  animation: 200ms ease-out both topbar-crumb-in;
+}
+::view-transition-old(.topbar-crumb-out) {
+  animation: 140ms ease-in both topbar-crumb-out;
+}
+@keyframes topbar-crumb-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes topbar-crumb-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+::view-transition-new(.topbar-controls-in) {
+  animation: 200ms cubic-bezier(0.22, 0.75, 0.25, 1) both topbar-controls-in;
+}
+::view-transition-old(.topbar-controls-out) {
+  animation: 140ms ease-in both topbar-controls-out;
+}
+@keyframes topbar-controls-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes topbar-controls-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(.topbar-crumb-in),
+  ::view-transition-old(.topbar-crumb-out),
+  ::view-transition-new(.topbar-controls-in),
+  ::view-transition-old(.topbar-controls-out) {
     animation-duration: 0s;
   }
 }
@@ -1686,6 +1738,9 @@ html:is(
   grid-column: 3;
   justify-content: flex-end;
 }
+.topbar-board-views {
+  display: flex;
+}
 .topbar-project-pages {
   position: relative;
   left: auto;
@@ -1694,7 +1749,38 @@ html:is(
 }
 .topbar-leading .crumbs {
   flex: 1;
+}
+.topbar-title.button-label {
+  position: relative;
+  min-width: 0;
+  text-box: normal;
+  padding-block: 0;
+  margin-block: 0;
+}
+.topbar-title-reels {
+  display: block;
   overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  line-height: 1.3;
+  padding: 0.3em 0.1em;
+  margin: -0.3em -0.1em;
+  pointer-events: none;
+}
+.topbar-title-column,
+.topbar-title-letter {
+  display: inline-block;
+}
+.topbar-title-column {
+  position: relative;
+  vertical-align: baseline;
+}
+.topbar-title-column.rolling {
+  clip-path: inset(-2px -40em);
+}
+.topbar-title-letter.outgoing {
+  position: absolute;
+  inset: 0 auto auto 0;
 }
 .topbar-leading .crumb-item,
 .topbar-leading .crumb {
@@ -1707,24 +1793,47 @@ html:is(
 .crumbs:empty {
   display: none;
 }
-.topbar-goal-item {
-  min-width: 0;
-}
-.topbar-leading .topbar-goal-item:only-child {
+.topbar-leading .project-crumb-item:only-child {
   flex: 0 1 auto;
 }
-.topbar-goal-item .goal-crumb {
+.project-crumb {
+  position: relative;
   border-radius: 999px;
-  padding: 0 6px;
   height: 30px;
-  background: transparent;
 }
-.topbar-goal-item .goal-crumb:hover,
-.topbar-goal-item .goal-crumb[aria-expanded="true"] {
+.project-crumb:has(
+  .goal-crumb:hover,
+  .goal-crumb[aria-expanded="true"],
+  .project-crumb-link:hover
+) {
   background: var(--field-fill-hover);
 }
+.project-crumb-link,
+.goal-crumb::before {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+.goal-crumb::before {
+  content: "";
+}
+.goal-crumb-suffix {
+  min-width: 0;
+}
+.goal-crumb {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+}
 .goal-crumb > .icon,
-.goal-crumb > .project-mark {
+.project-crumb > .project-mark {
   flex: none;
 }
 .goal-crumb .crumb-sep {
@@ -1732,13 +1841,11 @@ html:is(
   flex: none;
 }
 .goal-context {
-  flex: none;
+  flex: 0 1 auto;
   min-width: 0;
   font-weight: 400;
   color: var(--ink-2);
-  max-width: min(140px, 60%);
-  overflow: hidden;
-  text-overflow: ellipsis;
+  max-width: 140px;
   white-space: nowrap;
 }
 @media (max-width: 1100px) {
