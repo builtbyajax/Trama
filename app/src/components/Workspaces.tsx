@@ -335,7 +335,7 @@ export function FirstWorkspace({
         <div className="first-workspace-actions">
           <button
             type="button"
-            className="button"
+            className="button ghost"
             disabled={busy}
             onClick={() =>
               void run(async () => {
