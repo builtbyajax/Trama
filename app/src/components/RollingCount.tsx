@@ -2,13 +2,25 @@ import { useLayoutEffect, useRef } from "react";
 import { useReducedMotion } from "../hooks/useReducedMotion";
 
 /** Rolls only changed digits, matching their place from the right. */
-export function RollingCount({ value }: { value: number }) {
+export function RollingCount({
+  value,
+  animateOnMount = false,
+}: {
+  value: number;
+  animateOnMount?: boolean;
+}) {
   const number = useRef<HTMLSpanElement>(null);
-  const previous = useRef(value);
+  const previous = useRef<number | null>(null);
   const reduceMotion = useReducedMotion();
   const digits = String(value).split("");
+  useLayoutEffect(
+    () => () => {
+      previous.current = null;
+    },
+    [],
+  );
   useLayoutEffect(() => {
-    const before = previous.current;
+    const before = previous.current ?? (animateOnMount ? 0 : value);
     previous.current = value;
     if (!number.current || before === value || reduceMotion) return;
     const oldDigits = String(before);
@@ -49,7 +61,7 @@ export function RollingCount({ value }: { value: number }) {
       });
     }
     return () => cleanups.forEach((clean) => clean());
-  }, [value, reduceMotion]);
+  }, [value, reduceMotion, animateOnMount]);
   return (
     <span ref={number} className="rolling-count" aria-hidden="true">
       {digits.map((digit, index) => (

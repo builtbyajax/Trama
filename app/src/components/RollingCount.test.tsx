@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { RollingCount } from "./RollingCount";
 const motion = vi.hoisted(() => ({ reduced: false }));
@@ -59,6 +60,20 @@ it("updates without motion when reduced motion is enabled", () => {
   view.rerender(<RollingCount value={2} />);
   expect(view.container.textContent).toBe("2");
   expect(animate).not.toHaveBeenCalled();
+});
+
+it("can roll from zero on entry, including when mount effects replay", () => {
+  const view = render(
+    <StrictMode>
+      <RollingCount value={12} animateOnMount />
+    </StrictMode>,
+  );
+  expect(animate.mock.calls.at(-2)?.[0][0]).toMatchObject({
+    transform: "translateY(100%)",
+  });
+  expect(
+    view.container.querySelectorAll(".rolling-count-outgoing"),
+  ).toHaveLength(2);
 });
 
 it("matches decimal places when the count gains or loses a digit", () => {
