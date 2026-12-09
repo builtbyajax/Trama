@@ -1508,7 +1508,12 @@ test("goal sections, board areas and project attention use the real workspace", 
   await expect(navigation.locator(".project-review-count")).toHaveText(
     String(reviewCount),
   );
-  await expect(navigation.locator(".project-agent-dot")).toHaveCount(1);
+  await expect(
+    navigation.getByRole("button", {
+      name: `Atlas verification, ${reviewCount} waiting for you, Agent working on 1 task`,
+      exact: true,
+    }),
+  ).toBeVisible();
   await expect(navigation.getByRole("button", { name: /Release/ })).toHaveCount(
     0,
   );
