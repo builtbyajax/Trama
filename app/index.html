@@ -15,6 +15,11 @@
       html {
         background: #0a0a0b;
       }
+      @property --startup-progress {
+        syntax: "<number>";
+        inherits: false;
+        initial-value: 0;
+      }
       #startup-mark {
         position: fixed;
         inset: 0;
@@ -34,8 +39,6 @@
         height: var(--height);
         border-radius: 999px;
         background: var(--agent, #a493ff);
-        transform-origin: var(--origin);
-        animation: startup-thread 1920ms var(--delay) infinite both;
       }
       #startup-mark > :nth-child(even) {
         background: var(--accent, #8db8ff);
@@ -45,73 +48,63 @@
         --y: 57.03125%;
         --width: 65.625%;
         --height: 9.375%;
-        --origin: left;
-        --start: scaleX(0);
-        --delay: -120ms;
+        --delay: 1320ms;
       }
       #startup-mark > :nth-child(2) {
         --x: 33.59375%;
         --y: 17.1875%;
         --width: 9.375%;
         --height: 65.625%;
-        --origin: bottom;
-        --start: scaleY(0);
-        --delay: 360ms;
+        --delay: 0ms;
       }
       #startup-mark > :nth-child(3) {
         --x: 17.1875%;
         --y: 33.59375%;
         --width: 65.625%;
         --height: 9.375%;
-        --origin: right;
-        --start: scaleX(0);
-        --delay: 840ms;
+        --delay: 440ms;
       }
       #startup-mark > :nth-child(4) {
         --x: 57.03125%;
         --y: 17.1875%;
         --width: 9.375%;
         --height: 65.625%;
-        --origin: top;
-        --start: scaleY(0);
-        --delay: 1320ms;
+        --delay: 880ms;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #startup-mark[data-animate] > span {
+          animation: startup-thread 1760ms linear var(--delay) infinite both;
+        }
+        /* Grow the rounded boxes themselves so their leading ends stay round. */
+        #startup-mark[data-animate] > :nth-child(odd) {
+          width: calc(var(--width) * var(--startup-progress));
+        }
+        #startup-mark[data-animate] > :nth-child(even) {
+          height: calc(var(--height) * var(--startup-progress));
+        }
+        #startup-mark[data-animate] > :nth-child(1) {
+          left: calc(var(--x) + var(--width) * (1 - var(--startup-progress)));
+        }
+        #startup-mark[data-animate] > :nth-child(2) {
+          top: calc(var(--y) + var(--height) * (1 - var(--startup-progress)));
+        }
       }
       @keyframes startup-thread {
         0% {
-          transform: var(--start);
+          --startup-progress: 0;
+          opacity: 0;
         }
-        23%,
+        25%,
         100% {
-          transform: none;
+          --startup-progress: 1;
         }
-        0%,
+        4%,
         50% {
           opacity: 1;
         }
         75%,
         100% {
           opacity: 0;
-        }
-        0%,
-        23% {
-          z-index: 4;
-        }
-        25%,
-        48% {
-          z-index: 3;
-        }
-        50%,
-        73% {
-          z-index: 2;
-        }
-        75%,
-        100% {
-          z-index: 1;
-        }
-      }
-      @media (prefers-reduced-motion: reduce) {
-        #startup-mark > span {
-          animation: none;
         }
       }
     </style>
@@ -121,6 +114,11 @@
     <div id="startup-mark" aria-hidden="true">
       <span></span><span></span><span></span><span></span>
     </div>
+    <script id="startup-animation">
+      if (window.CSS && CSS.registerProperty) {
+        document.getElementById("startup-mark").setAttribute("data-animate", "");
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
