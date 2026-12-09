@@ -788,6 +788,8 @@ export const ptBR = {
   Book: "Livro",
   "Branch|icon": "Ramo",
   Camera: "Câmera",
+  "Change notes folder": "Trocar pasta de notas",
+  "Change repository folder": "Trocar pasta do repositório",
   Chart: "Gráfico",
   Chat: "Conversa",
   "Choose notes folder": "Escolher pasta de notas",

@@ -46,6 +46,12 @@ export function ProjectComposer({
   );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const repositoryFolderLabel = t(
+    path ? "Change repository folder" : "Choose repository folder",
+  );
+  const notesFolderLabel = t(
+    notesFolder ? "Change notes folder" : "Choose notes folder",
+  );
   async function choose() {
     try {
       const chosen = await chooseDirectory();
@@ -130,14 +136,12 @@ export function ProjectComposer({
               </span>
               <button
                 type="button"
-                className="button ghost"
-                aria-label={t("Choose repository folder")}
+                className="icon-button"
+                aria-label={repositoryFolderLabel}
+                data-tooltip={repositoryFolderLabel}
                 onClick={choose}
               >
-                <Icon name="folder" size={14} />
-                <span className="button-label">
-                  {path ? t("Change folder") : t("Choose…")}
-                </span>
+                <Icon name={path ? "arrowsSwap" : "folderPlus"} size={15} />
               </button>
             </div>
             <div className="project-folder-row">
@@ -150,18 +154,19 @@ export function ProjectComposer({
               </span>
               <button
                 type="button"
-                className="button ghost"
-                aria-label={t("Choose notes folder")}
+                className="icon-button"
+                aria-label={notesFolderLabel}
+                data-tooltip={notesFolderLabel}
                 onClick={() =>
                   void chooseDirectory(t("Project notes folder"))
                     .then((chosen) => chosen && setNotesFolder(chosen))
                     .catch((e) => setError(errorMessage(e)))
                 }
               >
-                <Icon name="folder" size={14} />
-                <span className="button-label">
-                  {notesFolder ? t("Change folder") : t("Choose…")}
-                </span>
+                <Icon
+                  name={notesFolder ? "arrowsSwap" : "folderPlus"}
+                  size={15}
+                />
               </button>
             </div>
           </section>

@@ -117,7 +117,7 @@ export function AppearancePicker({
             setOpen(!open);
           }}
         >
-          <Icon name="shapes" size={14} />
+          <Icon name="layoutGrid" size={14} />
           <span className="button-label">{t("Choose icon")}</span>
         </button>
       </div>

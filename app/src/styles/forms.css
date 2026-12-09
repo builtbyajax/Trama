@@ -562,8 +562,7 @@
 .project-composer .appearance-picker > p {
   display: none;
 }
-.project-composer .appearance-row > .button,
-.project-folder-row > .button {
+.project-composer .appearance-row > .button {
   padding-inline: 12px;
 }
 .project-folders {
@@ -596,6 +595,6 @@
   font-size: 13px;
   color: var(--ink-2);
 }
-.project-folder-row > .button {
+.project-folder-row > .icon-button {
   flex: none;
 }
