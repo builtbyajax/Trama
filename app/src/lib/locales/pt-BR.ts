@@ -264,6 +264,23 @@ export const ptBR = {
   "Moved to “{0}”.": "Movida para “{0}”.",
   navigate: "navegar",
   Navigation: "Navegação",
+  "Move between tabs horizontally and sidebar items vertically.":
+    "Na horizontal, troque de aba. Na vertical, percorra a barra lateral.",
+  "Switch pages": "Trocar de página",
+  "Navigation modifier": "Tecla de ativação",
+  "Navigation gesture": "Gesto de navegação",
+  "Click and drag": "Clique e arraste",
+  "Hold the modifier and drag with the primary mouse button.":
+    "Segure a tecla de ativação e arraste com o botão principal do mouse.",
+  "Two-finger swipe": "Deslize com dois dedos",
+  "Hold the modifier and swipe on the trackpad without clicking.":
+    "Segure a tecla de ativação e deslize no touchpad sem clicar.",
+  "Choose a different key for page swiping or turn off goal board scrolling.":
+    "Escolha outra tecla para trocar de página ou desative a rolagem do quadro.",
+  "Goal board": "Quadro do objetivo",
+  "Scroll to open or close the board": "Rolar para abrir ou fechar o quadro",
+  "Hold the modifier while scrolling vertically in Home or Board.":
+    "Segure a tecla escolhida e role na vertical na Home ou no Quadro.",
   "New project…": "Novo projeto…",
   "New task": "Nova tarefa",
   "No branch": "Sem branch",

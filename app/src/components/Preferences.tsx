@@ -1,6 +1,8 @@
 import { LoadingMark, SkeletonLine } from "./Loading";
 import type { CardFields } from "../lib/taskCards";
 import { CardPreferences } from "./CardPreferences";
+import { NavigationPreferences } from "./NavigationPreferences";
+import type { NavigationGestures } from "../lib/navigationGestures";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   agentPath,
@@ -20,10 +22,11 @@ import { language, languages, setLanguage, t } from "../lib/i18n";
 import type { AppUpdater } from "../hooks/useAppUpdater";
 
 export type PreferencesSection =
-  "general" | "cards" | "projects" | "agent" | "updates";
+  "general" | "navigation" | "cards" | "projects" | "agent" | "updates";
 
 const sections: { id: PreferencesSection; icon: IconName }[] = [
   { id: "general", icon: "gear" },
+  { id: "navigation", icon: "compass" },
   { id: "cards", icon: "board" },
   { id: "projects", icon: "folder" },
   { id: "agent", icon: "terminal" },
@@ -37,9 +40,11 @@ const sectionTitle = (section: PreferencesSection) =>
       ? t("Task cards")
       : section === "projects"
         ? t("Projects")
-        : section === "agent"
-          ? t("Agent and MCP")
-          : t("Updates");
+        : section === "navigation"
+          ? t("Navigation")
+          : section === "agent"
+            ? t("Agent and MCP")
+            : t("Updates");
 
 /** Takes the sidebar's place while Preferences is open, like the sections of macOS Settings. */
 export function PreferencesNav({
@@ -83,6 +88,8 @@ export function Preferences({
   notify,
   cardFields,
   onCardFields,
+  navigationGestures,
+  onNavigationGestures,
   onEdit,
   onAddProject,
   updater,
@@ -96,6 +103,8 @@ export function Preferences({
   notify: (message: string, error?: boolean) => void;
   cardFields: CardFields;
   onCardFields: (value: CardFields) => void;
+  navigationGestures: NavigationGestures;
+  onNavigationGestures: (value: NavigationGestures) => void;
   onEdit: (project: Project) => void;
   onAddProject: () => void;
   updater: AppUpdater;
@@ -127,11 +136,13 @@ export function Preferences({
   const lead =
     section === "general"
       ? t("The language and where your data lives.")
-      : section === "projects"
-        ? t("The projects of the open workspace, in sidebar order.")
-        : section === "agent"
-          ? t("How Claude Code, Codex and other agents reach Trama.")
-          : t("Installed version: {0}.", [updater.installedVersion ?? "—"]);
+      : section === "navigation"
+        ? t("Move between tabs horizontally and sidebar items vertically.")
+        : section === "projects"
+          ? t("The projects of the open workspace, in sidebar order.")
+          : section === "agent"
+            ? t("How Claude Code, Codex and other agents reach Trama.")
+            : t("Installed version: {0}.", [updater.installedVersion ?? "—"]);
   return (
     <div className="page scroll">
       <div className="page-inner narrow preferences">
@@ -153,6 +164,12 @@ export function Preferences({
         </header>
         {section === "cards" ? (
           <CardPreferences fields={cardFields} onChange={onCardFields} />
+        ) : section === "navigation" ? (
+          <NavigationPreferences
+            value={navigationGestures}
+            onChange={onNavigationGestures}
+            notify={notify}
+          />
         ) : section === "general" ? (
           <>
             <section className="settings-group">

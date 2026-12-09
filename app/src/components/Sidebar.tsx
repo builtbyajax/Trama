@@ -45,6 +45,23 @@ export type Destination =
   | { kind: "preferences"; section?: PreferencesSection }
   | { kind: "project"; id: string };
 
+export const sidebarWorkItems = [
+  {
+    kind: "overview",
+    icon: "overview",
+    label: "Overview",
+    keys: shortcuts.overview,
+  },
+  {
+    kind: "archive",
+    icon: "archive",
+    label: "Archive",
+    keys: shortcuts.archive,
+  },
+  { kind: "notes", icon: "vault", label: "Vaults", keys: shortcuts.notes },
+  { kind: "agents", icon: "bot", label: "Agents", keys: undefined },
+] as const;
+
 interface SidebarProps {
   projects: Project[];
   /** Open tasks (not done) per project id. */
@@ -223,39 +240,21 @@ export function Sidebar({
             </div>
           )}
           <div className="sidebar-group">
-            <NavItem
-              rail={rail}
-              icon="overview"
-              label={t("Overview")}
-              keys={shortcuts.overview}
-              selected={destination.kind === "overview"}
-              onClick={() => onNavigate({ kind: "overview" })}
-            />
-            <NavItem
-              rail={rail}
-              icon="archive"
-              label={t("Archive")}
-              target="archive"
-              keys={shortcuts.archive}
-              selected={destination.kind === "archive"}
-              onClick={() => onNavigate({ kind: "archive" })}
-            />
-            <NavItem
-              rail={rail}
-              icon="vault"
-              label={t("Vaults")}
-              keys={shortcuts.notes}
-              selected={destination.kind === "notes"}
-              onClick={() => onNavigate({ kind: "notes" })}
-            />
-            <NavItem
-              rail={rail}
-              icon="bot"
-              label={t("Agents")}
-              count={connected.length || undefined}
-              selected={destination.kind === "agents"}
-              onClick={() => onNavigate({ kind: "agents" })}
-            />
+            {sidebarWorkItems.map(({ kind, icon, label, keys }) => (
+              <NavItem
+                key={kind}
+                rail={rail}
+                icon={icon}
+                label={t(label)}
+                target={kind === "archive" ? kind : undefined}
+                keys={keys}
+                count={
+                  kind === "agents" ? connected.length || undefined : undefined
+                }
+                selected={destination.kind === kind}
+                onClick={() => onNavigate({ kind })}
+              />
+            ))}
           </div>
 
           <div className="sidebar-section">

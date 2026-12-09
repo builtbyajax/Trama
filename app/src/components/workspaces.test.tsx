@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { defaultCardFields } from "../lib/taskCards";
+import { readNavigationGestures } from "../lib/navigationGestures";
 import {
   cleanup,
   render,
@@ -312,6 +313,8 @@ function General({
 }) {
   return (
     <Preferences
+      navigationGestures={readNavigationGestures(null)}
+      onNavigationGestures={() => {}}
       cardFields={defaultCardFields}
       onCardFields={() => {}}
       data={data}

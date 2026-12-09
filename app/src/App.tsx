@@ -8,6 +8,7 @@ import {
   startTransition,
   ViewTransition,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -60,8 +61,17 @@ import { ProjectPage } from "./components/ProjectPage";
 import { GoalBoardTransition } from "./components/GoalBoardTransition";
 import { goalStage, overviewGoals, openOverviewGoals } from "./lib/versions";
 import { useStoredState } from "./hooks/useStoredState";
+import {
+  gestureKeyHeld,
+  readNavigationGestures,
+} from "./lib/navigationGestures";
 import { Overview } from "./components/Overview";
-import { Sidebar, projectHues, type Destination } from "./components/Sidebar";
+import {
+  Sidebar,
+  projectHues,
+  sidebarWorkItems,
+  type Destination,
+} from "./components/Sidebar";
 import { GitProject } from "./components/git/GitProject";
 import { ProjectComposer, ProjectDelete } from "./components/ProjectComposer";
 import { ProjectSwitcher } from "./components/ProjectSwitcher";
@@ -310,14 +320,29 @@ export function App() {
         ? `preferences:${destination.section ?? "general"}`
         : destination.kind;
   const hasPage = data !== null;
+  const [navigationGestures, setNavigationGestures] = useStoredState(
+    "trama.navigation-gestures.v1",
+    readNavigationGestures,
+    JSON.stringify,
+  );
+  const windowFrame = useRef<HTMLDivElement>(null);
+  const wheelGesture = useRef({
+    action: "",
+    at: -Infinity,
+    x: 0,
+    y: 0,
+    reverse: 0,
+    used: false,
+  });
   const previousPage = useRef<string | null>(null);
   const pageContent = useRef<HTMLDivElement>(null);
-  const tabDrag = useRef<{
+  const navigationTab = destination.kind === "notes" ? vaultView : mode;
+  const navigationDrag = useRef<{
     pointerId: number;
     x: number;
     y: number;
     page: string;
-    mode: ProjectMode;
+    tab: ProjectMode | VaultView;
   } | null>(null);
   const boardView: BoardView =
     project && boardViews[project.id] === "list" ? "list" : "kanban";
@@ -500,48 +525,88 @@ export function App() {
     if (next !== vaultView)
       slideTabs(next === "folders", () => setVaultView(next));
   }
-  function startTabDrag(event: PointerEvent<HTMLDivElement>) {
+  function startNavigationDrag(event: PointerEvent<HTMLDivElement>) {
     if (
-      !project ||
-      selectedTask ||
-      reading ||
+      !hasPage ||
+      navigationGestures.mode !== "drag" ||
       event.defaultPrevented ||
+      !gestureKeyHeld(event, navigationGestures.navigationKey) ||
       !event.isPrimary ||
       event.button !== 0 ||
       event.pointerType !== "mouse" ||
       !(event.target instanceof Element) ||
-      !event.target.matches(
-        ".project-body, .content, .project-page, .page-inner, .board, .column-body, .board-list, .work-list, .git-page, .git-split, .notes, .empty-state",
-      ) ||
+      !event.currentTarget.contains(event.target) ||
+      event.target.closest("dialog[open]") ||
       document.documentElement.classList.contains("is-panning")
     )
       return;
-    tabDrag.current = {
+    // The window owns the gesture so the underlying control cannot start a drag or receive a click.
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    navigationDrag.current = {
       pointerId: event.pointerId,
       x: event.clientX,
       y: event.clientY,
       page: pageKey,
-      mode,
+      tab: navigationTab,
     };
   }
-  function endTabDrag(event: PointerEvent<HTMLDivElement>) {
-    const drag = tabDrag.current;
-    tabDrag.current = null;
+  function endNavigationDrag(event: PointerEvent<HTMLDivElement>) {
+    const drag = navigationDrag.current;
+    navigationDrag.current = null;
     if (
       !drag ||
       drag.pointerId !== event.pointerId ||
       drag.page !== pageKey ||
-      drag.mode !== mode ||
+      drag.tab !== navigationTab ||
       event.defaultPrevented ||
-      window.getSelection()?.isCollapsed === false
+      !gestureKeyHeld(event, navigationGestures.navigationKey)
     )
       return;
-    const dx = event.clientX - drag.x;
-    const dy = event.clientY - drag.y;
-    if (Math.abs(dx) < 80 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
-    const index = projectPages.findIndex((page) => page.mode === mode);
-    const next = projectPages[index - Math.sign(dx)];
-    if (next) slideProjectTab(next.mode);
+    const dx = drag.x - event.clientX;
+    const dy = drag.y - event.clientY;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) >= 80) moveByGesture(dx, dy);
+  }
+  function moveByGesture(dx: number, dy: number) {
+    if (dx !== 0 && Math.abs(dx) >= Math.abs(dy) * 1.5) {
+      if (destination.kind === "notes") {
+        const next = dx > 0 ? "folders" : "notes";
+        if (next === vaultView) return false;
+        slideVaultTab(next);
+        return true;
+      }
+      if (!project) return false;
+      const index = projectPages.findIndex((page) => page.mode === mode);
+      const next = projectPages[index + Math.sign(dx)];
+      if (!next) return false;
+      slideProjectTab(next.mode);
+      return true;
+    }
+    if (dy !== 0 && Math.abs(dy) >= Math.abs(dx) * 1.5) {
+      const destinations: Destination[] = [
+        ...sidebarWorkItems.map(({ kind }) => ({ kind })),
+        ...(data?.projects ?? []).map(({ id }) => ({
+          kind: "project" as const,
+          id,
+        })),
+        {
+          kind: "preferences",
+          ...(updater.updateNoticeDismissed && { section: "updates" }),
+        },
+      ];
+      const index = destinations.findIndex((item) =>
+        item.kind === "project"
+          ? destination.kind === "project" && item.id === destination.id
+          : item.kind === destination.kind,
+      );
+      const next = destinations[index + Math.sign(dy)];
+      if (!next) return false;
+      if (reading) setDiffTitle(null);
+      navigate(next, true);
+      return true;
+    }
+    return false;
   }
   function zoomGoal(
     id: string,
@@ -798,30 +863,87 @@ export function App() {
         else enterLastGoal();
       }
     };
-    const wheel = (event: WheelEvent) => {
-      if (
-        !event.altKey ||
-        selectedTask ||
-        document.querySelector('dialog[open],[role="menu"]')
-      )
-        return;
+    window.addEventListener("keydown", key, true);
+    return () => window.removeEventListener("keydown", key, true);
+  });
+  const onGestureWheel = useEffectEvent((event: WheelEvent) => {
+    if (
+      event.defaultPrevented ||
+      document.querySelector('dialog[open],[role="menu"]')
+    )
+      return;
+    const switchPage =
+      navigationGestures.mode === "swipe" &&
+      gestureKeyHeld(event, navigationGestures.navigationKey);
+    const boardScroll =
+      !selectedTask &&
+      project &&
+      (mode === "board" || mode === "project") &&
+      event.target instanceof Node &&
+      pageContent.current?.contains(event.target) &&
+      gestureKeyHeld(event, navigationGestures.boardKey);
+    const action = switchPage ? "page" : boardScroll ? "board" : "";
+    const gesture = wheelGesture.current;
+    const now = performance.now();
+    // Momentum arrives as more wheel events in the same burst, even after the page changes.
+    if (action !== gesture.action || now - gesture.at > 220) {
+      Object.assign(gesture, { action, x: 0, y: 0, reverse: 0, used: false });
+    }
+    gesture.at = now;
+    if (!action) return;
+
+    const deltaMode = event.deltaMode;
+    const scale =
+      deltaMode === 1 ? 16 : deltaMode === 2 ? window.innerHeight : 1;
+    if (action === "board") {
+      if (Math.abs(event.deltaY) <= Math.abs(event.deltaX)) return;
       const out = mode === "board" && event.deltaY > 0;
       const into = mode === "project" && event.deltaY < 0;
-      if (!out && !into) return;
+      if (!gesture.used && !out && !into) return;
       event.preventDefault();
+      if (gesture.used) return;
+      gesture.used = true;
       if (out) showProjectPage();
       else enterLastGoal();
-    };
-    window.addEventListener("keydown", key, true);
-    const content = document.querySelector(".content");
-    content?.addEventListener("wheel", wheel as EventListener, {
-      passive: false,
-    });
-    return () => {
-      window.removeEventListener("keydown", key, true);
-      content?.removeEventListener("wheel", wheel as EventListener);
-    };
+      return;
+    }
+
+    event.preventDefault();
+    const threshold = 64;
+    const dx = event.deltaX * scale;
+    const dy = event.deltaY * scale;
+    if (gesture.used) {
+      const horizontal = Math.abs(gesture.x) > Math.abs(gesture.y);
+      const direction = Math.sign(horizontal ? gesture.x : gesture.y);
+      const step = (horizontal ? dx : dy) * direction;
+      if (step > 0) gesture.reverse = 0;
+      if (step < 0) gesture.reverse -= step;
+      if (gesture.reverse < threshold) return;
+
+      // A deliberate reversal starts another swipe without waiting for momentum to stop.
+      const reversed = -direction * gesture.reverse;
+      gesture.x = horizontal ? reversed : 0;
+      gesture.y = horizontal ? 0 : reversed;
+      gesture.reverse = 0;
+    } else {
+      gesture.x += dx;
+      gesture.y += dy;
+    }
+    const major = Math.max(Math.abs(gesture.x), Math.abs(gesture.y));
+    const minor = Math.min(Math.abs(gesture.x), Math.abs(gesture.y));
+    if (major < threshold || major < minor * 1.5) return;
+    gesture.used = moveByGesture(gesture.x, gesture.y);
+    if (!gesture.used) {
+      gesture.x = 0;
+      gesture.y = 0;
+    }
   });
+  useEffect(() => {
+    const frame = windowFrame.current;
+    const wheel = (event: WheelEvent) => onGestureWheel(event);
+    frame?.addEventListener("wheel", wheel, { passive: false });
+    return () => frame?.removeEventListener("wheel", wheel);
+  }, [hasPage]);
   useLayoutEffect(() => {
     const target = goalZoom.current;
     goalZoom.current = null;
@@ -1185,7 +1307,16 @@ export function App() {
     crumbs.push({ label: selectedTask.title });
   const content = (
     <AgentProfilesContext.Provider value={profiles}>
-      <div className="window">
+      <div
+        className="window"
+        ref={windowFrame}
+        onPointerDownCapture={startNavigationDrag}
+        onPointerUp={endNavigationDrag}
+        onLostPointerCapture={(event) => {
+          if (navigationDrag.current?.pointerId === event.pointerId)
+            navigationDrag.current = null;
+        }}
+      >
         <Topbar
           sidebarExpanded={
             inPreferences || (reading ? !diffFilesHidden : sidebarVisible)
@@ -1388,17 +1519,7 @@ export function App() {
             />
           ) : null}
           <main className="island">
-            <div
-              className="project-body"
-              onPointerDown={startTabDrag}
-              onPointerUp={endTabDrag}
-              onPointerLeave={() => {
-                tabDrag.current = null;
-              }}
-              onPointerCancel={() => {
-                tabDrag.current = null;
-              }}
-            >
+            <div className="project-body">
               <ViewTransition
                 default="none"
                 update={{
@@ -1626,6 +1747,8 @@ export function App() {
                       notify={notify}
                       cardFields={cardFields}
                       onCardFields={setCardFields}
+                      navigationGestures={navigationGestures}
+                      onNavigationGestures={setNavigationGestures}
                       onEdit={(project) => setProjectComposer({ project })}
                       onAddProject={() => setProjectComposer({})}
                       updater={updater}
