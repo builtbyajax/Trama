@@ -11,7 +11,6 @@ import {
   shortName,
 } from "../lib/agents";
 import { AgentBot } from "./AgentBot";
-import { AgentTrail } from "./AgentTrail";
 import { Glyph } from "./BoardFilters";
 import { Icon } from "./Icon";
 import { menuRequest, type MenuRequest } from "./TaskMenu";
@@ -63,7 +62,6 @@ export function TaskCardContent({ task }: { task: Task }) {
   );
   return (
     <>
-      {work === "live" && <AgentTrail animate={Boolean(profile)} />}
       {profile && work && (
         // While it works, the character walks along the card's top edge; stopped, it sits there
         // and dozes. In the other stages it stays small in the meta line, like your own mark.

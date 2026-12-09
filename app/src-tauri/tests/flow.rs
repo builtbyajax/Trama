@@ -4,6 +4,54 @@ use std::path::Path;
 use trama_lib::store::{Store, TaskPatch};
 
 #[test]
+fn failure_recording_a_flow_move_rolls_back_placements_and_events() {
+    let store = Store::open(Path::new(":memory:")).unwrap();
+    let project = project(&store, "Rollback");
+    let first = task(&store, &project.id, "First", "todo");
+    task(&store, &project.id, "Second", "todo");
+    let reviewer = task(&store, &project.id, "Reviewer", "review");
+    let review = store
+        .flow_stages(Some(&project.id))
+        .unwrap()
+        .into_iter()
+        .find(|stage| stage.status == "review")
+        .unwrap();
+    let tasks = || serde_json::to_value(store.tasks(Some(&project.id)).unwrap()).unwrap();
+    let events = || serde_json::to_value(store.events(&first.id, &project.id).unwrap()).unwrap();
+    let original_tasks = tasks();
+    let original_events = events();
+    store
+        .db
+        .execute_batch(
+            "CREATE TRIGGER reject_flow_event BEFORE INSERT ON task_events
+         WHEN NEW.kind = 'flowStage' BEGIN SELECT RAISE(ABORT, 'Flow event rejected'); END;",
+        )
+        .unwrap();
+
+    let move_task = || {
+        store.move_flow_task(
+            &first.id,
+            &project.id,
+            &review.id,
+            Some(&reviewer.id),
+            "user",
+        )
+    };
+    assert!(move_task().unwrap_err().contains("Flow event rejected"));
+    assert_eq!(tasks(), original_tasks);
+    assert_eq!(events(), original_events);
+
+    store
+        .db
+        .execute_batch("DROP TRIGGER reject_flow_event")
+        .unwrap();
+    let moved = move_task().unwrap();
+    assert_eq!(moved.status, "review");
+    assert_eq!(moved.flow_stage_id.as_deref(), Some(review.id.as_str()));
+    assert!(moved.position > store.task(&reviewer.id, &project.id).unwrap().position);
+}
+
+#[test]
 fn last_backlog_stage_is_optional_and_preserves_tasks() {
     let s = Store::open(Path::new(":memory:")).unwrap();
     let p = project(&s, "Optional backlog");

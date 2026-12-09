@@ -119,6 +119,9 @@ const returnAnimation: DropAnimation = {
   sideEffects: ({ active, dragOverlay }) => {
     active.node.dataset.returning = "";
     dragOverlay.node.dataset.returning = "";
+    dragOverlay.node
+      .querySelector(".card.drag-overlay")
+      ?.removeAttribute("data-drop-target");
     return () => {
       active.node.style.transition = "none";
       delete active.node.dataset.returning;
@@ -669,6 +672,7 @@ export function Board({
                     tasks={concluded}
                     previewLimit={previewLimit}
                     over={Boolean(drag) && drop?.status === "done"}
+                    landedId={landedId}
                     selectedId={selectedId}
                     menuId={menuId}
                     onMenu={drag ? undefined : onMenu}
@@ -725,8 +729,7 @@ export function Board({
               {keyboard.announcement}
             </span>
             <DragOverlay
-              // Keep the origin colour until the card enters another column.
-              style={laneOf(drop?.status ?? drag?.task.status)}
+              style={{ pointerEvents: "none" }}
               dropAnimation={
                 reduceMotion || sourceOffscreen
                   ? null
@@ -738,7 +741,14 @@ export function Board({
               }
             >
               {drag && (
-                <div className="card drag-overlay" ref={tilt}>
+                <div
+                  className="card drag-overlay"
+                  ref={tilt}
+                  style={laneOf(drop?.status ?? drag.task.status)}
+                  data-drop-target={
+                    drop && drop.columnId !== origin?.columnId ? "" : undefined
+                  }
+                >
                   <TaskCardContent task={drag.task} />
                 </div>
               )}
@@ -1028,6 +1038,7 @@ function DoneColumn({
   tasks,
   previewLimit,
   over,
+  landedId,
   selectedId,
   menuId,
   onMenu,
@@ -1037,6 +1048,7 @@ function DoneColumn({
   tasks: Task[];
   previewLimit?: number;
   over: boolean;
+  landedId?: string | null;
   selectedId?: string | null;
   menuId?: string | null;
   onMenu?: (request: MenuRequest) => void;
@@ -1064,6 +1076,7 @@ function DoneColumn({
           <TaskCard
             key={task.id}
             task={task}
+            landed={landedId === task.id}
             selected={selectedId === task.id}
             menuOpen={menuId === task.id}
             onMenu={onMenu}

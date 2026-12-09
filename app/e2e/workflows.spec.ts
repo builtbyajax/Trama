@@ -962,19 +962,76 @@ test("workspace, board, goals, transfer and note conflicts persist through the r
   const reviewColumn = page.locator(".column").filter({
     has: page.getByRole("heading", { name: "In review", exact: true }),
   });
-  const from = await dragged.boundingBox();
-  const to = await reviewColumn.locator(".column-body").boundingBox();
-  await page.mouse.move(from!.x + from!.width / 2, from!.y + from!.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(
-    from!.x + from!.width / 2 + 12,
-    from!.y + from!.height / 2,
-    { steps: 3 },
-  );
-  await expect(page.locator(".drag-overlay")).toBeVisible();
-  await page.mouse.move(to!.x + to!.width / 2, to!.y + 30, { steps: 15 });
-  await expect(reviewColumn.locator(".drop-slot")).toBeVisible();
-  await page.mouse.up();
+  const workingColumn = page.getByRole("region", {
+    name: "Working",
+    exact: true,
+  });
+  const workingCards = workingColumn.locator(".card[data-task-id]");
+  const reviewCard = reviewColumn
+    .locator(".card[data-task-id]")
+    .filter({ hasText: "First task" });
+  const draggedId = data.tasks.find((task) => task.title === "First task")!.id;
+  let rejectMove = true;
+  let releaseMove!: () => void;
+  const moveGate = new Promise<void>((resolve) => {
+    releaseMove = resolve;
+  });
+  await page.route("**/api/command", async (route) => {
+    const { command: action, args } = route.request().postDataJSON();
+    if (
+      action === "move_flow_task" &&
+      args.taskId === draggedId &&
+      rejectMove
+    ) {
+      expect(args.stageId).toBe(
+        data.flowStages?.find((stage) => stage.status === "review")?.id,
+      );
+      rejectMove = false;
+      await moveGate;
+      await route.fulfill({ json: { error: "Simulated move error" } });
+      return;
+    }
+    await route.continue();
+  });
+  async function dragToReview() {
+    const from = (await dragged.boundingBox())!;
+    const to = (await reviewColumn.locator(".column-body").boundingBox())!;
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(
+      from.x + from.width / 2 + 12,
+      from.y + from.height / 2,
+      {
+        steps: 3,
+      },
+    );
+    await expect(page.locator(".drag-overlay")).toBeVisible();
+    await page.mouse.move(to.x + to.width / 2, to.y + 30, { steps: 15 });
+    await expect(reviewColumn.locator(".drop-slot")).toBeVisible();
+    await page.mouse.up();
+  }
+
+  try {
+    await dragToReview();
+    await expect(reviewColumn.locator(".drop-slot")).toBeVisible();
+  } finally {
+    releaseMove();
+  }
+  await expect(page.getByRole("alert")).toContainText("Simulated move error");
+  await expect(reviewColumn.locator(".drop-slot")).toHaveCount(0);
+  await expect(reviewCard).toHaveCount(0);
+  await expect(workingCards).toHaveText([/Second task/, /First task/]);
+  const persisted = await command<Snapshot>(request, "load_snapshot");
+  const placements = ({ tasks }: Snapshot) =>
+    tasks.map(({ id, status, position, flowStageId }) => [
+      id,
+      status,
+      position,
+      flowStageId,
+    ]);
+  expect(placements(persisted)).toEqual(placements(data));
+
+  await dragToReview();
   await expect
     .poll(
       async () =>
