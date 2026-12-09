@@ -687,12 +687,6 @@ button.holder:hover {
   color: var(--accent-text);
   border-radius: 2px;
 }
-.search-kind {
-  max-width: 32%;
-  color: var(--ink-2);
-  font-size: var(--fs-xs);
-  text-align: right;
-}
 .search-body {
   flex: 1;
   min-height: 0;

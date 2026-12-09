@@ -20,7 +20,7 @@ import { t, type Key } from "../lib/i18n";
 const kinds: Record<SearchResult["kind"], { label: Key; icon: IconName }> = {
   project: { label: "Project", icon: "folder" },
   goal: { label: "Goal", icon: "target" },
-  task: { label: "Task", icon: "check" },
+  task: { label: "Task", icon: "todo" },
   document: { label: "Note", icon: "navNotes" },
   message: { label: "Message", icon: "chat" },
   annotation: { label: "Private annotation", icon: "pencil" },
@@ -235,6 +235,7 @@ export function SearchPanel({
             >
               {results.map((item, index) => {
                 const { icon, label } = kinds[item.kind];
+                const kindLabel = t(label);
                 const isNote = item.kind === "document";
                 const project =
                   item.kind === "project"
@@ -253,7 +254,10 @@ export function SearchPanel({
                     onMouseMove={() => setSelected(index)}
                     onClick={() => onOpen(item, term)}
                   >
-                    <span className="search-result-icon">
+                    <span
+                      className="search-result-icon"
+                      data-tooltip={kindLabel}
+                    >
                       <Icon name={icon} size={15} />
                     </span>
                     <div className="search-text">
@@ -273,7 +277,7 @@ export function SearchPanel({
                         </span>
                       )}
                     </div>
-                    <span className="search-kind">{t(label)}</span>
+                    <span className="sr-only">{kindLabel}</span>
                   </div>
                 );
               })}
