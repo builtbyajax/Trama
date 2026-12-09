@@ -25,7 +25,7 @@
 }
 .modal-caption {
   position: fixed;
-  inset: calc((var(--topbar-h) - var(--caption-controls-h)) / 2) 0 auto auto;
+  inset: 0 0 auto auto;
   background: var(--bg-window);
 }
 @keyframes modal-fade-in {

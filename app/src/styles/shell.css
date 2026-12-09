@@ -49,6 +49,9 @@
 .topbar:has(.window-controls) {
   padding-right: 0;
 }
+.topbar-actions:has(> .window-controls) {
+  align-self: stretch;
+}
 .window-controls {
   display: flex;
   align-self: flex-start;
@@ -58,20 +61,13 @@
   visibility: hidden;
 }
 .window-controls button {
-  position: relative;
+  display: grid;
+  place-items: center;
   width: 46px;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--ink-2);
-}
-/* The caption is centered in the top bar. Include the gap above each button. */
-.window-controls button::before {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  bottom: 100%;
-  height: calc((var(--topbar-h) - var(--caption-controls-h)) / 2);
-  background: inherit;
 }
 .window-controls button:hover {
   background: var(--hover);
