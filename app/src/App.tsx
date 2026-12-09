@@ -1514,7 +1514,6 @@ export function App() {
                                   : null
                               }
                               onNewTask={() => newTask()}
-                              onEditFlow={() => setStageTool({ kind: "flow" })}
                             />
                           )}
                         </div>

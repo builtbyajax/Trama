@@ -85,7 +85,6 @@ interface BoardProps {
   columnMenuId?: string | null;
   /** Offered by the empty board, with no task yet. */
   onNewTask?: () => void;
-  onEditFlow?: () => void;
 }
 
 /** Where a dragged card would land: a column and an index among the other cards in it. */
@@ -163,7 +162,6 @@ export function Board({
   onColumnMenu,
   columnMenuId,
   onNewTask,
-  onEditFlow,
 }: BoardProps) {
   const goalNames = useMemo(
     () => new Map(goals.map((goal) => [goal.id, goal.name])),
@@ -685,30 +683,17 @@ export function Board({
                       "Create the first task and choose who holds it. The columns follow the project's flow.",
                     )}
                   </p>
-                  <div className="board-empty-actions">
-                    <button
-                      type="button"
-                      className="button primary"
-                      aria-keyshortcuts={ariaKeys(shortcuts.newTask)}
-                      onClick={onNewTask}
-                    >
-                      <span className="button-label">{t("New task")}</span>
-                      <kbd aria-hidden="true">
-                        {shortcutLabel(shortcuts.newTask)}
-                      </kbd>
-                    </button>
-                    {onEditFlow && (
-                      <button
-                        type="button"
-                        className="button"
-                        onClick={onEditFlow}
-                      >
-                        <span className="button-label">
-                          {t("Edit the flow")}
-                        </span>
-                      </button>
-                    )}
-                  </div>
+                  <button
+                    type="button"
+                    className="button primary"
+                    aria-keyshortcuts={ariaKeys(shortcuts.newTask)}
+                    onClick={onNewTask}
+                  >
+                    <span className="button-label">{t("New task")}</span>
+                    <kbd aria-hidden="true">
+                      {shortcutLabel(shortcuts.newTask)}
+                    </kbd>
+                  </button>
                 </div>
               )}
               {!concluded && (

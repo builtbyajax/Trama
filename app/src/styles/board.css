@@ -77,12 +77,10 @@
   color: var(--ink-2);
   line-height: 1.5;
 }
-.board-empty-actions {
-  display: flex;
-  gap: var(--sp-2);
+.board-empty > .button {
   margin-top: var(--sp-3);
 }
-.board-empty-actions kbd {
+.board-empty > .button kbd {
   margin-left: 2px;
   color: inherit;
   opacity: 0.65;
