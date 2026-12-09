@@ -1,3 +1,7 @@
+import { useLayoutEffect, useRef } from "react";
+import { categoryIcon } from "../lib/categories";
+import { animatePageReveal } from "../lib/pageReveal";
+import { useSearchTransition } from "../hooks/useSearchTransition";
 import {
   goalProgress,
   taskCountLabel as count,
@@ -6,7 +10,11 @@ import {
   type Task,
 } from "../lib/types";
 import { Icon } from "./Icon";
-import { projectColor } from "./Sidebar";
+import { ClearableSearch } from "./ClearableSearch";
+import { ArchiveProjectFilter } from "./ArchiveProjectFilter";
+import { ResultsEmptyState } from "./ResultsEmptyState";
+import { SkeletonRows } from "./Loading";
+import { ProjectMark } from "./ProjectMark";
 import { menuRequest, type MenuRequest } from "./TaskMenu";
 import { locale, t } from "../lib/i18n";
 import { Segmented } from "./Segmented";
@@ -160,6 +168,7 @@ export function ArchivePage({
   selectedId,
   menuId,
   onOpen,
+  onOpenGoal,
   onMenu,
 }: {
   tasks: Task[];
@@ -170,8 +179,12 @@ export function ArchivePage({
   selectedId?: string;
   menuId?: string | null;
   onOpen: (task: Task) => void;
+  onOpenGoal: (goal: Goal) => void;
   onMenu?: (request: MenuRequest) => void;
 }) {
+  const searchInput = useRef<HTMLInputElement>(null);
+  const results = useRef<HTMLDivElement>(null);
+  const search = useSearchTransition(view.query.trim());
   const archived = tasks.filter((task) => task.status === "done");
   const withArchive = projects.filter((p) =>
     archived.some((task) => task.projectId === p.id),
@@ -183,23 +196,87 @@ export function ArchivePage({
       ? view.projectId
       : null,
   };
-  const sections = archiveSections(tasks, goals, current);
+  const { group: grouping, projectId } = current;
+  const previousFilter = useRef({ grouping, projectId });
+  useLayoutEffect(() => {
+    const previous = previousFilter.current;
+    previousFilter.current = { grouping, projectId };
+    if (previous.grouping === grouping && previous.projectId === projectId)
+      return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const blocks = results.current?.querySelectorAll(
+      ".archive-project-head, .archive-group-head, .archive-row, .results-empty",
+    );
+    if (!blocks?.length) return;
+
+    const visibleBlocks: Element[] = [];
+    for (const block of blocks) {
+      const { top, bottom } = block.getBoundingClientRect();
+      if (top >= window.innerHeight) break;
+      if (bottom > 0) visibleBlocks.push(block);
+    }
+    const staggerMs = 60;
+    const cancelReveal = animatePageReveal(visibleBlocks, staggerMs, Infinity);
+    const backgrounds: Animation[] = [];
+    visibleBlocks.forEach((block, index) => {
+      if (!block.matches(".archive-project-head") || !block.parentElement)
+        return;
+      backgrounds.push(
+        block.parentElement.animate(
+          [
+            { backgroundColor: "transparent" },
+            { backgroundColor: "var(--card)" },
+          ],
+          {
+            delay: index * staggerMs,
+            duration: 360,
+            easing: "ease-out",
+            fill: "backwards",
+          },
+        ),
+      );
+    });
+    return () => {
+      cancelReveal?.();
+      backgrounds.forEach((animation) => animation.cancel());
+    };
+  }, [grouping, projectId]);
+  const sections = archiveSections(tasks, goals, {
+    ...current,
+    query: search.displayedQuery,
+  });
   const projectOf = (id: string) => projects.find((p) => p.id === id);
   /** Inside a project's box the rows leave out the project they all share. */
-  const group = (group: ArchiveSection["groups"][number], inBox: boolean) => (
-    <section key={group.key} className="archive-group" aria-label={group.label}>
+  const group = (
+    { key, label, goal, tasks: groupTasks }: ArchiveGroup,
+    inBox: boolean,
+  ) => (
+    <section key={key} className="archive-group" aria-label={label}>
       <h3 className="archive-group-head">
-        <span className="truncate">{group.label}</span>
-        {group.goal ? (
-          <GoalState goal={group.goal} tasks={tasks} />
+        {goal ? (
+          <>
+            <button
+              type="button"
+              className="archive-goal-link"
+              onClick={() => onOpenGoal(goal)}
+            >
+              <Icon name="target" size={14} />
+              <span className="truncate">{label}</span>
+            </button>
+            <GoalState goal={goal} tasks={tasks} />
+          </>
         ) : (
-          <span className="archive-group-meta">
-            {count(group.tasks.length)}
-          </span>
+          <>
+            <span className="truncate">{label}</span>
+            <span className="archive-group-meta">
+              {count(groupTasks.length)}
+            </span>
+          </>
         )}
       </h3>
       <ul className="rows">
-        {group.tasks.map((task) => {
+        {groupTasks.map((task) => {
           const project = projectOf(task.projectId);
           return (
             <li
@@ -220,20 +297,18 @@ export function ArchivePage({
                   if (request) onMenu(request);
                 }}
               >
-                {!inBox && (
-                  <span
-                    className="swatch"
-                    style={{ background: projectColor(project) }}
-                    aria-hidden="true"
-                  />
-                )}
                 <span className="row-text">
                   <span className="row-title truncate">{task.title}</span>
                   <span className="row-sub archive-refs">
-                    <span className="truncate">
-                      {inBox
-                        ? task.category
-                        : `${project?.name}, ${task.category}`}
+                    {!inBox && project && (
+                      <span className="archive-ref">
+                        <ProjectMark project={project} plain />
+                        <span className="truncate">{project.name}</span>
+                      </span>
+                    )}
+                    <span className="archive-ref">
+                      <Icon name={categoryIcon(task.category)} size={12} />
+                      <span className="truncate">{task.category}</span>
                     </span>
                     {task.repositoryBranch ? (
                       <span className="archive-ref">
@@ -244,14 +319,18 @@ export function ArchivePage({
                       </span>
                     ) : (
                       task.commitHash && (
-                        <code className="archive-ref">
-                          {task.commitHash.slice(0, 7)}
-                        </code>
+                        <span className="archive-ref">
+                          <Icon name="commit" size={11} />
+                          <code>{task.commitHash.slice(0, 7)}</code>
+                        </span>
                       )
                     )}
                     {task.pullRequestNumber !== null && (
                       <span className="archive-ref">
-                        {t("PR")} {task.pullRequestNumber}
+                        <Icon name="pullRequest" size={12} />
+                        <span>
+                          {t("PR")} {task.pullRequestNumber}
+                        </span>
                       </span>
                     )}
                   </span>
@@ -264,17 +343,10 @@ export function ArchivePage({
       </ul>
     </section>
   );
+  const noResults = sections.length === 0 || sections[0].groups.length === 0;
   return (
     <div className="page scroll archive-page">
       <div className="page-inner wide">
-        <header className="page-hero">
-          <h1>{t("Archive")}</h1>
-          <p>
-            {t(
-              "Done tasks. Open one to see the delivery or move it back to the board.",
-            )}
-          </p>
-        </header>
         {archived.length === 0 ? (
           <div className="empty-state">
             <Icon name="archive" size={22} />
@@ -283,53 +355,28 @@ export function ArchivePage({
           </div>
         ) : (
           <>
-            <div className="archive-tools">
-              <div className="archive-search">
-                <Icon name="search" size={14} />
-                <input
-                  type="search"
-                  aria-label={t("Search the Archive")}
-                  placeholder={t("Search the Archive")}
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={view.query}
-                  onChange={(e) => onView({ query: e.target.value })}
-                />
-              </div>
-              {withArchive.length > 1 && (
-                <div
-                  className="archive-projects"
-                  role="radiogroup"
-                  aria-label={t("Project")}
-                >
-                  {[null, ...withArchive].map((p) => (
-                    <button
-                      key={p?.id ?? "*"}
-                      type="button"
-                      role="radio"
-                      aria-checked={current.projectId === (p?.id ?? null)}
-                      className={`chip-button ${current.projectId === (p?.id ?? null) ? "on" : ""}`}
-                      onClick={() => onView({ projectId: p?.id ?? null })}
-                    >
-                      {p && (
-                        <span
-                          className="swatch"
-                          style={{ background: projectColor(p) }}
-                          aria-hidden="true"
-                        />
-                      )}
-                      <span className="truncate button-label">
-                        {p ? p.name : t("All projects")}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div className="archive-group-by">
-                <span id="archive-group-by">{t("Group by")}</span>
+            <div className="page-filter-bar archive-tools">
+              <ClearableSearch
+                className="archive-search"
+                inputRef={searchInput}
+                aria-label={t("Search the Archive")}
+                placeholder={t("Search the Archive")}
+                autoComplete="off"
+                spellCheck={false}
+                value={view.query}
+                onChange={(query) => onView({ query })}
+              />
+              <div className="page-filter-actions">
+                {withArchive.length > 1 && (
+                  <ArchiveProjectFilter
+                    projects={withArchive}
+                    value={current.projectId}
+                    onChange={(projectId) => onView({ projectId })}
+                  />
+                )}
                 <Segmented
                   size="small"
-                  labelledBy="archive-group-by"
+                  label={t("Group by")}
                   options={[
                     { value: "goal", label: t("Goal") },
                     { value: "month", label: t("Month") },
@@ -340,43 +387,65 @@ export function ArchivePage({
                 />
               </div>
             </div>
-            {sections.length === 0 || sections[0].groups.length === 0 ? (
-              <p className="block-empty archive-none">
-                {view.query.trim()
-                  ? t("No archived task matches “{0}”.", [view.query.trim()])
-                  : t("No archived tasks in this project.")}
-              </p>
-            ) : (
-              sections.map((section) => {
-                const project =
-                  section.projectId !== null
-                    ? projectOf(section.projectId)
-                    : undefined;
-                if (!project) return section.groups.map((g) => group(g, false));
-                const total = section.groups.reduce(
-                  (sum, g) => sum + g.tasks.length,
-                  0,
-                );
-                return (
-                  <section
-                    key={project.id}
-                    className="archive-project"
-                    aria-label={project.name}
-                  >
-                    <h2 className="archive-project-head">
-                      <span
-                        className="swatch large"
-                        style={{ background: projectColor(project) }}
-                        aria-hidden="true"
-                      />
-                      <span className="truncate">{project.name}</span>
-                      <span className="archive-group-meta">{count(total)}</span>
-                    </h2>
-                    {section.groups.map((g) => group(g, true))}
-                  </section>
-                );
-              })
-            )}
+            <div
+              ref={results}
+              className="archive-results"
+              data-search-fading={search.fading || undefined}
+              inert={search.fading}
+            >
+              {search.loading ? (
+                <SkeletonRows
+                  className="search-skeleton"
+                  label={t("Searching…")}
+                  count={6}
+                  detail
+                />
+              ) : noResults ? (
+                search.displayedQuery ? (
+                  <ResultsEmptyState
+                    title={t("No tasks found")}
+                    onClear={() => {
+                      searchInput.current?.focus({ preventScroll: true });
+                      onView({ query: "" });
+                    }}
+                  />
+                ) : (
+                  <ResultsEmptyState
+                    icon="archive"
+                    title={t("No archived tasks in this project.")}
+                  />
+                )
+              ) : (
+                sections.map((section) => {
+                  const project =
+                    section.projectId !== null
+                      ? projectOf(section.projectId)
+                      : undefined;
+                  if (!project)
+                    return section.groups.map((g) => group(g, false));
+                  const total = section.groups.reduce(
+                    (sum, g) => sum + g.tasks.length,
+                    0,
+                  );
+                  return (
+                    <section
+                      key={project.id}
+                      className="archive-project"
+                      aria-label={project.name}
+                    >
+                      <h2 className="archive-project-head">
+                        <ProjectMark project={project} plain size="large" />
+                        <span className="truncate">{project.name}</span>
+                        <span className="archive-group-meta">
+                          {count(total)}
+                        </span>
+                      </h2>
+                      {section.groups.map((g) => group(g, true))}
+                    </section>
+                  );
+                })
+              )}
+            </div>
           </>
         )}
       </div>

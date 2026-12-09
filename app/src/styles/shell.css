@@ -493,6 +493,11 @@ body.resizing-sidebar {
   border-radius: 7px;
   font-size: 13px;
 }
+.project-mark.plain {
+  width: 14px;
+  height: 14px;
+  background: transparent;
+}
 .sidebar-empty {
   position: relative;
   margin: 2px 0;

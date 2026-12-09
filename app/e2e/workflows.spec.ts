@@ -1755,10 +1755,35 @@ test("concluding from the board and the list, and reopening from the Archive", a
       .getByRole("button", { name: "Archive", exact: true })
       .click();
     await expect(
-      page.getByRole("heading", { name: "Archive", exact: true, level: 1 }),
+      page.getByRole("searchbox", { name: "Search the Archive" }),
     ).toBeVisible({ timeout: 500 });
   }).toPass();
   const archived = page.locator(".archive-row");
+  await expect(archived).toHaveCount(2);
+  await expect(
+    archived.first().locator(".archive-refs .project-mark.plain"),
+  ).toBeVisible();
+  await expect(archived.first().locator(".swatch")).toHaveCount(0);
+  const archiveSearch = page.getByRole("searchbox", {
+    name: "Search the Archive",
+  });
+  await archiveSearch.fill("task that does not exist");
+  const archiveEmpty = page.locator(".results-empty");
+  await expect(archiveEmpty.getByRole("status")).toContainText(
+    "No tasks found",
+  );
+  await archiveEmpty.getByRole("button", { name: "Clear search" }).click();
+  await expect(archiveSearch).toBeFocused();
+  await expect(archiveSearch).toHaveValue("");
+  await expect(archived).toHaveCount(2);
+  await archiveSearch.fill("Alpha");
+  await expect(archived).toHaveCount(1);
+  await archiveSearch.press("Tab");
+  const archiveClear = page.getByRole("button", { name: "Clear search" });
+  await expect(archiveClear).toBeFocused();
+  await archiveClear.press("Enter");
+  await expect(archiveSearch).toBeFocused();
+  await expect(archiveSearch).toHaveValue("");
   await expect(archived).toHaveCount(2);
   await archived
     .filter({ hasText: "Alpha" })
@@ -1771,6 +1796,79 @@ test("concluding from the board and the list, and reopening from the Archive", a
     .click();
   await expect(archived).toHaveCount(1);
   await expect.poll(() => status("Alpha"), { timeout: 10000 }).toBe("todo");
+});
+
+test("Archive fits project pills and keeps the remaining projects in the selector", async ({
+  page,
+  request,
+}, info) => {
+  await command(request, "create_workspace", {
+    name: `Archive filters ${info.project.name}`,
+  });
+  for (const name of [
+    "A project with a longer name",
+    "B",
+    "C",
+    "D",
+    "E",
+    "F",
+    "G",
+  ]) {
+    const project = await command<{ id: string }>(request, "save_project", {
+      name,
+    });
+    const { categories } = await command<Snapshot>(request, "load_snapshot");
+    await command(request, "save_task", {
+      input: {
+        projectId: project.id,
+        title: `Delivered in ${name}`,
+        details: "",
+        category: categories.find(
+          (category) => category.projectId === project.id,
+        )!.name,
+        assignee: "user",
+        status: "done",
+      },
+    });
+  }
+
+  await page.setViewportSize({ width: 1920, height: 900 });
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Navigation", exact: true })
+    .getByRole("button", { name: "Archive", exact: true })
+    .click();
+  const projects = page.getByRole("group", { name: "Project", exact: true });
+  const pills = projects.getByRole("button");
+  const more = projects.getByRole("combobox", { name: /^More projects/ });
+  await expect(pills).toHaveCount(6);
+
+  await page.setViewportSize({ width: 900, height: 900 });
+  await expect.poll(() => pills.count()).toBeLessThan(6);
+  await expect(
+    page.getByRole("radiogroup", { name: "Group by" }),
+  ).toBeVisible();
+  const rowOffset = await page.locator(".archive-tools").evaluate((toolbar) => {
+    const search = toolbar.querySelector("input")!.getBoundingClientRect();
+    const grouping = toolbar
+      .querySelector(".segmented")!
+      .getBoundingClientRect();
+    return Math.abs(
+      search.y + search.height / 2 - grouping.y - grouping.height / 2,
+    );
+  });
+  expect(rowOffset).toBeLessThan(1);
+  await more.click();
+  const option = page
+    .getByRole("listbox", { name: /^More projects/ })
+    .getByRole("option")
+    .last();
+  const name = await option.locator(".popover-label").innerText();
+  await option.click();
+  await expect(page.locator(".archive-row")).toHaveCount(1);
+  await expect(page.locator(".archive-row")).toContainText(
+    `Delivered in ${name}`,
+  );
 });
 
 test("goal sections, board areas and project attention use the real workspace", async ({
@@ -1885,6 +1983,35 @@ test("goal sections, board areas and project attention use the real workspace", 
   const board = page.locator(".goal-board-surface");
   await expect(board.locator(".goal-recap")).toBeVisible();
   await page.screenshot({ path: info.outputPath("concluded-goal.png") });
+
+  await page
+    .getByRole("navigation", { name: "Navigation", exact: true })
+    .getByRole("button", { name: "Archive", exact: true })
+    .click();
+  const archivedGoal = page
+    .locator(".archive-group-head")
+    .getByRole("button", { name: goals[10].name, exact: true });
+  await expect(archivedGoal.locator(".icon")).toBeVisible();
+  await page.getByRole("radio", { name: "Project", exact: true }).click();
+  await archivedGoal.click();
+  await expect(page.locator(".goal-crumb")).toHaveAccessibleName(
+    `Atlas verification · Goal: ${goals[10].name}`,
+  );
+  await expect(board.locator(".goal-recap")).toBeVisible();
+
+  const header = page.locator(".topbar");
+  const back = header.getByRole("button", { name: "Back", exact: true });
+  const forward = header.getByRole("button", { name: "Forward", exact: true });
+  await back.click();
+  await expect(archivedGoal).toBeVisible();
+  await expect(
+    page.getByRole("radio", { name: "Project", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
+  await forward.click();
+  await expect(page.locator(".goal-crumb")).toHaveAccessibleName(
+    `Atlas verification · Goal: ${goals[10].name}`,
+  );
+  await expect(board.locator(".goal-recap")).toBeVisible();
 
   const firstGoal = page.locator(`[data-goal-thumbnail="${goals[0].id}"]`);
   await page.keyboard.press("ControlOrMeta+-");

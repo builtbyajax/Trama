@@ -16,6 +16,7 @@ import {
   type PointerEvent,
 } from "react";
 import { AgentProfilesContext } from "./lib/agents";
+import { animatePageReveal } from "./lib/pageReveal";
 import { Board } from "./components/Board";
 import { ConnectionNotice } from "./components/ConnectionNotice";
 import { NoticeHostContext } from "./lib/notices";
@@ -491,10 +492,19 @@ export function App() {
     if (opened && next.kind === "project" && data)
       rememberSearchItem(data.databasePath, "project", next.id);
   };
+  function openGoalBoard(projectId: string, goalId: string) {
+    if (!data || !closeDetails()) return;
+    rememberSearchItem(data.databasePath, "goal", goalId);
+    setGitFocus(null);
+    setFilters((value) => ({
+      ...value,
+      [projectId]: { ...defaultFilter, goal: goalId },
+    }));
+    visit({ destination: { kind: "project", id: projectId }, mode: "board" });
+  }
   function back() {
     if (selectedTask) closeDetails(true);
     else if (reading) setDiffTitle(null);
-    else if (project && mode === "board") neighboringGoal(-1);
     else nav.back();
   }
   function setProjectMode(next: ProjectMode) {
@@ -679,7 +689,11 @@ export function App() {
     },
     toggleSidebar: toggleNav,
     reload: () => void refresh(),
-    back,
+    back: () => {
+      if (!selectedTask && !reading && project && mode === "board")
+        neighboringGoal(-1);
+      else back();
+    },
     forward: () =>
       project && mode === "board" ? neighboringGoal(1) : nav.forward(),
     toggleFullPage: () => {
@@ -955,12 +969,7 @@ export function App() {
     if (!content) return;
     const previous = previousPage.current;
     previousPage.current = pageKey;
-    if (
-      previous === null ||
-      previous === pageKey ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches
-    )
-      return;
+    if (previous === null || previous === pageKey) return;
 
     const blocks = content.querySelectorAll(
       `:scope > .page > .page-inner > :not(.project-goals),
@@ -968,23 +977,7 @@ export function App() {
        :scope > .goal-board-surface .board > .column,
        :scope > .goal-board-surface .work-list > *`,
     );
-    const animations = Array.from(
-      blocks.length ? blocks : content.children,
-      (block, index) =>
-        block.animate(
-          [
-            { opacity: 0, translate: "0 8px" },
-            { opacity: 1, translate: "0 0" },
-          ],
-          {
-            duration: 210,
-            delay: Math.min(index, 6) * 90,
-            easing: "ease-out",
-            fill: "backwards",
-          },
-        ),
-    );
-    return () => animations.forEach((animation) => animation.cancel());
+    return animatePageReveal(blocks.length ? blocks : content.children);
   }, [hasPage, pageKey, mode]);
   useEffect(() => {
     if (mode !== "board" || destination.kind !== "project") return;
@@ -1704,6 +1697,9 @@ export function App() {
                       menuId={taskMenu?.task.id}
                       onMenu={setTaskMenu}
                       onOpen={openTask}
+                      onOpenGoal={(goal) =>
+                        openGoalBoard(goal.projectId, goal.id)
+                      }
                     />
                   ) : destination.kind === "agents" ? (
                     <AgentsPage
@@ -2244,13 +2240,7 @@ export function App() {
                   visit({ destination, mode: "project" });
                   break;
                 case "goal":
-                  rememberSearchItem(data.databasePath, "goal", result.id);
-                  setGitFocus(null);
-                  setFilters((value) => ({
-                    ...value,
-                    [result.projectId]: { ...defaultFilter, goal: result.id },
-                  }));
-                  visit({ destination, mode: "board" });
+                  openGoalBoard(result.projectId, result.id);
                   break;
                 case "document":
                   openNote(

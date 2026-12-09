@@ -65,8 +65,7 @@ export function WorkspaceMark({
 }
 
 /**
- * A project's mark: its icon, or its initial, on a tile tinted with its color. Replaces the bare
- * color dot wherever the project is named.
+ * A project's icon or initial in its chosen color, optionally on a tinted tile.
  */
 export function ProjectMark({
   project,
@@ -74,16 +73,18 @@ export function ProjectMark({
   icon = project?.icon ?? null,
   color = projectColor(project),
   size = "small",
+  plain = false,
 }: {
   project?: Project;
   name?: string;
   icon?: string | null;
   color?: string;
   size?: "small" | "large";
+  plain?: boolean;
 }) {
   return (
     <span
-      className={`project-mark ${size}`}
+      className={`project-mark ${size}${plain ? " plain" : ""}`}
       style={{ "--hue": color } as CSSProperties}
       aria-hidden="true"
     >

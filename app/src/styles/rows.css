@@ -54,18 +54,18 @@
 }
 /* ───── Arquivo: every project's done tasks, grouped by goal or month ───── */
 .archive-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
   margin-bottom: 8px;
+}
+.archive-tools > .page-filter-actions {
+  flex: 1 1 340px;
+  flex-wrap: nowrap;
 }
 .archive-search {
   position: relative;
-  flex: 0 1 260px;
+  flex: 0 1 clamp(180px, 28%, 260px);
   min-width: 180px;
 }
-.archive-search .icon {
+.archive-search > .icon {
   position: absolute;
   left: 10px;
   top: 50%;
@@ -78,21 +78,38 @@
   padding-left: 30px;
 }
 .archive-projects {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
+  flex: 1;
+  justify-content: flex-end;
   gap: 6px;
   min-width: 0;
 }
-.archive-group-by {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
+.archive-projects > :is(.chip-button, .archive-project-overflow.select) {
+  transition:
+    background-color 0.24s var(--ease),
+    color 0.12s;
 }
-.archive-none {
-  margin-top: 24px;
+.archive-project-measure {
+  position: absolute;
+  inset-inline-end: 0;
+  display: flex;
+  inline-size: max-content;
+  visibility: hidden;
+}
+.archive-project-overflow {
+  flex: none;
+  inline-size: var(--h-md);
+}
+.archive-project-overflow.select {
+  justify-content: center;
+  padding: 0;
+}
+.archive-project-overflow.select.on {
+  background: var(--accent-soft);
+}
+.archive-project-overflow > :is(.select-value, .icon:last-child) {
+  display: none;
 }
 .archive-group-head {
   display: flex;
@@ -102,6 +119,26 @@
   padding: 18px 0 6px;
   font-size: 13px;
   font-weight: 650;
+}
+.archive-goal-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-block: -3px;
+  margin-inline-start: -8px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 999px;
+  background-color: transparent;
+  cursor: pointer;
+  transition: background-color 0.12s;
+}
+.archive-goal-link > .icon {
+  color: var(--ink-3);
+}
+.archive-goal-link:is(:hover, :focus-visible) {
+  background-color: var(--hover);
 }
 .archive-group-meta {
   flex: none;
@@ -113,7 +150,6 @@
 .archive-project {
   margin-top: 16px;
   padding: 6px 16px 10px;
-  border: 1px solid var(--line-subtle);
   border-radius: var(--radius-panel);
   background: var(--card);
 }
@@ -157,8 +193,7 @@
   gap: 4px;
   min-width: 0;
 }
-.archive-ref code,
-code.archive-ref {
+.archive-ref code {
   font-size: var(--fs-xs);
 }
 .archive-row.selected .row-button {
