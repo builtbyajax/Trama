@@ -1181,6 +1181,8 @@ test("concluding from the board and the list, and reopening from the Archive", a
   page,
   request,
 }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const run = `${info.project.name}-${info.repeatEachIndex}-${Date.now()}`;
   await command(request, "create_workspace", { name: `Archive ${run}` });
   const project = await command<{ id: string }>(request, "save_project", {
@@ -1224,50 +1226,42 @@ test("concluding from the board and the list, and reopening from the Archive", a
   // Kanban: drop a card on the done column, then conclude another from its menu.
   const card = (title: string) =>
     page.locator(".card[data-task-id]").filter({ hasText: title });
-  const zone = await page
-    .locator(".goal-board-layer .done-column")
-    .boundingBox();
+  const doneColumn = page.getByRole("region", {
+    name: "Delivered",
+    exact: true,
+  });
+  await card("Alpha").click({ trial: true });
+  await doneColumn.scrollIntoViewIfNeeded();
+  const zone = (await doneColumn.boundingBox())!;
   await drag(page, (await card("Alpha").boundingBox())!, {
-    x: zone!.x + zone!.width / 2,
-    y: zone!.y + zone!.height / 2,
+    x: zone.x + zone.width / 2,
+    y: zone.y + zone.height / 2,
   });
   await expect.poll(() => status("Alpha")).toBe("done");
-  await expect(card("Alpha")).toHaveCount(0);
+  await expect(doneColumn.getByText("Alpha", { exact: true })).toBeVisible();
   await card("Beta").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Conclude", exact: true }).click();
   await expect.poll(() => status("Beta")).toBe("done");
-  const doneColumn = page.getByRole("region", {
-    name: "Done tasks",
-    exact: true,
-  });
   await expect(doneColumn.locator(".card[data-task-id]")).toHaveCount(2);
   await expect(doneColumn.getByText("Alpha", { exact: true })).toBeVisible();
   await expect(doneColumn.getByText("Beta", { exact: true })).toBeVisible();
 
-  // List, chosen in Preferences: drag a row into another stage.
-  await page.getByRole("button", { name: "Preferences", exact: true }).click();
-  const preferences = page.getByRole("navigation", {
-    name: "Preferences",
-    exact: true,
-  });
-  await preferences.getByRole("button", { name: "Board", exact: true }).click();
-  await page.getByRole("radio", { name: /^List/ }).click();
-  await expect(page.getByRole("radio", { name: /^List/ })).toBeChecked();
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  const review = page.locator(".list-group").filter({
-    has: page.getByRole("heading", { name: /^In review/ }),
-  });
-  const row = page.locator(".list-row[data-task-id]").filter({
-    hasText: "Gamma",
-  });
-  const target = await review.boundingBox();
-  await drag(page, (await row.boundingBox())!, {
-    x: target!.x + target!.width / 2,
-    y: target!.y + target!.height - 4,
-  });
+  // List is selected in the project's board controls.
+  await page
+    .getByRole("radiogroup", { name: "Board view", exact: true })
+    .getByRole("radio", { name: /^List/ })
+    .click();
+  const list = page.locator(".board-list");
+  await list.getByRole("button", { name: /Gamma/ }).click();
+  await page.getByRole("combobox", { name: "Status", exact: true }).click();
+  await page.getByRole("option", { name: "In review", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Close task", exact: true })
+    .last()
+    .click();
   await expect.poll(() => status("Gamma")).toBe("review");
   await expect(
-    review.locator(".list-row").filter({ hasText: "Gamma" }),
+    list.locator(".work-group.waiting").getByText("Gamma", { exact: true }),
   ).toBeVisible();
 
   // The Archive lists both concluded tasks and reopens one in a stage of the board.
@@ -1296,7 +1290,7 @@ test("concluding from the board and the list, and reopening from the Archive", a
   await expect(archived).toHaveCount(1);
 });
 
-test("area groups, scaled goal overview and project attention use the real workspace", async ({
+test("goal sections, board areas and project attention use the real workspace", async ({
   page,
   request,
 }, info) => {
