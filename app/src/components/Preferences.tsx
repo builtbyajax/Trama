@@ -220,10 +220,12 @@ export function Preferences({
                   </div>
                   <button
                     type="button"
-                    className="button"
+                    className="icon-button project-edit-button"
+                    aria-label={`${t("Edit project")} — ${project.name}`}
+                    data-tooltip={t("Edit project")}
                     onClick={() => onEdit(project)}
                   >
-                    <span className="button-label">{t("Edit project")}</span>
+                    <Icon name="pencil" size={13} />
                   </button>
                 </li>
               ))}

@@ -1777,6 +1777,11 @@ button.pulse-title:hover {
   border: 0;
 }
 
+.project-edit-button:focus-visible {
+  background: var(--hover);
+  color: var(--ink);
+}
+
 .preferences-lead-row {
   display: flex;
   align-items: flex-end;
