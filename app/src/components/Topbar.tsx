@@ -4,6 +4,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type PointerEventHandler,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -57,6 +58,8 @@ export function Topbar({
   goalProject,
   createMenu,
   onToggleSidebar,
+  onSidebarPointerEnter,
+  onSidebarPointerLeave,
   onBack,
   onForward,
   onSearch,
@@ -74,6 +77,8 @@ export function Topbar({
   goalProject?: Project;
   createMenu: MenuEntry[];
   onToggleSidebar?: () => void;
+  onSidebarPointerEnter?: PointerEventHandler<HTMLButtonElement>;
+  onSidebarPointerLeave?: PointerEventHandler<HTMLButtonElement>;
   onBack: () => void;
   onForward: () => void;
   onSearch: () => void;
@@ -98,6 +103,8 @@ export function Topbar({
             type="button"
             className="icon-button window-button sidebar-button"
             onClick={onToggleSidebar}
+            onPointerEnter={onSidebarPointerEnter}
+            onPointerLeave={onSidebarPointerLeave}
             disabled={!onToggleSidebar}
             aria-label={sidebarLabel}
             aria-pressed={sidebarExpanded}

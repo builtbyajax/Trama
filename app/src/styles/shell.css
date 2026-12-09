@@ -8,10 +8,12 @@
   background: var(--bg-window);
 }
 .window-body {
+  --sidebar-slide-duration: 220ms;
   flex: 1;
   min-height: 0;
   display: flex;
   padding: 0 var(--island-gap) var(--island-gap) 0;
+  transition: padding-left var(--sidebar-slide-duration) var(--ease);
 }
 
 .window-body.sidebar-hidden {
@@ -207,12 +209,31 @@ button.crumb:hover {
 .sidebar {
   --sidebar-inset: 10px;
   position: relative;
+  z-index: 20;
   flex: none;
-  width: var(--sidebar-w);
+  width: var(--sidebar-size, var(--sidebar-w));
   display: flex;
   flex-direction: column;
   min-height: 0;
   padding: 4px var(--sidebar-inset);
+  background: var(--bg-window);
+  transition:
+    margin-right var(--sidebar-slide-duration) var(--ease),
+    transform var(--sidebar-slide-duration) var(--ease),
+    box-shadow var(--sidebar-slide-duration) var(--ease);
+}
+.sidebar.is-collapsed {
+  margin-right: calc(-1 * var(--sidebar-size));
+  transform: translateX(-100%);
+}
+.sidebar.is-preview {
+  transform: translateX(0);
+  box-shadow: var(--shadow-pop);
+}
+@media (prefers-reduced-motion: reduce) {
+  .window-body {
+    --sidebar-slide-duration: 0ms;
+  }
 }
 /* The grip on the sidebar's right edge, over the island's own edge: it draws no line of its own,
    only the resize cursor shows it. It only exists while the sidebar is expanded. */

@@ -480,11 +480,7 @@ export function GitProject({
   );
   return (
     <>
-      {listHost !== undefined &&
-        !listHidden &&
-        !reading &&
-        listHost &&
-        createPortal(historyNav, listHost)}
+      {!reading && listHost && createPortal(historyNav, listHost)}
       <div className="git-page" hidden={Boolean(reading)}>
         <div
           className={`git-split ${listHidden || listHost !== undefined ? "list-hidden" : ""}`}
@@ -575,7 +571,7 @@ function GitLoading({
   );
   return (
     <>
-      {!listHidden && listHost && createPortal(list, listHost)}
+      {listHost && createPortal(list, listHost)}
       <div className="git-page">
         <div
           className={`git-split ${listHidden || listHost !== undefined ? "list-hidden" : ""}`}

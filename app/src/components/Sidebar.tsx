@@ -63,6 +63,10 @@ interface SidebarProps {
   onShortcuts: () => void;
   /** Icons only, with names in tooltips. The sidebar starts here and can expand. */
   rail?: boolean;
+  collapsed?: boolean;
+  preview?: boolean;
+  onPointerEnter?: (event: ReactPointerEvent<HTMLElement>) => void;
+  onPointerLeave?: () => void;
   /** The expanded width, dragged from the sidebar's edge and remembered by the app. */
   width?: number;
   onWidth?: (width: number) => void;
@@ -116,6 +120,10 @@ export function Sidebar({
   workspace,
   onShortcuts,
   rail = false,
+  collapsed = false,
+  preview = false,
+  onPointerEnter,
+  onPointerLeave,
   width = 232,
   onWidth,
   onPeek,
@@ -189,11 +197,18 @@ export function Sidebar({
       : t("The agent is on {0} tasks", [workingCount]);
   return (
     <nav
-      className={`sidebar ${rail ? "rail" : ""}`}
+      className={`sidebar ${rail ? "rail" : ""} ${collapsed ? "is-collapsed" : ""} ${preview ? "is-preview" : ""}`}
       aria-label={t("Navigation")}
-      style={rail ? undefined : { width: ownWidth }}
+      inert={collapsed && !preview}
+      style={
+        rail
+          ? undefined
+          : ({ "--sidebar-size": `${ownWidth}px` } as CSSProperties)
+      }
+      onPointerEnter={onPointerEnter}
+      onPointerLeave={onPointerLeave}
     >
-      {!rail && (
+      {!rail && !collapsed && (
         <div
           className="sidebar-resizer"
           role="separator"

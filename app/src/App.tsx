@@ -342,6 +342,36 @@ export function App() {
         ? !notesTreeHidden
         : sidebarExpanded;
   const inPreferences = destination.kind === "preferences";
+  const [sidebarPreview, setSidebarPreview] = useState(false);
+  const sidebarPreviewTimer = useRef<number | undefined>(undefined);
+  const canPreviewSidebar = !inPreferences && !reading && !sidebarVisible;
+  const previewingSidebar = canPreviewSidebar && sidebarPreview;
+  useEffect(() => {
+    setSidebarPreview(false);
+    return () => window.clearTimeout(sidebarPreviewTimer.current);
+  }, [canPreviewSidebar, destination, mode]);
+  useEffect(() => {
+    if (!previewingSidebar) return;
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setSidebarPreview(false);
+    };
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  }, [previewingSidebar]);
+  function showSidebarPreview(event: PointerEvent<HTMLElement>) {
+    if (!canPreviewSidebar || event.pointerType !== "mouse") return;
+    window.clearTimeout(sidebarPreviewTimer.current);
+    setSidebarPreview(true);
+  }
+  function hideSidebarPreview() {
+    if (!previewingSidebar) return;
+    window.clearTimeout(sidebarPreviewTimer.current);
+    // Let the pointer cross from the toolbar button into the sidebar.
+    sidebarPreviewTimer.current = window.setTimeout(
+      () => setSidebarPreview(false),
+      180,
+    );
+  }
   const toggleNav = inPreferences
     ? undefined
     : reading
@@ -1181,6 +1211,12 @@ export function App() {
             },
           ]}
           onToggleSidebar={toggleNav}
+          onSidebarPointerEnter={
+            canPreviewSidebar ? showSidebarPreview : undefined
+          }
+          onSidebarPointerLeave={
+            canPreviewSidebar ? hideSidebarPreview : undefined
+          }
           onBack={back}
           onForward={nav.forward}
           onSearch={() => setSearch(true)}
@@ -1255,7 +1291,7 @@ export function App() {
                 )
               }
             />
-          ) : sidebarVisible ? (
+          ) : !reading ? (
             <Sidebar
               projects={data.projects}
               reviewCounts={Object.fromEntries(
@@ -1301,6 +1337,14 @@ export function App() {
               }
               onShortcuts={() => setShortcutsOpen(true)}
               rail={false}
+              collapsed={!sidebarVisible}
+              preview={previewingSidebar}
+              onPointerEnter={
+                previewingSidebar ? showSidebarPreview : undefined
+              }
+              onPointerLeave={
+                previewingSidebar ? hideSidebarPreview : undefined
+              }
               historyHost={historyAside ? setHistoryHost : undefined}
               width={sidebarWidth}
               onWidth={setSidebarWidth}
