@@ -1727,6 +1727,9 @@ button.pulse-title:hover {
 .goal-row:hover {
   background: var(--hover);
 }
+.goal-row > .icon {
+  stroke-width: 1.25;
+}
 .goal-row > .truncate {
   flex: 1;
   min-width: 0;

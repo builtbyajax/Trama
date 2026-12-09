@@ -395,7 +395,29 @@ function GoalRow({
           onMenu(rect.left, rect.bottom + 4, event.currentTarget);
         }}
       >
-        <Icon name={goal.completedAt !== null ? "check" : "target"} size={13} />
+        <svg
+          className="icon"
+          width={13}
+          height={13}
+          viewBox="0 0 13 13"
+          aria-hidden="true"
+        >
+          {goal.completedAt !== null ? (
+            <path d="M3 7l2.5 2.5L10 4" />
+          ) : (
+            <>
+              <circle cx={6.5} cy={6.5} r={4.5} />
+              <circle cx={6.5} cy={6.5} r={2.25} />
+              <circle
+                cx={6.5}
+                cy={6.5}
+                r={0.65}
+                fill="currentColor"
+                stroke="none"
+              />
+            </>
+          )}
+        </svg>
         {goal.version && <span className="version-tag">{goal.version}</span>}
         <span className="truncate">{goal.name}</span>
         <span className="goal-row-meta">
