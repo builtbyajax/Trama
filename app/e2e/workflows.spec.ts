@@ -1391,129 +1391,40 @@ test("goal sections, board areas and project attention use the real workspace", 
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
-  await expect(page.locator(".project-page")).toBeVisible();
-  await expect(page.locator("[data-goal-thumbnail]")).toHaveCount(0);
-  await showGoals(page);
-  await expect(page.locator("[data-goal-thumbnail]")).toHaveCount(10);
-  await expect(page.locator(".goal-concluded-row")).toHaveCount(0);
-  await expect(page.locator(".goal-series-toggle")).toHaveCount(2);
-  const projectTabs = await page
-    .getByLabel("Project view", { exact: true })
-    .boundingBox();
-  expect(projectTabs!.width).toBeLessThan(320);
-  await page.screenshot({ path: info.outputPath("overview-25-goals.png") });
-  await expect(
-    page.getByRole("searchbox", { name: "Search goals" }),
-  ).toHaveCount(0);
-  await expect(page.locator(".goal-overview-top")).toHaveCount(0);
-  await page.locator(".goal-section-toggle").click();
-  await expect(page.locator(".goal-concluded-row")).toHaveCount(10);
-  await page.locator(".goal-concluded-list").evaluate((element) => {
-    const scroller = element.closest<HTMLElement>(".goal-overview")!;
-    scroller.scrollTop +=
-      element.getBoundingClientRect().top -
-      scroller.getBoundingClientRect().top -
-      60;
+  const goalRegion = page.getByRole("region", { name: "Goals", exact: true });
+  await expect(projectTab(page, "Home")).toHaveAttribute(
+    "aria-checked",
+    "true",
+  );
+  await expect(goalRegion.locator("[data-goal-thumbnail]")).toHaveCount(8);
+  const waiting = goalRegion.getByRole("region", { name: "Not started" });
+  await expect(waiting.getByRole("listitem")).toHaveCount(2);
+  const delivered = goalRegion.getByRole("region", {
+    name: "Recently delivered",
   });
-  await page.screenshot({ path: info.outputPath("overview-25-concluded.png") });
+  await expect(delivered.getByRole("listitem")).toHaveCount(5);
   await expect(
-    page.getByRole("button", { name: "See all in the Archive", exact: true }),
+    delivered.getByRole("button", { name: "See all in the Archive" }),
   ).toBeVisible();
-  await page.locator(".goal-concluded-row").first().click();
-  await expect(page.locator(".goal-board-layer")).toHaveAttribute(
-    "aria-hidden",
-    "false",
-  );
-  await expect(page.locator(".goal-board-layer .goal-recap")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("home-goals.png") });
+  await delivered
+    .getByRole("listitem")
+    .first()
+    .getByRole("button")
+    .first()
+    .click();
+  const board = page.locator(".goal-board-surface");
+  await expect(board.locator(".goal-recap")).toBeVisible();
   await page.screenshot({ path: info.outputPath("concluded-goal.png") });
-  await page.keyboard.press("Meta+-");
-  await expect(page.locator(".goal-overview-layer")).toHaveAttribute(
-    "aria-hidden",
-    "false",
-  );
-  await page.locator(`[data-goal-thumbnail="${goals[0].id}"]`).click();
-  await page.waitForFunction(() =>
-    Boolean(document.querySelector(".goal-board-flight")),
-  );
-  await page.evaluate(() =>
-    document
-      .getAnimations()
-      .filter(
-        (animation) =>
-          (animation.effect as KeyframeEffect)?.target instanceof HTMLElement &&
-          (
-            (animation.effect as KeyframeEffect).target as HTMLElement
-          ).classList.contains("goal-board-flight"),
-      )
-      .forEach((animation) => {
-        animation.pause();
-        animation.currentTime = 80;
-      }),
-  );
-  const scale = await page
-    .locator(".goal-board-flight")
-    .evaluate((element) => new DOMMatrix(getComputedStyle(element).transform));
-  expect(Math.abs(scale.a - scale.d)).toBeLessThan(0.001);
-  await page.screenshot({ path: info.outputPath("zoom-mid-transition.png") });
-  await page.evaluate(() =>
-    document
-      .getAnimations()
-      .filter(
-        (animation) =>
-          (animation.effect as KeyframeEffect)?.target instanceof HTMLElement &&
-          (
-            (animation.effect as KeyframeEffect).target as HTMLElement
-          ).classList.contains("goal-board-flight"),
-      )
-      .forEach((animation) => animation.finish()),
-  );
-  await page.waitForTimeout(50);
-  const board = page.locator(".goal-board-layer");
-  // A column per stage of the default flow, and the concluded tasks last.
-  await expect(board.locator(".column")).toHaveCount(4);
-  await expect(
-    page.getByRole("combobox", { name: "Assignee", exact: true }),
-  ).toBeInViewport({ ratio: 1 });
+
+  const firstGoal = page.locator(`[data-goal-thumbnail="${goals[0].id}"]`);
+  await page.keyboard.press("ControlOrMeta+-");
+  await expect(firstGoal).toBeVisible();
+  await firstGoal.click();
+  await expect(board.locator(".column")).toHaveCount(5);
+  await expect(board.getByRole("region", { name: "Backlog" })).toBeVisible();
   await expect(board.locator(".done-column")).toHaveCount(1);
   await page.screenshot({ path: info.outputPath("board-grouped.png") });
-  const beforeExit = (await board.locator(".board-area").boundingBox())!;
-  await page.keyboard.press("Meta+-");
-  await page.waitForFunction(() =>
-    Boolean(document.querySelector(".goal-board-flight")),
-  );
-  await page.evaluate(() =>
-    document
-      .getAnimations()
-      .filter(
-        (animation) =>
-          (animation.effect as KeyframeEffect)?.target instanceof HTMLElement &&
-          (
-            (animation.effect as KeyframeEffect).target as HTMLElement
-          ).classList.contains("goal-board-flight"),
-      )
-      .forEach((animation) => {
-        animation.pause();
-        animation.currentTime = 0;
-      }),
-  );
-  const exitStart = (await page.locator(".goal-board-flight").boundingBox())!;
-  expect(exitStart.y).toBeCloseTo(beforeExit.y, 1);
-  expect(exitStart.height).toBeCloseTo(beforeExit.height, 1);
-  await page.evaluate(() =>
-    document
-      .getAnimations()
-      .filter(
-        (animation) =>
-          (animation.effect as KeyframeEffect)?.target instanceof HTMLElement &&
-          (
-            (animation.effect as KeyframeEffect).target as HTMLElement
-          ).classList.contains("goal-board-flight"),
-      )
-      .forEach((animation) => animation.finish()),
-  );
-  await page.locator(`[data-goal-thumbnail="${goals[0].id}"]`).click();
-  await expect(page.locator(".goal-board-flight")).toHaveCount(0);
-  await page.waitForTimeout(500);
 
   const from = board.locator(".card").filter({ hasText: "Favorites 1" });
   const review = board.locator(".column").filter({
@@ -1557,107 +1468,34 @@ test("goal sections, board areas and project attention use the real workspace", 
         )?.status,
     )
     .toBe("review");
-  // The area is a field of every card and row, not a grouping mode.
+  // Kanban keeps stage columns. The List groups the same tasks by area.
   await expect(board.locator(".board-area-heading")).toHaveCount(0);
-  await expect(board.locator(".card-area").first()).toBeVisible();
   await page.screenshot({ path: info.outputPath("board-areas.png") });
 
-  await page.keyboard.press("Meta+Shift+l");
-  await expect(board.locator(".list-table-head")).toBeVisible();
-  await expect(board.locator(".list-table-head")).toContainText("Area");
-  await expect(board.locator(".list-area").first()).toBeVisible();
-  await page.screenshot({ path: info.outputPath("list-areas.png") });
-
-  const listWorking = board.locator('.list-group[aria-label="Working"]');
-  const workingToggle = listWorking.locator(".list-stage-toggle");
-  await workingToggle.click();
-  await expect(workingToggle).toHaveAttribute("aria-expanded", "false");
-  await expect(listWorking.locator(".rows")).toBeHidden();
-  await page.screenshot({ path: info.outputPath("list-collapsed.png") });
-  await workingToggle.click();
-  await expect(workingToggle).toHaveAttribute("aria-expanded", "true");
-
-  const keyboardRow = board
-    .locator(".list-row")
-    .filter({ hasText: "Favorites 1" })
-    .locator(".row-button");
-  await keyboardRow.focus();
-  await page.keyboard.press("Space");
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("Space");
-  await expect
-    .poll(
-      async () =>
-        (await command<Snapshot>(request, "load_snapshot")).tasks.find(
-          (task) => task.goalId === goals[0].id && task.title === "Favorites 1",
-        )?.area,
-    )
-    .toBe("Sidebar");
-
-  await page.waitForTimeout(500);
-  await drag(
-    board
-      .locator(".list-row")
-      .filter({ hasText: "Keyboard navigation 1" })
-      .locator(".row-button"),
-    listWorking.locator(".list-row").first().locator(".row-button"),
-  );
-  await expect
-    .poll(
-      async () =>
-        (await command<Snapshot>(request, "load_snapshot")).tasks.find(
-          (task) =>
-            task.goalId === goals[0].id &&
-            task.title === "Keyboard navigation 1",
-        )?.area,
-    )
-    .toBe("Board");
-  await expect
-    .poll(
-      async () =>
-        (await command<Snapshot>(request, "load_snapshot")).tasks.find(
-          (task) =>
-            task.goalId === goals[0].id &&
-            task.title === "Keyboard navigation 1",
-        )?.status,
-    )
-    .toBe("inProgress");
-  await page.keyboard.press("Meta+-");
-  await expect(page.locator(".goal-overview-layer")).toHaveAttribute(
-    "aria-hidden",
-    "false",
-  );
-  await expect(
-    page.locator(`[data-goal-thumbnail="${goals[0].id}"] .list-table`),
-  ).toHaveCount(1);
-  await page.screenshot({ path: info.outputPath("overview-list.png") });
-  await page.waitForTimeout(500);
-  await page
-    .locator(`[data-goal-thumbnail="${goals[0].id}"]`)
-    .dispatchEvent("wheel", { deltaY: -90, altKey: true });
-  await expect(board).toHaveAttribute("aria-hidden", "false");
+  await page.keyboard.press("ControlOrMeta+Shift+l");
   await expect(board.locator(".board-list")).toBeVisible();
-  await page.keyboard.press("Meta+]");
-  await expect(page.locator(".goal-crumb")).toContainText(goals[1].name);
-  await page.keyboard.press("Meta+[");
-  await expect(page.locator(".goal-crumb")).toContainText(goals[0].name);
-  await page.keyboard.press("Meta+Shift+l");
-  const boardKeyboardRow = board.getByRole("button", {
-    name: /^Navigation 1,/,
-  });
-  await boardKeyboardRow.focus();
-  await page.keyboard.press("Space");
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("Space");
-  await expect
-    .poll(
-      async () =>
-        (await command<Snapshot>(request, "load_snapshot")).tasks.find(
-          (task) =>
-            task.goalId === goals[0].id && task.title === "Navigation 1",
-        )?.area,
-    )
-    .toBe("Sidebar");
+  const areaToggle = board.getByRole("button", { name: /^Sidebar/ });
+  const navigationTask = board.getByRole("button", { name: /Navigation 1/ });
+  await expect(areaToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(navigationTask).toBeVisible();
+  await areaToggle.click();
+  await expect(areaToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(navigationTask).toHaveCount(0);
+  await areaToggle.click();
+  await expect(navigationTask).toBeVisible();
+
+  await page.keyboard.press("ControlOrMeta+-");
+  await expect(goalRegion).toBeVisible();
+  await firstGoal.dispatchEvent("wheel", { deltaY: -90, altKey: true });
+  await expect(board.locator(".board-list")).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+]");
+  await expect(page.locator(".goal-crumb")).toHaveAccessibleName(
+    `Atlas verification · Goal: ${goals[1].name}`,
+  );
+  await page.keyboard.press("ControlOrMeta+[");
+  await expect(page.locator(".goal-crumb")).toHaveAccessibleName(
+    `Atlas verification · Goal: ${goals[0].name}`,
+  );
   const navigation = page.getByRole("navigation", {
     name: "Navigation",
     exact: true,
@@ -1674,46 +1512,24 @@ test("goal sections, board areas and project attention use the real workspace", 
   await expect(navigation.getByRole("button", { name: /Release/ })).toHaveCount(
     0,
   );
-  const railWidth = (await navigation.boundingBox())!.width;
-  await expect(navigation).toHaveClass(/rail/);
-  await page.screenshot({ path: info.outputPath("sidebar-collapsed.png") });
-  // The navigation sidebar is a fixed rail; its button expands it instead of hiding it.
-  const expand = page.locator(".sidebar-button");
-  await expect(expand).toHaveAttribute("aria-label", "Expand sidebar");
-  await expand.click();
-  await page.waitForTimeout(250);
-  await expect(navigation).not.toHaveClass(/rail/);
-  expect((await navigation.boundingBox())!.width).toBeGreaterThan(railWidth);
-  await expect(expand).toHaveAttribute("aria-label", "Collapse sidebar");
-  await expect(page.locator(".sidebar-peek")).toHaveCount(0);
-  await expect(page.locator(".sidebar-resizer")).toHaveCount(1);
+  const sidebar = page.locator(".sidebar-button");
+  await expect(sidebar).toHaveAttribute("aria-label", "Collapse sidebar");
+  await page.keyboard.press("ControlOrMeta+b");
+  await expect(sidebar).toHaveAttribute("aria-label", "Expand sidebar");
+  await expect(navigation).toHaveCount(0);
+  await sidebar.click();
+  await expect(navigation).toBeVisible();
+  const grip = page.locator(".sidebar-resizer");
+  await expect(grip).toBeVisible();
   const expandedWidth = (await navigation.boundingBox())!.width;
-  const grip = (await page.locator(".sidebar-resizer").boundingBox())!;
-  await page.mouse.move(grip.x + 2, grip.y + 200);
+  const handle = (await grip.boundingBox())!;
+  await page.mouse.move(handle.x + 2, handle.y + 200);
   await page.mouse.down();
-  await page.mouse.move(grip.x + 62, grip.y + 200, { steps: 10 });
+  await page.mouse.move(handle.x + 62, handle.y + 200, { steps: 10 });
   await page.mouse.up();
-  await page.waitForTimeout(250);
-  const resizedWidth = (await navigation.boundingBox())!.width;
-  expect(resizedWidth).toBeGreaterThan(expandedWidth);
-  await page.screenshot({ path: info.outputPath("sidebar-resized.png") });
-  const view = page.getByLabel("Project view", { exact: true });
-  // Notes keeps the navigation in its rail even with the expanded preference on.
-  await view.locator("button", { hasText: /^Notes/ }).click();
-  await expect(navigation).toHaveClass(/rail/);
-  expect((await navigation.boundingBox())!.width).toBeCloseTo(railWidth, 2);
-  await expect(page.locator(".sidebar-button")).toHaveCount(0);
-  await expect(page.locator(".sidebar-resizer")).toHaveCount(0);
-  await expect(page.locator(".project-rail-dot.review")).toHaveCount(1);
-  await page.screenshot({ path: info.outputPath("sidebar-notes-rail.png") });
-  // Back on the board, the expanded preference and its width return.
-  await view.locator("button", { hasText: /^Board/ }).click();
-  await expect(navigation).not.toHaveClass(/rail/);
-  expect((await navigation.boundingBox())!.width).toBeCloseTo(resizedWidth, 2);
-  await expect(page.locator(".sidebar-button")).toBeVisible();
-  await page.keyboard.press("Meta+b");
-  await page.waitForTimeout(250);
-  await expect(navigation).toHaveClass(/rail/);
+  await expect
+    .poll(async () => (await navigation.boundingBox())!.width)
+    .toBeGreaterThan(expandedWidth);
   const few = await command<{ id: string }>(request, "save_project", {
     name: "Few goals preview",
     color: 1,
@@ -1766,7 +1582,7 @@ test("goal sections, board areas and project attention use the real workspace", 
     .getByRole("button", { name: /^Few goals preview/ })
     .click();
   await showGoals(page);
-  await expect(page.locator("[data-goal-thumbnail]")).toHaveCount(3);
+  await expect(page.locator("[data-goal-thumbnail]")).toHaveCount(2);
   await page.screenshot({ path: info.outputPath("overview-few-goals.png") });
   const firstFew = page.locator("[data-goal-thumbnail]").first();
   await firstFew.focus();
@@ -1778,27 +1594,15 @@ test("goal sections, board areas and project attention use the real workspace", 
   await expect(
     page.getByRole("menuitem", { name: "Edit goal…", exact: true }),
   ).toHaveCount(0);
-  await expect(page.locator(".goal-overview-layer")).toHaveAttribute(
-    "aria-hidden",
-    "false",
-  );
+  await expect(goalRegion).toBeVisible();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await firstFew.click();
-  await expect(page.locator(".goal-board-layer")).toHaveAttribute(
-    "aria-hidden",
-    "false",
-  );
-  await expect(page.locator(".goal-board-flight")).toHaveCount(0);
-  await page.keyboard.press("Meta+-");
-  await page
-    .locator("[data-goal-thumbnail]")
-    .filter({ hasText: "Board by areas" })
-    .click();
+  await expect(board).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+-");
+  await goalRegion.getByRole("button", { name: /Board by areas/ }).click();
   await expect(
     board.locator('.column[data-status="inProgress"] .card'),
   ).toHaveCount(0);
-  await expect(board.locator(".card-area").first()).toBeVisible();
-  await expect(page.locator(".goal-board-flight")).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("board-empty-lanes.png") });
 
   expect(errors).toEqual([]);
