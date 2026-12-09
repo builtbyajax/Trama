@@ -1590,7 +1590,7 @@ test("goal sections, board areas and project attention use the real workspace", 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await firstFew.click();
   await expect(board).toBeVisible();
-  await page.keyboard.press("ControlOrMeta+-");
+  await showGoals(page);
   await goalRegion.getByRole("button", { name: /Board by areas/ }).click();
   await expect(
     board.locator('.column[data-status="inProgress"] .card'),
