@@ -612,16 +612,18 @@ button.holder:hover {
   left: 12px;
   color: var(--ink-2);
 }
-.search-modal .search-clear {
+:is(.search-field, .clearable-search) > .search-clear {
   position: absolute;
   inset: 50% 8px auto auto;
   transform: translateY(-50%);
   width: 24px;
   height: 24px;
 }
-.search-modal .search-clear .icon {
-  position: static;
-  transform: none;
+.clearable-search:has(> .search-clear) input {
+  padding-right: 34px;
+}
+.clearable-search > .search-clear {
+  right: 5px;
 }
 .search-feedback {
   padding: 7px 2px;
@@ -703,7 +705,7 @@ button.holder:hover {
   position: relative;
   flex: none;
 }
-.search-field .icon {
+.search-field > .icon {
   position: absolute;
   left: 11px;
   top: 50%;

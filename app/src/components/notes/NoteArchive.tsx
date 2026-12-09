@@ -24,6 +24,7 @@ import {
   type Inline,
 } from "../../lib/markdown";
 import { Icon } from "../Icon";
+import { ClearableSearchField } from "../ClearableSearchField";
 import { Modal } from "../Modal";
 import { Segmented } from "../Segmented";
 
@@ -347,21 +348,17 @@ export function NoteArchive({
           onKeyDown={navigate}
         >
           <aside className="note-archive-sidebar" aria-label={t("Open notes")}>
-            <label className="notes-search">
-              <Icon name="search" size={14} />
-              <input
-                type="search"
-                data-autofocus={view === "folder" ? "" : undefined}
-                aria-label={t("Find open notes…")}
-                placeholder={t("Find open notes…")}
-                value={query}
-                onChange={(event) => {
-                  setClosingRow(null);
-                  setQuery(event.target.value);
-                  setPicked(event.target.value.trim() ? null : activePath);
-                }}
-              />
-            </label>
+            <ClearableSearchField
+              className="notes-search"
+              label={t("Find open notes…")}
+              focusOnOpen={view === "folder"}
+              value={query}
+              onChange={(value) => {
+                setClosingRow(null);
+                setQuery(value);
+                setPicked(value.trim() ? null : activePath);
+              }}
+            />
             <div className="note-archive-index scroll" ref={list}>
               {sidebarTabs.map((tab) => {
                 const exit = exitingRow?.tab === tab ? exitingRow : null;

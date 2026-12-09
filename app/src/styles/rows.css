@@ -65,7 +65,7 @@
   flex: 0 1 260px;
   min-width: 180px;
 }
-.archive-search .icon {
+.archive-search > .icon {
   position: absolute;
   left: 10px;
   top: 50%;

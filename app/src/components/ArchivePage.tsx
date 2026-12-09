@@ -10,6 +10,7 @@ import { projectColor } from "./Sidebar";
 import { menuRequest, type MenuRequest } from "./TaskMenu";
 import { locale, t } from "../lib/i18n";
 import { Segmented } from "./Segmented";
+import { ClearableSearchField } from "./ClearableSearchField";
 
 export type ArchiveGrouping = "goal" | "month" | "project";
 /** What the Archive shows: a search, one project or all of them, and how rows are grouped. */
@@ -284,18 +285,12 @@ export function ArchivePage({
         ) : (
           <>
             <div className="archive-tools">
-              <div className="archive-search">
-                <Icon name="search" size={14} />
-                <input
-                  type="search"
-                  aria-label={t("Search the Archive")}
-                  placeholder={t("Search the Archive")}
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={view.query}
-                  onChange={(e) => onView({ query: e.target.value })}
-                />
-              </div>
+              <ClearableSearchField
+                className="archive-search"
+                label={t("Search the Archive")}
+                value={view.query}
+                onChange={(query) => onView({ query })}
+              />
               {withArchive.length > 1 && (
                 <div
                   className="archive-projects"

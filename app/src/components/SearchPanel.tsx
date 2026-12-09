@@ -13,6 +13,7 @@ import { folderOf, noteName } from "../lib/markdown";
 import type { Project, SearchResult, WorkspaceSearch } from "../lib/types";
 import { Icon, type IconName } from "./Icon";
 import { Modal } from "./Modal";
+import { SearchClearButton } from "./SearchClearButton";
 import { Highlight } from "./notes/textSearch";
 import { t, type Key } from "../lib/i18n";
 
@@ -179,17 +180,12 @@ export function SearchPanel({
           />
           {loading && <LoadingMark label={t("Searching…")} />}
           {query && (
-            <button
-              type="button"
-              className="icon-button search-clear"
-              aria-label={t("Clear search")}
-              onClick={() => {
+            <SearchClearButton
+              onClear={() => {
                 changeQuery("");
                 input.current?.focus();
               }}
-            >
-              <Icon name="eraser" size={14} />
-            </button>
+            />
           )}
         </div>
         <div ref={viewport} className="search-viewport" aria-busy={loading}>

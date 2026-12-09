@@ -42,7 +42,7 @@
   min-width: 160px;
   margin-left: auto;
 }
-.vaults-search .icon {
+.vaults-search > .icon {
   position: absolute;
   left: 11px;
   top: 50%;

@@ -12,6 +12,7 @@ import type {
 } from "../../lib/types";
 import { ago } from "../../lib/types";
 import { Icon, StatusIcon } from "../Icon";
+import { ClearableSearchField } from "../ClearableSearchField";
 import { ProjectMark } from "../ProjectMark";
 import { Segmented } from "../Segmented";
 import { Select } from "../Select";
@@ -247,29 +248,17 @@ export function Vaults({
                   { value: "name", label: t("Name") },
                 ]}
               />
-              <label className="vaults-search">
-                <Icon name="search" size={13} />
-                <input
-                  type="search"
-                  aria-label={t("Search all vaults")}
-                  placeholder={t("Search all vaults")}
-                  value={query}
-                  spellCheck={false}
-                  autoComplete="off"
-                  onChange={(event) => {
-                    setQuery(event.target.value);
-                    setHits(null);
-                    setPage(0);
-                  }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Escape" && query) {
-                      event.stopPropagation();
-                      setQuery("");
-                      setPage(0);
-                    }
-                  }}
-                />
-              </label>
+              <ClearableSearchField
+                className="vaults-search"
+                label={t("Search all vaults")}
+                value={query}
+                onChange={(value) => {
+                  setQuery(value);
+                  setHits(null);
+                  setPage(0);
+                }}
+                iconSize={13}
+              />
             </div>
 
             <div className="vault-table" role="table" aria-label={t("Notes")}>
