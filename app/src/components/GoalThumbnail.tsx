@@ -8,12 +8,10 @@ import { GoalProgressBar, goalDay, overdue } from "./Goals";
 
 /** The size the board is drawn at before it is scaled into the thumbnail. */
 const PREVIEW = { width: 800, height: 212 };
-// Use the thumbnail's width minus the frame's two 1px borders.
-const frameWidth = "(100cqw - 2px)";
 const frameSize = {
-  height: `min(${PREVIEW.height}px, calc(${frameWidth} * ${PREVIEW.height / PREVIEW.width}))`,
+  height: `min(${PREVIEW.height}px, calc(100cqw * ${PREVIEW.height / PREVIEW.width}))`,
 };
-const responsiveTransform = `scale(min(1, calc(${frameWidth} / ${PREVIEW.width}px)))`;
+const responsiveTransform = `scale(min(1, calc(100cqw / ${PREVIEW.width}px)))`;
 const previewSize = {
   width: `max(${PREVIEW.width}px, 100%)`,
   height: PREVIEW.height,

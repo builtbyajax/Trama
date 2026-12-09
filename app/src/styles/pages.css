@@ -2064,10 +2064,6 @@ button.pulse-title:hover {
   content: none;
 }
 
-.project-page .goal-thumbnail.current .goal-thumbnail-frame {
-  box-shadow: none;
-}
-
 .preferences .button {
   border: 0;
 }

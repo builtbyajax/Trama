@@ -117,19 +117,10 @@ html:active-view-transition-type(goal-overview)::view-transition-new(root) {
   position: relative;
   display: block;
   flex: none;
-  box-sizing: content-box;
   margin-block-start: auto;
   overflow: hidden;
-  border: 1px solid var(--line-subtle);
   border-radius: 14px;
   background: var(--bg-canvas);
-  transition: border-color var(--project-hover-duration) ease;
-}
-.goal-thumbnail:hover .goal-thumbnail-frame {
-  border-color: var(--line-strong);
-}
-.goal-thumbnail.current .goal-thumbnail-frame {
-  box-shadow: 0 0 0 1px var(--accent-line);
 }
 .goal-preview-content {
   position: absolute;
@@ -143,8 +134,7 @@ html:active-view-transition-type(goal-overview)::view-transition-new(root) {
   overflow: hidden;
 }
 .goal-preview-content .board {
-  gap: 6px;
-  padding: 8px;
+  padding-block-start: 8px;
   overflow: hidden;
 }
 .goal-preview-content .board > .column {
