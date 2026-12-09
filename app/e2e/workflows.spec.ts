@@ -926,12 +926,11 @@ test("sidebar pages reveal blocks with the project stagger", async ({
         keyframes[0]?.translate === "0 8px" &&
         typeof options === "object" &&
         options.duration === 210 &&
-        options.delay === 90
+        (options.delay === 0 || options.delay === 90)
       ) {
         const root = document.documentElement;
-        root.dataset.pageReveals = String(
-          Number(root.dataset.pageReveals ?? 0) + 1,
-        );
+        const counter = options.delay === 0 ? "pageReveals" : "pageStaggers";
+        root.dataset[counter] = String(Number(root.dataset[counter] ?? 0) + 1);
       }
       return animation;
     };
@@ -948,8 +947,11 @@ test("sidebar pages reveal blocks with the project stagger", async ({
     exact: true,
   });
   let reveals = 0;
-  const expectReveal = async () => {
+  let staggers = 0;
+  const expectReveal = async (staggered = true) => {
     await expect(root).toHaveAttribute("data-page-reveals", String(++reveals));
+    if (staggered) staggers++;
+    await expect(root).toHaveAttribute("data-page-staggers", String(staggers));
   };
   for (const name of [
     "Second transition project",
@@ -962,7 +964,15 @@ test("sidebar pages reveal blocks with the project stagger", async ({
     const item = sidebar.getByRole("button", { name, exact: true });
     await item.click();
     await expect(item).toHaveAttribute("aria-current", "page");
-    await expectReveal();
+    await expectReveal(!["Archive", "Vaults", "Agents"].includes(name));
+    if (["Archive", "Vaults", "Agents"].includes(name)) {
+      await expect(
+        page.getByRole("navigation", { name: "Local" }),
+      ).toContainText(name);
+      await expect(
+        page.getByRole("heading", { name, exact: true }),
+      ).toHaveCount(0);
+    }
   }
   await page.keyboard.press("ControlOrMeta+Alt+1");
   const overview = sidebar.getByRole("button", {
@@ -991,7 +1001,201 @@ test("sidebar pages reveal blocks with the project stagger", async ({
   await expect(overview).toHaveAttribute("aria-current", "page");
 });
 
-test("project tabs slide in both directions and support dragging the page", async ({
+test("topbar controls enter and exit while destination titles roll", async ({
+  page,
+  request,
+}) => {
+  await command(request, "create_workspace", { name: "Topbar motion" });
+  await command(request, "save_project", { name: "Topbar motion project" });
+  await page.addInitScript(() => {
+    document.addEventListener("animationstart", ({ animationName }) => {
+      if (animationName.startsWith("topbar-controls-")) {
+        const root = document.documentElement;
+        root.dataset[
+          animationName.endsWith("-in") ? "controlsIn" : "controlsOut"
+        ] = "true";
+      }
+      if (animationName.startsWith("topbar-crumb-")) {
+        document.documentElement.dataset.crumbMotion = animationName;
+      }
+    });
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (keyframes, options) {
+      const root = document.documentElement;
+      if (
+        this.classList.contains("topbar-title-column") &&
+        Array.isArray(keyframes)
+      ) {
+        const delta =
+          parseFloat(String(keyframes[1].width)) -
+          parseFloat(String(keyframes[0].width));
+        root.dataset.titleWidth = String(
+          Number(root.dataset.titleWidth ?? 0) + delta,
+        );
+      } else if (
+        this.classList.contains("topbar-title-letter") &&
+        !this.classList.contains("outgoing") &&
+        Array.isArray(keyframes) &&
+        /^translateY\([\d.]+px\)$/.test(String(keyframes[0].transform))
+      ) {
+        document.documentElement.dataset.titleRoll = String(
+          keyframes[0].transform,
+        );
+        root.dataset.rollingLetters =
+          (root.dataset.rollingLetters ?? "") + this.textContent;
+      }
+      return animate.call(this, keyframes, options);
+    };
+  });
+  await page.goto("/");
+  const root = page.locator("html");
+  const header = page.locator(".topbar");
+  const destination = (name: string) =>
+    page.locator(".sidebar").getByRole("button", { name, exact: true });
+  const title = header.locator(
+    "[aria-current=page] .topbar-title > span:first-child",
+  );
+  const vaultTabs = header.getByRole("radiogroup", { name: "Vault view" });
+  const projectTabs = header.getByRole("radiogroup", { name: "Project view" });
+  const finishTransition = () =>
+    expect
+      .poll(() =>
+        root.evaluate((html) => html.matches(":active-view-transition")),
+      )
+      .toBe(false);
+
+  await destination("Overview").click();
+  await finishTransition();
+  await root.evaluate((html) => {
+    delete html.dataset.controlsIn;
+    delete html.dataset.titleWidth;
+  });
+
+  await destination("Vaults").click();
+  await expect(vaultTabs).toBeVisible();
+  await expect(title).toHaveText("Vaults");
+  await expect(root).toHaveAttribute("data-controls-in", "true");
+  expect(Number(await root.getAttribute("data-title-width"))).toBeLessThan(0);
+  await finishTransition();
+  await root.evaluate((html) => {
+    delete html.dataset.controlsOut;
+    delete html.dataset.titleWidth;
+  });
+
+  await header.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(vaultTabs).toHaveCount(0);
+  await expect(root).toHaveAttribute("data-controls-out", "true");
+  expect(Number(await root.getAttribute("data-title-width"))).toBeGreaterThan(
+    0,
+  );
+  await finishTransition();
+
+  await root.evaluate((html) => delete html.dataset.controlsIn);
+  await destination("Topbar motion project").click();
+  await expect(projectTabs).toBeVisible();
+  await expect(root).toHaveAttribute("data-controls-in", "true");
+  await finishTransition();
+  const boardFormats = header.locator(".board-format-tabs");
+  const projectIdentity = header.locator(".project-crumb > .topbar-title");
+  const projectMark = header.locator(".project-crumb > .project-mark");
+  for (const part of [projectIdentity, projectMark]) {
+    await part.evaluate((node) =>
+      node.setAttribute("data-original-project-crumb", ""),
+    );
+  }
+  await projectTabs
+    .getByRole("radio", { name: "History", exact: true })
+    .click();
+  await expect(
+    projectTabs.getByRole("radio", { name: "History", exact: true }),
+  ).toHaveAttribute("aria-checked", "true");
+  await finishTransition();
+  await root.evaluate((html) => {
+    delete html.dataset.controlsIn;
+    delete html.dataset.crumbMotion;
+  });
+  await projectTabs.getByRole("radio", { name: "Board", exact: true }).click();
+  await expect(boardFormats).toBeVisible();
+  await expect(header.locator(".goal-crumb")).toBeVisible();
+  for (const part of [projectIdentity, projectMark]) {
+    await expect(part).toHaveAttribute("data-original-project-crumb", "");
+  }
+  await expect(root).toHaveAttribute("data-controls-in", "true");
+  await expect(root).toHaveAttribute("data-crumb-motion", "topbar-crumb-in");
+  await finishTransition();
+  const goalButton = header.locator(".goal-crumb");
+  await goalButton.click();
+  const goalMenu = page.getByRole("menu", { name: "Goal", exact: true });
+  await expect(goalMenu).toBeVisible();
+  const projectBounds = (await header.locator(".project-crumb").boundingBox())!;
+  await expect
+    .poll(async () => {
+      const menuBounds = (await goalMenu.boundingBox())!;
+      return Math.round(menuBounds.x - projectBounds.x);
+    })
+    .toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(goalMenu).toHaveCount(0);
+  await expect(goalButton).toBeFocused();
+  await root.evaluate((html) => {
+    delete html.dataset.controlsOut;
+    delete html.dataset.crumbMotion;
+  });
+  await projectTabs
+    .getByRole("radio", { name: "History", exact: true })
+    .click();
+  await expect(boardFormats).toHaveCount(0);
+  await expect(header.locator(".goal-crumb")).toHaveCount(0);
+  for (const part of [projectIdentity, projectMark]) {
+    await expect(part).toHaveAttribute("data-original-project-crumb", "");
+  }
+  await expect(root).toHaveAttribute("data-controls-out", "true");
+  await expect(root).toHaveAttribute("data-crumb-motion", "topbar-crumb-out");
+  await finishTransition();
+
+  await page.addStyleTag({
+    content: ".topbar-title { font-family: monospace; }",
+  });
+  await destination("Vaults").click();
+  await expect(title).toHaveText("Vaults");
+  await finishTransition();
+  await expect(header.locator(".topbar-title-column.rolling")).toHaveCount(0);
+  await root.evaluate((html) => {
+    delete html.dataset.titleRoll;
+    delete html.dataset.titleWidth;
+    delete html.dataset.rollingLetters;
+  });
+  await destination("Agents").click();
+  await expect(title).toHaveText("Agents");
+  await expect(root).toHaveAttribute("data-title-roll", /^translateY\(/);
+  await expect(root).toHaveAttribute("data-rolling-letters", "Agen");
+  await expect(root).not.toHaveAttribute("data-title-width");
+  await finishTransition();
+
+  await destination("Overview").click();
+  await expect(title).toHaveText("Overview");
+  await destination("Archive").dispatchEvent("click");
+  await expect(title).toHaveText("Archive");
+  await expect(header.locator(".topbar-title-letter.outgoing")).toHaveCount(0);
+  await expect(
+    header.locator("[aria-current=page] .topbar-title-reels"),
+  ).toHaveText("Archive");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await root.evaluate((html) => {
+    delete html.dataset.controlsIn;
+    delete html.dataset.titleRoll;
+    delete html.dataset.titleWidth;
+  });
+  await destination("Vaults").click();
+  await expect(vaultTabs).toBeVisible();
+  await expect(title).toHaveText("Vaults");
+  await expect(root).not.toHaveAttribute("data-controls-in");
+  await expect(root).not.toHaveAttribute("data-title-roll");
+  await expect(root).not.toHaveAttribute("data-title-width");
+});
+
+test("project and vault tabs slide and Alt-drag follows project tabs and sidebar", async ({
   page,
   request,
 }, info) => {
@@ -1005,6 +1209,7 @@ test("project tabs slide in both directions and support dragging the page", asyn
     name: "Project with sliding tabs",
     documentsFolder: home,
   });
+  await command(request, "save_project", { name: "Second sliding project" });
   await page.addInitScript(() => {
     localStorage.setItem("trama.notes.tree.v1", "hidden");
     document.addEventListener("animationstart", (event) => {
@@ -1065,17 +1270,28 @@ test("project tabs slide in both directions and support dragging the page", asyn
   const bounds = await page.locator(".project-page").boundingBox();
   expect(bounds).not.toBeNull();
   const { x, y, width, height } = bounds!;
-  const drag = async (distance: number) => {
-    await page.mouse.move(x + width * 0.75, y + height - 26);
+  const dragFrom = async (x: number, y: number, dx: number, dy: number) => {
+    await page.mouse.move(x, y);
     await page.mouse.down();
-    await page.mouse.move(x + width * 0.75 - distance, y + height - 26, {
-      steps: 6,
-    });
+    await page.mouse.move(x + dx, y + dy, { steps: 6 });
     await page.mouse.up();
   };
-  await drag(25);
-  await expect(tab("Home")).toHaveAttribute("aria-checked", "true");
+  const drag = (distance: number) =>
+    dragFrom(x + width * 0.75, y + height - 26, -distance, 0);
   await drag(125);
+  await expect(tab("Home")).toHaveAttribute("aria-checked", "true");
+  const taskPreview = page.getByRole("button", {
+    name: "Tasks without a goal",
+    exact: true,
+  });
+  const previewBounds = (await taskPreview.boundingBox())!;
+  const previewX = previewBounds.x + previewBounds.width - 20;
+  const previewY = previewBounds.y + previewBounds.height / 2;
+  await page.keyboard.down("Alt");
+  await dragFrom(previewX, previewY, -25, 0);
+  await expect(tab("Home")).toHaveAttribute("aria-checked", "true");
+  await dragFrom(previewX, previewY, -125, 0);
+  await page.keyboard.up("Alt");
   await expect(tab("Board")).toHaveAttribute("aria-checked", "true");
   await expectSlide("forward");
 
@@ -1101,6 +1317,207 @@ test("project tabs slide in both directions and support dragging the page", asyn
   await expect(tab("Home")).toHaveAttribute("aria-checked", "true");
   await expect(root).not.toHaveAttribute("data-tab-entry");
   await expect(root).not.toHaveAttribute("data-tab-exit");
+
+  const sidebar = page.getByRole("navigation", { name: "Navigation" });
+  const sidebarItem = (name: string) =>
+    sidebar.getByRole("button", { name, exact: true });
+  const verticalDrag = async (dy: number) => {
+    const bounds = (await page.locator(".project-body .page").boundingBox())!;
+    await dragFrom(bounds.x + 10, bounds.y + bounds.height / 2, 0, dy);
+  };
+  await verticalDrag(120);
+  await expect(sidebarItem("Project with sliding tabs")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await page.keyboard.down("Alt");
+  const projectBounds = (await sidebarItem(
+    "Project with sliding tabs",
+  ).boundingBox())!;
+  await dragFrom(
+    projectBounds.x + projectBounds.width / 2,
+    projectBounds.y + projectBounds.height / 2,
+    0,
+    -120,
+  );
+  await expect(sidebarItem("Second sliding project")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await verticalDrag(120);
+  await expect(sidebarItem("Project with sliding tabs")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await verticalDrag(120);
+  await expect(sidebarItem("Agents")).toHaveAttribute("aria-current", "page");
+  await verticalDrag(-120);
+  await page.keyboard.up("Alt");
+  await expect(sidebarItem("Project with sliding tabs")).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+
+  await sidebarItem("Vaults").click();
+  const vaultTab = (name: string) =>
+    page
+      .getByLabel("Vault view", { exact: true })
+      .getByRole("radio", { name, exact: true });
+  const vaultSearch = page.getByRole("searchbox", {
+    name: "Search all vaults",
+  });
+  await expect(vaultTab("Notes")).toHaveAttribute("aria-checked", "true");
+  await vaultSearch.fill("guide");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const vaultBounds = (await page.locator(".vaults-page").boundingBox())!;
+  const dragVault = (dx: number) =>
+    dragFrom(
+      vaultBounds.x + vaultBounds.width / 2,
+      vaultBounds.y + vaultBounds.height - 26,
+      dx,
+      0,
+    );
+  await dragVault(-125);
+  await expect(vaultTab("Notes")).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.down("Alt");
+  await dragVault(-125);
+  await expect(
+    page.getByRole("region", { name: "Vault folders" }),
+  ).toBeVisible();
+  await expectSlide("forward");
+  await dragVault(125);
+  await page.keyboard.up("Alt");
+  await expect(vaultSearch).toHaveValue("guide");
+  await expectSlide("back");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await vaultTab("Folders").click();
+  await expect(vaultTab("Folders")).toHaveAttribute("aria-checked", "true");
+  await expect(root).not.toHaveAttribute("data-tab-entry");
+  await expect(root).not.toHaveAttribute("data-tab-exit");
+});
+
+test("navigation preferences resolve scroll conflicts and keep one switch per swipe", async ({
+  page,
+  request,
+}, info) => {
+  await command(request, "create_workspace", {
+    name: `Navigation ${info.project.name}`,
+  });
+  await command(request, "save_project", { name: "First navigation project" });
+  await command(request, "save_project", { name: "Second navigation project" });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const tab = (name: string) =>
+    page
+      .getByLabel("Project view", { exact: true })
+      .getByRole("radio", { name, exact: true });
+  await expect(tab("Home")).toHaveAttribute("aria-checked", "true");
+  const wheel = (deltaX: number, deltaY: number, altKey = true) =>
+    page.locator(".project-body > .content").dispatchEvent("wheel", {
+      altKey,
+      deltaX,
+      deltaY,
+      bubbles: true,
+      cancelable: true,
+    });
+  await wheel(0, -90);
+  await expect(tab("Board")).toHaveAttribute("aria-checked", "true");
+  const sidebar = page.getByRole("navigation", {
+    name: "Navigation",
+    exact: true,
+  });
+  await sidebar
+    .getByRole("button", { name: "Preferences", exact: true })
+    .click();
+  await page
+    .getByRole("navigation", { name: "Preferences" })
+    .getByRole("button", { name: "Navigation", exact: true })
+    .click();
+  const gesture = page.getByRole("combobox", { name: "Navigation gesture" });
+  const selectSwipe = async () => {
+    await gesture.click();
+    await page
+      .getByRole("option", { name: "Two-finger swipe", exact: true })
+      .click();
+  };
+  await expect(gesture).toHaveText("Click and drag");
+  await page.screenshot({
+    path: info.outputPath("navigation-preferences.png"),
+  });
+  await selectSwipe();
+  await expect(gesture).toHaveText("Click and drag");
+  await expect(page.getByRole("alert")).toHaveText(/Choose a different key/);
+
+  const boardKey = page.getByRole("combobox", {
+    name: "Scroll to open or close the board",
+  });
+  await boardKey.click();
+  await page.getByRole("option", { name: "Off", exact: true }).click();
+  await selectSwipe();
+  await expect(gesture).toHaveText("Two-finger swipe");
+  await page.reload();
+
+  await expect(tab("Home")).toHaveAttribute("aria-checked", "true");
+  const bounds = (await page.locator(".project-page").boundingBox())!;
+  const x = bounds.x + bounds.width * 0.75;
+  const y = bounds.y + bounds.height - 26;
+  await page.mouse.move(x, y);
+  await page.keyboard.down("Alt");
+  await page.mouse.down();
+  await page.mouse.move(x - 125, y, { steps: 6 });
+  await page.mouse.up();
+  await page.keyboard.up("Alt");
+  await expect(tab("Home")).toHaveAttribute("aria-checked", "true");
+  await wheel(90, 0);
+  await expect(tab("Board")).toHaveAttribute("aria-checked", "true");
+  await wheel(90, 0);
+  await expect(tab("Board")).toHaveAttribute("aria-checked", "true");
+  await wheel(0, 12, false);
+  await wheel(0, 90);
+  await expect(
+    sidebar.getByRole("button", { name: "Second navigation project" }),
+  ).toHaveAttribute("aria-current", "page");
+
+  const overview = sidebar.getByRole("button", {
+    name: "Overview",
+    exact: true,
+  });
+  const archive = sidebar.getByRole("button", { name: "Archive", exact: true });
+  await overview.click();
+  await wheel(0, 12, false);
+  await page.locator(".project-body > .content").evaluate((content) => {
+    for (const deltaY of [-90, -90, 90]) {
+      content.dispatchEvent(
+        new WheelEvent("wheel", {
+          deltaY,
+          altKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    }
+  });
+  await expect(archive).toHaveAttribute("aria-current", "page");
+  await wheel(0, -90);
+  await expect(overview).toHaveAttribute("aria-current", "page");
+  await wheel(0, -90);
+  await wheel(0, 90);
+  await expect(archive).toHaveAttribute("aria-current", "page");
+
+  await sidebar.getByRole("button", { name: "Vaults", exact: true }).click();
+  const vaultTab = (name: string) =>
+    page
+      .getByLabel("Vault view", { exact: true })
+      .getByRole("radio", { name, exact: true });
+  await wheel(90, 0, false);
+  await expect(vaultTab("Notes")).toHaveAttribute("aria-checked", "true");
+  await wheel(90, 0);
+  await expect(vaultTab("Folders")).toHaveAttribute("aria-checked", "true");
+  await wheel(90, 0);
+  await expect(vaultTab("Folders")).toHaveAttribute("aria-checked", "true");
+  await wheel(-90, 0);
+  await expect(vaultTab("Notes")).toHaveAttribute("aria-checked", "true");
 });
 
 test("workspace, board, goals, transfer and note conflicts persist through the real backend", async ({
