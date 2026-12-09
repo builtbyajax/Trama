@@ -385,7 +385,6 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px 10px;
-  border: 1px solid var(--line);
   border-radius: var(--radius-panel);
   background: var(--bg-menu);
   box-shadow: var(--shadow-pop);
