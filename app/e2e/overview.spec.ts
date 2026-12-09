@@ -207,8 +207,10 @@ test("overview shows real workspace activity and filters projects and periods", 
     .click();
   const archiveCard = page.locator(".archive-project").first();
   await expect(archiveCard).toBeVisible();
-  const archiveColor = await archiveCard.evaluate(
-    (card) => getComputedStyle(card).backgroundColor,
-  );
-  expect(new Set(panelColors)).toEqual(new Set([archiveColor]));
+  await expect
+    .poll(() =>
+      archiveCard.evaluate((card) => getComputedStyle(card).backgroundColor),
+    )
+    .toBe(panelColors[0]);
+  expect(new Set(panelColors).size).toBe(1);
 });

@@ -802,6 +802,13 @@ test("workspace search opens matches across projects and grows with results", as
   await input.press("ArrowDown");
   await input.press("Enter");
   await expect(
+    page.getByRole("radiogroup", { name: "Project view" }).getByRole("radio", {
+      name: "Board",
+      exact: true,
+    }),
+  ).toHaveAttribute("aria-checked", "true");
+  await page.setViewportSize(originalViewport);
+  await expect(
     page.getByLabel("Prevenção · Goal: Plano de prevenção"),
   ).toBeVisible();
 
