@@ -1426,32 +1426,16 @@ test("goal sections, board areas and project attention use the real workspace", 
   await expect(board.locator(".done-column")).toHaveCount(1);
   await page.screenshot({ path: info.outputPath("board-grouped.png") });
 
-  const from = board.locator(".card").filter({ hasText: "Favorites 1" });
-  const review = board.locator(".column").filter({
-    has: page.getByRole("heading", { name: "In review", exact: true }),
-  });
-  const target = review.locator(".column-body");
-  async function drag(
-    source: ReturnType<Page["locator"]>,
-    destination: ReturnType<Page["locator"]>,
-  ) {
-    await source.scrollIntoViewIfNeeded();
-    await destination.scrollIntoViewIfNeeded();
-    const a = (await source.boundingBox())!,
-      z = (await destination.boundingBox())!;
-    await page.mouse.move(a.x + 30, a.y + 20);
-    await page.mouse.down();
-    await page.mouse.move(a.x + 45, a.y + 23, { steps: 5 });
-    await page.mouse.move(z.x + 50, z.y + 10, { steps: 20 });
-    await page.waitForTimeout(120);
-    for (let retry = 0; retry < 3; retry++) {
-      const current = (await destination.boundingBox())!;
-      await page.mouse.move(current.x + 50, current.y + 10, { steps: 5 });
-      await page.waitForTimeout(80);
-    }
-    await page.mouse.up();
-  }
-  await drag(from, target);
+  const favorite = board.getByRole("button", { name: /^Favorites 1,/ });
+  await favorite.press("Space");
+  await favorite.press("ArrowRight");
+  await favorite.press("ArrowRight");
+  await favorite.press("Space");
+  await expect(
+    board
+      .getByRole("region", { name: "In review", exact: true })
+      .getByText("Favorites 1", { exact: true }),
+  ).toBeVisible();
   await expect
     .poll(
       async () =>
@@ -1525,7 +1509,7 @@ test("goal sections, board areas and project attention use the real workspace", 
   await sidebar.click();
   await expect(navigation).toBeVisible();
   const grip = page.locator(".sidebar-resizer");
-  await expect(grip).toBeVisible();
+  await grip.hover();
   const expandedWidth = (await navigation.boundingBox())!.width;
   const handle = (await grip.boundingBox())!;
   await page.mouse.move(handle.x + 2, handle.y + 200);
@@ -1582,6 +1566,7 @@ test("goal sections, board areas and project attention use the real workspace", 
         },
       });
   }
+  await page.reload();
   await page
     .getByRole("navigation", { name: "Navigation", exact: true })
     .getByRole("button", { name: /^Few goals preview/ })
