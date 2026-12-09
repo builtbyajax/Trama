@@ -21,6 +21,7 @@ import { t } from "../../lib/i18n";
 type Listing = DocumentListing | { error: string };
 type VaultRead = { folder: string; revision: number; listing: Listing };
 type Sort = "edited" | "name";
+const pageSize = 80;
 type Row = { project: Project; path: string; modified: number };
 
 /**
@@ -54,6 +55,7 @@ export function Vaults({
   const [hits, setHits] = useState<Record<string, DocumentHit[]> | null>(null);
   const [only, setOnly] = useState("");
   const [sort, setSort] = useState<Sort>("edited");
+  const [page, setPage] = useState(0);
   const key = vaults.map((p) => `${p.id}:${p.documentsFolder}`).join("|");
 
   useEffect(() => {
@@ -163,6 +165,9 @@ export function Vaults({
       ? b.modified - a.modified
       : noteName(a.path).localeCompare(noteName(b.path)),
   );
+  const lastPage = Math.max(0, Math.ceil(rows.length / pageSize) - 1);
+  const currentPage = Math.min(page, lastPage);
+  const firstRow = currentPage * pageSize;
   const total = vaults.reduce((sum, p) => {
     const listing = listings[p.id];
     return sum + (listing && "notes" in listing ? listing.notes.length : 0);
@@ -218,7 +223,10 @@ export function Vaults({
                   size="small"
                   label={t("Project")}
                   value={selectedVault}
-                  onChange={setOnly}
+                  onChange={(value) => {
+                    setOnly(value);
+                    setPage(0);
+                  }}
                   options={[
                     { value: "", label: t("All") },
                     ...vaults.map((p) => ({ value: p.id, label: p.name })),
@@ -230,7 +238,10 @@ export function Vaults({
                 size="sm"
                 label={t("Order")}
                 value={sort}
-                onChange={setSort}
+                onChange={(value) => {
+                  setSort(value);
+                  setPage(0);
+                }}
                 options={[
                   { value: "edited", label: t("Recently edited") },
                   { value: "name", label: t("Name") },
@@ -245,11 +256,16 @@ export function Vaults({
                   value={query}
                   spellCheck={false}
                   autoComplete="off"
-                  onChange={(event) => setQuery(event.target.value)}
+                  onChange={(event) => {
+                    setQuery(event.target.value);
+                    setHits(null);
+                    setPage(0);
+                  }}
                   onKeyDown={(event) => {
                     if (event.key === "Escape" && query) {
                       event.stopPropagation();
                       setQuery("");
+                      setPage(0);
                     }
                   }}
                 />
@@ -266,7 +282,7 @@ export function Vaults({
                   {t("Edited")}
                 </span>
               </div>
-              {rows.map((row) => {
+              {rows.slice(firstRow, firstRow + pageSize).map((row) => {
                 const attached = tasksOf(row.project.id, row.path);
                 const first = attached[0];
                 const folder = folderOf(row.path);
@@ -351,6 +367,30 @@ export function Vaults({
                   </button>
                 );
               })}
+              {lastPage > 0 && (
+                <div className="vault-pages">
+                  <button
+                    type="button"
+                    className="button small"
+                    disabled={currentPage === 0}
+                    onClick={() => setPage(currentPage - 1)}
+                  >
+                    {t("Previous page")}
+                  </button>
+                  <span role="status">
+                    {firstRow + 1}–{Math.min(firstRow + pageSize, rows.length)}{" "}
+                    / {rows.length}
+                  </span>
+                  <button
+                    type="button"
+                    className="button small"
+                    disabled={currentPage === lastPage}
+                    onClick={() => setPage(currentPage + 1)}
+                  >
+                    {t("Next page")}
+                  </button>
+                </div>
+              )}
               {rows.length === 0 &&
                 (reading || searching || hasReadableVault) &&
                 (reading || searching ? (

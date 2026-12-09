@@ -57,6 +57,15 @@
   border-radius: 999px;
 }
 
+.vault-pages {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+
 .vault-table {
   border: 1px solid var(--line-frame);
   border-radius: var(--radius-panel);
