@@ -9,6 +9,16 @@ import { t } from "../lib/i18n";
 import { ClearableSearchField } from "./ClearableSearchField";
 import { Modal } from "./Modal";
 
+// Lucide paths on a 24 × 24 viewBox.
+const keyIconPaths: Readonly<Partial<Record<string, string>>> = {
+  "↑": "M12 19V5M5 12l7-7 7 7",
+  "↓": "M12 5v14M19 12l-7 7-7-7",
+  "←": "M19 12H5m7 7-7-7 7-7",
+  "→": "M5 12h14m-7-7 7 7-7 7",
+  "-": "M5 12h14",
+  "+": "M5 12h14M12 5v14",
+};
+
 const normalize = (value: string) =>
   value
     .toLowerCase()
@@ -58,15 +68,15 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
       className="shortcuts-modal"
     >
       <div className="shortcuts-body">
+        <ClearableSearchField
+          className="search-field shortcut-search"
+          label={t("Search shortcuts")}
+          placeholder={t("Search shortcuts…")}
+          value={query}
+          onChange={updateQuery}
+          focusOnOpen
+        />
         <div className="shortcut-rail">
-          <ClearableSearchField
-            className="search-field shortcut-search"
-            label={t("Search shortcuts")}
-            placeholder={t("Search shortcuts…")}
-            value={query}
-            onChange={updateQuery}
-            focusOnOpen
-          />
           <div
             className="shortcut-sections"
             role="group"
@@ -102,7 +112,7 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
         >
           {groups.map((group) => (
             <section key={group.title} className="shortcut-group">
-              <h3>{group.title}</h3>
+              {searching && <h3>{group.title}</h3>}
               <dl>
                 {group.items.map((item) => (
                   <div key={item.label} className="shortcut-row">
@@ -113,8 +123,34 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
                           {index > 0 && (
                             <span className="shortcut-or">{t("or")}</span>
                           )}
-                          <kbd className="shortcut-badge">
-                            {shortcutLabel(combo)}
+                          <kbd className="shortcut-combo">
+                            {keycaps(combo).map((key) => {
+                              const iconPath = keyIconPaths[key];
+                              return (
+                                <kbd className="shortcut-key" key={key}>
+                                  {iconPath ? (
+                                    <>
+                                      <span className="sr-only">{key}</span>
+                                      <svg
+                                        aria-hidden="true"
+                                        width="14"
+                                        height="14"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                      >
+                                        <path d={iconPath} />
+                                      </svg>
+                                    </>
+                                  ) : (
+                                    key
+                                  )}
+                                </kbd>
+                              );
+                            })}
                           </kbd>
                         </Fragment>
                       ))}

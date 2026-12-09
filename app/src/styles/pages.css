@@ -771,11 +771,12 @@ button.holder:hover {
 }
 .shortcuts-body {
   display: grid;
-  grid-template-columns: 160px minmax(0, 1fr);
-  gap: var(--sp-4);
+  grid-template-columns: 148px minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--sp-3) var(--sp-4);
   min-height: 0;
-  height: 380px;
-  padding: var(--sp-1) var(--sp-3) var(--sp-4) var(--sp-6);
+  height: 500px;
+  padding: var(--sp-1) var(--sp-6) var(--sp-6);
 }
 .shortcut-rail {
   min-height: 0;
@@ -783,13 +784,13 @@ button.holder:hover {
   overscroll-behavior: contain;
   scrollbar-width: thin;
   padding: 3px;
-  display: flex;
-  flex-direction: column;
-  gap: var(--sp-3);
+  margin-inline: -3px;
+}
+.shortcut-search {
+  grid-column: 1 / -1;
 }
 .shortcut-search input {
-  height: 34px;
-  padding-right: 10px;
+  height: var(--h-field);
   font-size: var(--fs-md);
 }
 .shortcut-sections {
@@ -799,40 +800,47 @@ button.holder:hover {
 .shortcut-sections button {
   display: flex;
   align-items: center;
-  min-height: 34px;
+  min-width: 0;
+  min-height: var(--h-md);
   padding: var(--sp-1) var(--sp-3);
-  border: 1px solid transparent;
-  border-radius: 8px;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
   color: var(--ink-2);
   text-align: start;
+  overflow-wrap: anywhere;
+  transition: background-color 120ms, color 120ms;
 }
 .shortcut-sections button:hover {
   background: var(--hover);
   color: var(--ink);
 }
 .shortcut-sections button[aria-pressed="true"] {
-  border-color: var(--nav-selected-edge);
-  background: var(--nav-selected);
+  background: var(--sel);
   color: var(--ink);
 }
 .shortcut-results {
   min-height: 0;
   overflow: hidden auto;
   overscroll-behavior: contain;
-  border-inline-start: 1px solid var(--line-subtle);
-  padding: var(--sp-1) max(var(--sp-2), calc(var(--sp-3) - var(--bar)))
-    var(--sp-2) var(--sp-4);
+  scrollbar-gutter: stable;
+  border-radius: 16px;
+  background: var(--bg-window);
+  padding-block: var(--sp-1);
+  padding-inline: var(--sp-4) max(var(--sp-2), calc(var(--sp-4) - var(--bar)));
 }
 .shortcut-results:focus-visible {
   outline-offset: -2px;
 }
+.shortcut-results:has(> .shortcut-group > h3) {
+  padding-block-start: var(--sp-3);
+}
 @media (max-width: 520px) {
   .shortcuts-body {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, auto) minmax(64px, 1fr);
-    height: 460px;
+    grid-template-rows: auto minmax(0, auto) minmax(0, 1fr);
     gap: var(--sp-2);
-    padding-inline: var(--sp-3);
+    padding: var(--sp-1) var(--sp-4) var(--sp-4);
   }
   .shortcut-sections {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -842,15 +850,9 @@ button.holder:hover {
     padding-inline: var(--sp-1);
     text-align: center;
   }
-  .shortcut-results {
-    border-inline-start: 0;
-    padding-inline: var(--sp-3);
-  }
 }
 .shortcut-group + .shortcut-group {
-  margin-top: var(--sp-3);
-  padding-top: var(--sp-3);
-  border-top: 1px solid var(--line-subtle);
+  margin-top: var(--sp-5);
 }
 .shortcut-group h3 {
   margin-bottom: var(--sp-1);
@@ -882,6 +884,31 @@ button.holder:hover {
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
+}
+.shortcut-combo {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--sp-1);
+  max-width: 100%;
+}
+.shortcut-key {
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  min-height: 20px;
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: var(--control);
+  text-transform: uppercase;
+}
+.shortcut-key:has(> svg) {
+  padding-inline: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shortcut-sections button {
+    transition: none;
+  }
 }
 .shortcut-or {
   font-size: var(--fs-xs);
