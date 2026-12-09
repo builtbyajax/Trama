@@ -185,7 +185,7 @@ export function GoalRecap({
             {activeFilters(filter) > 0 && (
               <button
                 type="button"
-                className="recap-chip removable"
+                className="button ghost small recap-chip removable"
                 onClick={() =>
                   onFilter({ areas: [], who: [], stages: [], categories: [] })
                 }
@@ -206,17 +206,17 @@ export function GoalRecap({
         <StatusIcon status="done" size={16} />
         <strong>{timing(target, goal.completedAt)}</strong>
         <span className="recap-chips">
-          <span className="recap-chip">
+          <span className="recap-stat">
             {days(Math.max(1, Math.round((goal.completedAt - begun) / day)))}
           </span>
-          <span className="recap-chip">
+          <span className="recap-stat">
             {t("{0} with the agent, {1} with you", [
               withAgent,
               tasks.length - withAgent,
             ])}
           </span>
           {(pulls > 0 || commits > 0) && (
-            <span className="recap-chip">
+            <span className="recap-stat">
               {t("{0} pull requests, {1} commits", [pulls, commits])}
             </span>
           )}
@@ -235,7 +235,7 @@ export function GoalRecap({
                 <button
                   key={key}
                   type="button"
-                  className={`recap-filter ${key} ${focus === key ? "on" : ""}`}
+                  className={`button ghost small recap-filter ${key} ${focus === key ? "on" : ""}`}
                   aria-pressed={focus === key}
                   onClick={() => setFocus(focus === key ? null : key)}
                 >

@@ -218,6 +218,7 @@ export function ProjectPage({
                 className="project-task-triage-preview"
                 data-empty={loosePreview ? undefined : ""}
               >
+                {loosePreview && <Icon name="task" size={14} />}
                 <span className="truncate">
                   {loosePreview?.title ?? t("No tasks without a goal")}
                 </span>

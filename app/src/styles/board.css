@@ -1151,32 +1151,21 @@
   gap: 6px;
   margin-left: auto;
 }
-.recap-chip {
+.recap-stat {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  height: 22px;
-  padding: 0 9px;
-  border: 1px solid var(--line);
-  border-radius: 11px;
+  min-height: var(--h-sm);
+  padding-inline: 11px;
   color: var(--ink-2);
   font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1;
   white-space: nowrap;
 }
 /* A filter in force, taken off with a click anywhere on it. Its cross stays quiet until then. */
-.recap-chip.removable {
-  background: transparent;
-  font: inherit;
-  font-size: var(--fs-sm);
-}
 .recap-chip.removable .icon {
   margin-right: -3px;
   color: var(--ink-off);
-}
-.recap-chip.removable:hover {
-  border-color: var(--line-strong);
-  background: var(--hover);
-  color: var(--ink);
 }
 .recap-chip.removable:hover .icon {
   color: var(--ink);
@@ -1186,7 +1175,6 @@
   flex-direction: column;
   min-width: 0;
   padding: 16px;
-  border: 1px solid var(--line);
   border-radius: var(--radius-card);
   background: var(--card);
 }
@@ -1233,23 +1221,6 @@
 .recap-panel-head > .recap-filters {
   margin-block: -4px;
 }
-.recap-filter {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 9px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: transparent;
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-}
-.recap-filter:hover {
-  background: var(--hover);
-}
 .recap-filter strong {
   color: var(--ink);
   font-weight: 600;
@@ -1274,13 +1245,11 @@
   border: 2px solid var(--s-done);
   background: transparent;
 }
-.recap-filter.on {
-  border-color: var(--line-strong);
+.button.ghost.recap-filter.on {
   background: var(--control-active);
   color: var(--ink);
 }
-.recap-filter.late.on {
-  border-color: color-mix(in srgb, var(--s-review) 55%, transparent);
+.button.ghost.recap-filter.late.on {
   background: color-mix(in srgb, var(--s-review) 12%, transparent);
   color: var(--s-review);
 }
