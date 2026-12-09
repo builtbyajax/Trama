@@ -8,7 +8,7 @@ use trama_lib::{
     store::{Store, SCHEMA_VERSION},
 };
 
-const FIXTURES: [&str; 14] = [
+const FIXTURES: [&str; 15] = [
     include_str!("fixtures/schema-v1.sql"),
     include_str!("fixtures/schema-v2.sql"),
     include_str!("fixtures/schema-v3.sql"),
@@ -23,6 +23,7 @@ const FIXTURES: [&str; 14] = [
     include_str!("fixtures/schema-v12.sql"),
     include_str!("fixtures/schema-v13.sql"),
     include_str!("fixtures/schema-v14.sql"),
+    include_str!("fixtures/schema-v15.sql"),
 ];
 const V11: &str = include_str!("fixtures/schema-v11.sql");
 
@@ -513,6 +514,36 @@ fn historical_fixtures_upgrade_without_losing_existing_rows() {
             SCHEMA_VERSION
         );
     }
+}
+
+#[test]
+fn v16_clears_removed_icons_and_preserves_supported_icons() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("legacy-icons.sqlite");
+    let db = Connection::open(&path).unwrap();
+    db.execute_batch(include_str!("fixtures/schema-v15.sql"))
+        .unwrap();
+    db.execute_batch(
+        "INSERT INTO projects(id,name,created_at,icon)
+         VALUES('legacy-icon','Legacy icon',1.0,'sparkles');
+         UPDATE settings SET value='sparkles' WHERE key='workspace.icon';",
+    )
+    .unwrap();
+    drop(db);
+
+    let store = Store::open(&path).unwrap();
+    assert_eq!(
+        strings(
+            &store.db,
+            "SELECT COALESCE(icon, '') FROM projects ORDER BY id"
+        ),
+        ["terminal", ""]
+    );
+    assert!(strings(
+        &store.db,
+        "SELECT value FROM settings WHERE key='workspace.icon'"
+    )
+    .is_empty());
 }
 
 #[test]
