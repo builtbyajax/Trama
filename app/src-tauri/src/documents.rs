@@ -6,8 +6,11 @@
 use crate::store::Result;
 use serde::Serialize;
 use std::{
+    collections::HashMap,
     fs,
     path::{Component, Path, PathBuf},
+    sync::{Arc, LazyLock, Mutex},
+    time::SystemTime,
 };
 
 const MAX_NOTE: u64 = 2 * 1024 * 1024;
@@ -408,6 +411,66 @@ pub fn search(root: &Path, query: &str) -> Result<Vec<Hit>> {
     search_notes(root, &needle, false)
 }
 
+struct SearchText {
+    modified: SystemTime,
+    created: Option<SystemTime>,
+    size: u64,
+    text: String,
+    folded: String,
+}
+
+#[derive(Default)]
+struct SearchCache {
+    entries: HashMap<PathBuf, Arc<SearchText>>,
+    bytes: usize,
+}
+
+static SEARCH_TEXT: LazyLock<Mutex<SearchCache>> =
+    LazyLock::new(|| Mutex::new(SearchCache::default()));
+const MAX_SEARCH_CACHE: usize = 16 * 1024 * 1024;
+
+fn search_text(path: PathBuf) -> Option<Arc<SearchText>> {
+    let meta = fs::metadata(&path).ok()?;
+    if meta.len() > MAX_NOTE {
+        return None;
+    }
+    let modified = meta.modified().ok()?;
+    let created = meta.created().ok();
+    let size = meta.len();
+    {
+        let cache = SEARCH_TEXT
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        if let Some(entry) = cache.entries.get(&path) {
+            if (entry.modified, entry.created, entry.size) == (modified, created, size) {
+                return Some(Arc::clone(entry));
+            }
+        }
+    }
+    let text = fs::read_to_string(&path).ok()?;
+    let folded = crate::store::fold(&text);
+    let entry = Arc::new(SearchText {
+        modified,
+        created,
+        size,
+        text,
+        folded,
+    });
+    let mut cache = SEARCH_TEXT
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let bytes = |item: &SearchText| item.text.len() + item.folded.len();
+    if let Some(old) = cache.entries.remove(&path) {
+        cache.bytes -= bytes(&old);
+    }
+    if bytes(&entry) + cache.bytes > MAX_SEARCH_CACHE {
+        *cache = SearchCache::default();
+    }
+    cache.bytes += bytes(&entry);
+    cache.entries.insert(path, Arc::clone(&entry));
+    Some(entry)
+}
+
 pub(crate) fn search_notes(root: &Path, needle: &str, include_paths: bool) -> Result<Vec<Hit>> {
     let mut hits = vec![];
     for path in list(root)?.notes {
@@ -424,15 +487,14 @@ pub(crate) fn search_notes(root: &Path, needle: &str, include_paths: bool) -> Re
         let Ok(real) = resolve(root, &path) else {
             continue;
         };
-        if fs::metadata(&real).map_or(true, |m| m.len() > MAX_NOTE) {
-            continue;
-        }
-        let Ok(text) = fs::read_to_string(&real) else {
+        let Some(text) = search_text(real) else {
             continue;
         };
         if let Some(line) = text
+            .folded
             .lines()
-            .find(|line| crate::store::fold(line).contains(needle))
+            .position(|line| line.contains(needle))
+            .and_then(|index| text.text.lines().nth(index))
         {
             hits.push(Hit {
                 path,
