@@ -333,6 +333,9 @@ test("workspace search opens matches across projects and grows with results", as
     .click();
   await openSearch();
   await expect(matches.first()).toContainText("First project");
+  const viewport = dialog.locator(".search-viewport");
+  // The recent row can render before ResizeObserver sizes its viewport.
+  await expect(matches.first()).toBeInViewport({ ratio: 1 });
   const recentHeight = (await dialog.boundingBox())!.height;
   let releaseSearch!: () => void;
   const searchGate = new Promise<void>((resolve) => {
@@ -354,7 +357,6 @@ test("workspace search opens matches across projects and grows with results", as
       dialog.getByRole("button", { name: "Clear search" }),
     ).toBeVisible();
     await page.clock.runFor(600);
-    const viewport = dialog.locator(".search-viewport");
     await expect(viewport).toHaveAttribute("aria-busy", "true");
     await expect(viewport).toContainText("First project");
     expect((await dialog.boundingBox())!.height).toBeCloseTo(recentHeight, 0);
