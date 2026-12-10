@@ -14,7 +14,7 @@ import { AgentBot } from "./AgentBot";
 import { Glyph } from "./BoardFilters";
 import { Icon } from "./Icon";
 import { menuRequest, type MenuRequest } from "./TaskMenu";
-import { areaColor } from "../lib/areas";
+import { AreaMark } from "./AreaMark";
 import { CardFieldsContext } from "../lib/taskCards";
 import { t } from "../lib/i18n";
 
@@ -23,11 +23,8 @@ export const BranchesContext = createContext<string[] | null>(null);
 /** Goal names by id, for the card's goal; empty when the board already shows a single goal. */
 export const GoalNamesContext = createContext<Map<string, string>>(new Map());
 
-export const AreaNamesContext = createContext<string[] | null>(null);
-
 export function TaskCardContent({ task }: { task: Task }) {
   const fields = useContext(CardFieldsContext);
-  const areaNames = useContext(AreaNamesContext);
   const workState = useWorkState(task);
   const work = fields.owner ? workState : null;
   const agent = task.assignee === "agent";
@@ -118,15 +115,7 @@ export function TaskCardContent({ task }: { task: Task }) {
         )}
         {fields.area && task.area && (
           <span className="card-area" data-card-field="area">
-            <i
-              className="area-dot"
-              style={{
-                background: areaColor(
-                  task.area ?? null,
-                  areaNames ?? [task.area ?? ""],
-                ),
-              }}
-            />
+            <AreaMark area={task.area} size={12} />
             <span className="truncate">{task.area}</span>
           </span>
         )}

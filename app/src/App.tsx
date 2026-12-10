@@ -35,7 +35,7 @@ import { NotesView, type NoteOpenRequest } from "./components/notes/NotesView";
 import { ProjectNotesSetup } from "./components/notes/NotesSetup";
 import { Vaults, type VaultView } from "./components/notes/Vaults";
 import { Segmented } from "./components/Segmented";
-import { CategoryManager } from "./components/CategoryManager";
+import { ProjectLabelsManager } from "./components/ProjectLabelsManager";
 import { Topbar, type Crumb, type TopbarGoal } from "./components/Topbar";
 import { Startup } from "./components/Startup";
 import { Preferences, PreferencesNav } from "./components/Preferences";
@@ -249,7 +249,9 @@ export function App() {
   const [search, setSearch] = useState(false);
   const [switcher, setSwitcher] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [categoriesOpen, setCategoriesOpen] = useState(false);
+  const [labelsManager, setLabelsManager] = useState<
+    "categories" | "areas" | null
+  >(null);
   const [composer, setComposer] = useState<{
     projectId: string;
     status: TaskStatus;
@@ -1648,10 +1650,11 @@ export function App() {
                       onListControlsHost={setListControlsHost}
                       stages={projectStages}
                       tasks={filterTasks}
+                      areas={areaNames(data.areas ?? [], project.id)}
                       mode={mode}
                       filter={filter}
                       onFilter={changeFilter}
-                      onManageCategories={() => setCategoriesOpen(true)}
+                      onManageLabels={setLabelsManager}
                     />
                   )}
                   {project && mode === "notes" ? (
@@ -1694,7 +1697,6 @@ export function App() {
                         goals={projectGoals}
                         stages={projectStages}
                         boardView={boardView}
-                        names={boardTasks.flatMap((task) => task.area ?? [])}
                         onOpenTask={openTask}
                         onSendTask={(task) => assignTask(task, "agent")}
                         onOpenGoal={enterGoal}
@@ -1727,9 +1729,6 @@ export function App() {
                               projectId={project.id}
                               stages={projectStages}
                               activeGoal={activeGoal ?? undefined}
-                              allAreaNames={boardTasks.flatMap(
-                                (task) => task.area ?? [],
-                              )}
                               tasks={visibleTasks}
                               goals={projectGoals}
                               landedId={landedId}
@@ -1742,9 +1741,6 @@ export function App() {
                             <Board
                               key={project.id}
                               columnWidth={boardColumnWidth}
-                              allAreaNames={boardTasks.flatMap(
-                                (task) => task.area ?? [],
-                              )}
                               matches={matches}
                               projectId={project.id}
                               tasks={scopeTasks}
@@ -2322,14 +2318,31 @@ export function App() {
             }}
           />
         )}
-        {categoriesOpen && project && (
-          <CategoryManager
-            project={project}
-            categories={data.categories}
-            onClose={() => setCategoriesOpen(false)}
-            onChanged={(message) => {
+        {labelsManager && project && (
+          <ProjectLabelsManager
+            key={`${project.id}:${labelsManager}`}
+            kind={labelsManager}
+            projectId={project.id}
+            entries={data[labelsManager] ?? []}
+            onClose={() => setLabelsManager(null)}
+            onChanged={async (message, removed) => {
+              if (removed) {
+                setFilters((current) => {
+                  const stored = current[project.id];
+                  if (!stored) return current;
+                  return {
+                    ...current,
+                    [project.id]: {
+                      ...stored,
+                      [labelsManager]: stored[labelsManager].filter(
+                        (name) => !removed.includes(name),
+                      ),
+                    },
+                  };
+                });
+              }
+              await refresh();
               notify(message);
-              void refresh();
             }}
           />
         )}

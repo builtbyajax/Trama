@@ -105,35 +105,39 @@ impl Store {
     }
     /// Removes an area from a project. Its tasks stay, without an area. Returns how many moved.
     pub fn delete_area(&self, project_id: &str, name: &str, actor: &str) -> Result<i64> {
+        self.delete_areas(project_id, &[name], actor)
+    }
+
+    pub fn delete_areas(&self, project_id: &str, names: &[&str], actor: &str) -> Result<i64> {
         validate_actor(actor)?;
         self.write(|| {
             let p = self.project(project_id)?;
-            let current = self
-                .known_area(&p.id, name.trim())?
-                .ok_or("The area doesn't exist in this project.")?;
-            sql(self.db.execute(
-                "DELETE FROM task_areas WHERE project_id=? AND name=?",
-                params![p.id, current],
-            ))?;
-            sql(self.db.execute(
-                "DELETE FROM goal_areas WHERE name=? AND goal_id IN(SELECT id FROM goals WHERE project_id=?)",
-                params![current, p.id],
-            ))?;
             let at = now();
-            let moved: Vec<String> = self
-                .tasks(Some(&p.id))?
-                .into_iter()
-                .filter(|t| t.area.as_deref().is_some_and(|a| a.eq_ignore_ascii_case(&current)))
-                .map(|t| t.id)
-                .collect();
-            for task in &moved {
-                self.record(task, actor, "area", None, at)?;
+            let tasks = self.tasks(Some(&p.id))?;
+            let mut moved = 0;
+            for name in names {
+                let current = self
+                    .known_area(&p.id, name.trim())?
+                    .ok_or("The area doesn't exist in this project.")?;
+                sql(self.db.execute(
+                    "DELETE FROM task_areas WHERE project_id=? AND name=?",
+                    params![p.id, current],
+                ))?;
+                sql(self.db.execute(
+                    "DELETE FROM goal_areas WHERE name=? AND goal_id IN(SELECT id FROM goals WHERE project_id=?)",
+                    params![current, p.id],
+                ))?;
+                for task in tasks.iter().filter(|task| {
+                    task.area.as_deref().is_some_and(|area| area.eq_ignore_ascii_case(&current))
+                }) {
+                    self.record(&task.id, actor, "area", None, at)?;
+                }
+                moved += sql(self.db.execute(
+                    "UPDATE tasks SET area=NULL,updated_at=? WHERE project_id=? AND area=? COLLATE NOCASE",
+                    params![at, p.id, current],
+                ))? as i64;
             }
-            sql(self.db.execute(
-                "UPDATE tasks SET area=NULL,updated_at=? WHERE project_id=? AND area=? COLLATE NOCASE",
-                params![at, p.id, current],
-            ))?;
-            Ok(moved.len() as i64)
+            Ok(moved)
         })
     }
     /// Saves a goal's area order. Unknown and repeated names are ignored.

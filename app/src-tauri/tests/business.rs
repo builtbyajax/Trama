@@ -388,10 +388,30 @@ fn areas_join_the_project_list_and_follow_renames_and_deletes() {
         (last.kind.as_str(), last.value.as_deref()),
         ("area", Some("Navigation"))
     );
+    assert!(s
+        .delete_areas(&p.id, &["Navigation", "Unknown"], "user")
+        .is_err());
+    assert_eq!(s.events(&a.id, &p.id).unwrap().last().unwrap().id, last.id);
+    assert_eq!(
+        s.goal(&goal.id, &p.id).unwrap().area_order,
+        ["Agents", "Navigation"]
+    );
     assert_eq!(s.delete_area(&p.id, "Navigation", "user").unwrap(), 2);
     assert!(s.task(&b.id, &p.id).unwrap().area.is_none());
     assert_eq!(s.goal(&goal.id, &p.id).unwrap().area_order, ["Agents"]);
     assert_eq!(s.edit_task(&a.id, patch(Some("  "))).unwrap().area, None);
+    s.create_area(&p.id, "Integrations").unwrap();
+    s.edit_task(&a.id, patch(Some("Agents"))).unwrap();
+    s.edit_task(&b.id, patch(Some("Integrations"))).unwrap();
+    assert_eq!(
+        s.delete_areas(&p.id, &["Agents", "Integrations"], "user")
+            .unwrap(),
+        2
+    );
+    assert!(s.areas().unwrap().iter().all(|area| area.task_count == 0));
+    assert!(s.task(&a.id, &p.id).unwrap().area.is_none());
+    assert!(s.task(&b.id, &p.id).unwrap().area.is_none());
+    assert!(s.goal(&goal.id, &p.id).unwrap().area_order.is_empty());
 }
 
 #[test]
@@ -430,6 +450,26 @@ fn category_changes_are_atomic_and_preserve_tasks() {
     s.create_category(&p.id, "Funcionalidade").unwrap();
     assert_eq!(s.default_category(&p.id).unwrap(), "Bug");
     assert!(s.create_category(&p.id, "fix").is_err());
+    assert!(s
+        .delete_categories(&p.id, &["Fix", "Funcionalidade"], Some("Funcionalidade"))
+        .is_err());
+    assert!(s
+        .delete_categories(&p.id, &["Fix", "Unknown"], Some("Bug"))
+        .is_err());
+    assert_eq!(s.task(&a.id, &p.id).unwrap().category, "Fix");
+    assert_eq!(
+        s.delete_categories(&p.id, &["Fix", "Funcionalidade"], Some("Bug"))
+            .unwrap()
+            .moved,
+        2
+    );
+    assert_eq!(s.task(&a.id, &p.id).unwrap().category, "Bug");
+    assert_eq!(s.task(&b.id, &p.id).unwrap().category, "Bug");
+    assert!(s
+        .categories()
+        .unwrap()
+        .iter()
+        .all(|category| category.name != "Fix" && category.name != "Funcionalidade"));
 }
 
 #[test]

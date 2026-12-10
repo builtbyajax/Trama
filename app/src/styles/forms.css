@@ -207,6 +207,7 @@
 }
 /* It doesn't scroll itself, its list does, so it keeps its full padding. */
 .modal-body.category-manager {
+  --category-row-height: 38px;
   overflow: hidden;
   scrollbar-gutter: auto;
   padding-right: 24px;
@@ -215,9 +216,41 @@
   gap: var(--sp-3);
   min-height: 0;
 }
-.category-search {
-  position: relative;
+.category-toolbar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
   flex: none;
+}
+.category-toolbar-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex: 1;
+  min-width: 0;
+  height: var(--h-field);
+}
+.category-search,
+.category-selection {
+  grid-area: 1 / 1;
+  position: relative;
+  opacity: 1;
+  transition:
+    opacity 160ms ease,
+    translate 160ms var(--ease),
+    visibility 0s;
+}
+.category-toolbar-content[data-selecting] .category-search,
+.category-toolbar-content:not([data-selecting]) .category-selection {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition-delay: 0s, 0s, 160ms;
+}
+.category-toolbar-content[data-selecting] .category-search {
+  translate: 0 -4px;
+}
+.category-toolbar-content:not([data-selecting]) .category-selection {
+  translate: 0 4px;
 }
 .category-search .icon {
   position: absolute;
@@ -230,17 +263,58 @@
 .category-search input {
   padding-left: 30px;
 }
+.category-selection {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+  padding-inline: 12px 4px;
+  border-radius: 999px;
+  background: var(--field-fill);
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+.category-selection > .truncate {
+  flex: 1;
+}
+.category-selection .icon-button,
+.category-selection-toggle {
+  flex: none;
+  border-radius: 50%;
+}
+.category-selection-toggle {
+  width: var(--h-field);
+  height: var(--h-field);
+  background: var(--field-fill);
+}
+.category-selection-toggle:hover:not(:disabled) {
+  background: var(--field-fill-hover);
+}
+.category-selection-toggle[aria-pressed="true"],
+.category-selection-toggle[aria-pressed="true"]:hover {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
 .category-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
   list-style: none;
   margin: 0 calc(-1 * var(--bar)) 0 0;
   padding: 0;
   min-height: 0;
-  /* Whole rows only (40px plus the 1px rule), so the last visible one is never cut. */
   --rows: 8;
-  max-height: calc(41px * var(--rows) + 1px);
-  overflow-y: scroll;
+  max-height: calc(
+    (var(--category-row-height) + var(--sp-1)) * var(--rows) - var(--sp-1)
+  );
+  overflow-y: auto;
   scrollbar-gutter: stable;
-  border-top: 1px solid var(--line-subtle);
+}
+.category-list > li {
+  flex: none;
+}
+.category-list[data-reserve-create-row]::after {
+  content: "";
+  flex: 0 0 var(--category-row-height);
 }
 @media (max-height: 760px) {
   .category-list {
@@ -253,15 +327,15 @@
   }
 }
 .category-create {
-  flex: 1;
+  width: 100%;
   min-width: 0;
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  height: 32px;
-  padding: 0 6px;
+  height: var(--category-row-height);
+  padding: 0 var(--sp-3);
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-panel);
   background: transparent;
   color: var(--accent-text);
   font: inherit;
@@ -290,10 +364,37 @@
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  height: 41px;
+  height: var(--category-row-height);
   box-sizing: border-box;
-  padding: 0 4px 0 2px;
-  border-bottom: 1px solid var(--line-subtle);
+  padding: 0 var(--sp-3);
+  border-radius: var(--radius-panel);
+}
+button.category-row {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+button.category-row:hover {
+  background: var(--hover);
+}
+button.category-row:focus-visible {
+  outline-offset: -2px;
+}
+button.category-row[aria-pressed="true"] {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+@media (prefers-reduced-motion: reduce) {
+  .category-toolbar-content > *,
+  button.category-row {
+    transition: none;
+  }
 }
 .category-row > .truncate {
   flex: 1;
@@ -303,13 +404,6 @@
   font-size: var(--fs-sm);
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
-}
-.category-row .icon-button {
-  opacity: 0.6;
-}
-.category-row:hover .icon-button,
-.category-row .icon-button:focus-visible {
-  opacity: 1;
 }
 
 /* Project palette in the project form. */

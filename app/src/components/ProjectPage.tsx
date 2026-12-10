@@ -33,7 +33,6 @@ export function ProjectPage({
   goals,
   stages,
   boardView,
-  names,
   onOpenTask,
   onSendTask,
   onOpenGoal,
@@ -52,8 +51,6 @@ export function ProjectPage({
   stages: FlowStage[];
   /** The view the Board tab is on, which the thumbnails follow. */
   boardView: BoardView;
-  /** Every area of the project, so a color stays with its area. */
-  names: string[];
   onOpenTask: (task: Task) => void;
   onSendTask: (task: Task) => Promise<void>;
   /** Opens the board on a goal, "" for tasks without one, or "*" for every task. */
@@ -134,7 +131,6 @@ export function ProjectPage({
       tasks={byGoal.get(goal.id) ?? []}
       stages={stages}
       view={boardView}
-      names={names}
       onEnter={onOpenGoal}
       onMenu={(x, y, trigger, target) =>
         setMenu({ goal: target, x, y, trigger })

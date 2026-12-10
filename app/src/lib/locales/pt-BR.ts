@@ -133,6 +133,33 @@ export const ptBR = {
   Backlog: "Pendências",
 
   // categories
+  "Manage categories": "Gerenciar categorias",
+  "Manage areas": "Gerenciar áreas",
+  "Manage areas…": "Gerenciar áreas…",
+  "Project areas": "Áreas do projeto",
+  "Bulk selection": "Seleção em massa",
+  "Exit selection": "Sair da seleção",
+  "Select visible items": "Selecionar visíveis",
+  "Deselect visible items": "Desmarcar visíveis",
+  "{0} selected": "{0} na seleção",
+  "Delete selected": "Excluir seleção",
+  "Delete {0} categories?": "Excluir {0} categorias?",
+  "Delete {0} areas?": "Excluir {0} áreas?",
+  "{0} categories deleted.": "{0} categorias excluídas.",
+  "{0} areas deleted.": "{0} áreas excluídas.",
+  "The selected items will be removed from this project.":
+    "A seleção será removida deste projeto.",
+  "One task will move to the category you choose.":
+    "Uma tarefa será movida para a categoria escolhida.",
+  "{0} tasks will move to the category you choose.":
+    "{0} tarefas serão movidas para a categoria escolhida.",
+  "One task will stay in the project without an area.":
+    "Uma tarefa ficará sem área neste projeto.",
+  "{0} tasks will stay in the project without an area.":
+    "{0} tarefas ficarão sem área neste projeto.",
+  "Choose a category": "Escolha uma categoria",
+  "Create a replacement category before deleting the selection.":
+    "Crie uma categoria de destino para poder excluir a seleção.",
   "“{0}” was created.": "“{0}” foi criada.",
   "“{0}” was deleted. {1} tasks moved to “{2}”.":
     "“{0}” foi apagada. {1} tarefas foram para “{2}”.",

@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { categoryIcon } from "../lib/categories";
-import { areaColor } from "../lib/areas";
 import { t } from "../lib/i18n";
+import { AreaMark } from "./AreaMark";
 import { Icon } from "./Icon";
 import { ContextMenu, type MenuItem } from "./Sidebar";
 
@@ -34,10 +34,7 @@ export function CategoryMenu({
     leading: isCategory ? (
       <Icon name={categoryIcon(name)} size={14} />
     ) : (
-      <i
-        className="area-dot"
-        style={{ background: areaColor(name, categories) }}
-      />
+      <AreaMark area={name} />
     ),
     onSelect: () => choose(name),
   }));
@@ -45,6 +42,7 @@ export function CategoryMenu({
     items.unshift({
       label: t("No area"),
       checked: value === null,
+      leading: <AreaMark area={null} />,
       onSelect: () => choose(null),
     });
 
@@ -66,6 +64,7 @@ export function CategoryMenu({
         }}
       >
         {isCategory && value && <Icon name={categoryIcon(value)} size={13} />}
+        {!isCategory && value && <AreaMark area={value} size={13} />}
         <span className="prop-chip-key button-label">{label}</span>
         <span className="button-label truncate">{displayValue}</span>
         <Icon name="chevronDown" size={12} />

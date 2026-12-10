@@ -33,7 +33,6 @@ import { boardColumnBasis, type BoardColumnWidth } from "../lib/boardWidth";
 import { Icon, StatusIcon } from "./Icon";
 import { RollingCount } from "./RollingCount";
 import {
-  AreaNamesContext,
   BranchesContext,
   GoalNamesContext,
   TaskCard,
@@ -48,8 +47,6 @@ const columnPageSize = 48;
 interface BoardProps {
   previewLimit?: number;
   columnWidth?: BoardColumnWidth;
-  /** The names of every area of the project, so a color stays with its area. */
-  allAreaNames?: string[];
   /** What the filters keep: the other cards stay in their place, faded. */
   matches?: (task: Task) => boolean;
   projectId?: string;
@@ -153,7 +150,6 @@ export function Board({
   previewLimit,
   stages = [],
   matches,
-  allAreaNames = [],
   projectId: _projectId = "",
   branches = null,
   goals = [],
@@ -557,211 +553,209 @@ export function Board({
     onOpen(task);
   };
   return (
-    <AreaNamesContext.Provider value={allAreaNames}>
-      <BranchesContext.Provider value={branches}>
-        <GoalNamesContext.Provider value={goalNames}>
-          <DndContext
-            sensors={sensors}
-            collisionDetection={collision}
-            measuring={measuring}
-            autoScroll={false}
-            accessibility={{
-              screenReaderInstructions: {
-                draggable: t(
-                  "Press Space to move the task. Use the left and right arrows to change column, up and down to choose the position, Space to drop and Esc to cancel. Press Enter to open the details.",
-                ),
-              },
-            }}
-            onDragStart={({ active, activatorEvent }) => {
-              landingTarget.current = null;
-              droppedCard.current = null;
-              releasedTask.current = null;
-              keyboard.cancel();
-              setLanding(false);
-              setSourceOffscreen(false);
-              const task =
-                tasks.find((item) => item.id === active.id) ??
-                concluded?.find((item) => item.id === active.id);
-              if (!task) return;
-              const rect = active.rect.current.initial;
-              setDrag({
-                task,
-                height: rect?.height ?? 64,
-                grab:
-                  rect && activatorEvent && "clientX" in activatorEvent
-                    ? {
-                        x: (activatorEvent as PointerEvent).clientX - rect.left,
-                        y: (activatorEvent as PointerEvent).clientY - rect.top,
-                      }
-                    : null,
-              });
-              const column = columnOf(task);
-              setDropTo(
-                task.status === "done" || !column
-                  ? { columnId: "", status: "done", index: 0 }
-                  : {
-                      columnId: column.id,
-                      status: task.status,
-                      index: column.tasks.findIndex((t) => t.id === task.id),
-                    },
-              );
-            }}
-            onDragMove={track}
-            onDragOver={track}
-            onDragCancel={finish}
-            onDragEnd={end}
-          >
-            <div className="board-area">
-              <div
-                ref={board}
-                className={`board scroll ${drag ? "dragging" : ""} ${empty ? "empty" : ""}`}
-                style={
-                  {
-                    "--board-column-width": boardColumnBasis(columnWidth),
-                  } as CSSProperties
-                }
-              >
-                {columns.map((column) => {
-                  const preview =
-                    keyboard.move?.column === column.id ? keyboard.move : null;
-                  return (
-                    <Column
-                      key={column.id}
-                      column={column}
-                      previewLimit={previewLimit}
-                      matches={matches}
-                      bodyRef={(node) => {
-                        if (node) bodies.current.set(column.id, node);
-                        else bodies.current.delete(column.id);
-                      }}
-                      draggedId={drag?.task.id}
-                      settlingId={landing ? releasedTask.current?.id : null}
-                      slot={
-                        drag && drop && !atOrigin && drop.columnId === column.id
-                          ? { index: drop.index, task: drag.task }
-                          : awaitingDrop?.columnId === column.id &&
-                              releasedTask.current
-                            ? {
-                                index: awaitingDrop.index,
-                                task: releasedTask.current,
-                              }
-                            : undefined
-                      }
-                      target={
-                        (drag &&
-                          drop &&
-                          drop.columnId === column.id &&
-                          !atOrigin) ||
-                        Boolean(preview && keyboard.changed)
-                      }
-                      keyboardSlot={
-                        preview && keyboard.changed && keyboard.task
-                          ? { index: preview.index, task: keyboard.task }
-                          : undefined
-                      }
-                      empty={empty}
-                      reduceMotion={reduceMotion}
-                      keyboardId={keyboard.move?.taskId}
-                      landedId={landedId}
-                      selectedId={selectedId}
-                      menuId={menuId}
-                      onMenu={drag ? undefined : onMenu}
-                      onColumnMenu={onColumnMenu}
-                      columnMenuId={columnMenuId}
-                      onKeyboard={keyboard.handle}
-                      onOpen={open}
-                    />
-                  );
-                })}
-                {concluded && (
-                  <DoneColumn
-                    tasks={concluded}
+    <BranchesContext.Provider value={branches}>
+      <GoalNamesContext.Provider value={goalNames}>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={collision}
+          measuring={measuring}
+          autoScroll={false}
+          accessibility={{
+            screenReaderInstructions: {
+              draggable: t(
+                "Press Space to move the task. Use the left and right arrows to change column, up and down to choose the position, Space to drop and Esc to cancel. Press Enter to open the details.",
+              ),
+            },
+          }}
+          onDragStart={({ active, activatorEvent }) => {
+            landingTarget.current = null;
+            droppedCard.current = null;
+            releasedTask.current = null;
+            keyboard.cancel();
+            setLanding(false);
+            setSourceOffscreen(false);
+            const task =
+              tasks.find((item) => item.id === active.id) ??
+              concluded?.find((item) => item.id === active.id);
+            if (!task) return;
+            const rect = active.rect.current.initial;
+            setDrag({
+              task,
+              height: rect?.height ?? 64,
+              grab:
+                rect && activatorEvent && "clientX" in activatorEvent
+                  ? {
+                      x: (activatorEvent as PointerEvent).clientX - rect.left,
+                      y: (activatorEvent as PointerEvent).clientY - rect.top,
+                    }
+                  : null,
+            });
+            const column = columnOf(task);
+            setDropTo(
+              task.status === "done" || !column
+                ? { columnId: "", status: "done", index: 0 }
+                : {
+                    columnId: column.id,
+                    status: task.status,
+                    index: column.tasks.findIndex((t) => t.id === task.id),
+                  },
+            );
+          }}
+          onDragMove={track}
+          onDragOver={track}
+          onDragCancel={finish}
+          onDragEnd={end}
+        >
+          <div className="board-area">
+            <div
+              ref={board}
+              className={`board scroll ${drag ? "dragging" : ""} ${empty ? "empty" : ""}`}
+              style={
+                {
+                  "--board-column-width": boardColumnBasis(columnWidth),
+                } as CSSProperties
+              }
+            >
+              {columns.map((column) => {
+                const preview =
+                  keyboard.move?.column === column.id ? keyboard.move : null;
+                return (
+                  <Column
+                    key={column.id}
+                    column={column}
                     previewLimit={previewLimit}
+                    matches={matches}
+                    bodyRef={(node) => {
+                      if (node) bodies.current.set(column.id, node);
+                      else bodies.current.delete(column.id);
+                    }}
+                    draggedId={drag?.task.id}
+                    settlingId={landing ? releasedTask.current?.id : null}
+                    slot={
+                      drag && drop && !atOrigin && drop.columnId === column.id
+                        ? { index: drop.index, task: drag.task }
+                        : awaitingDrop?.columnId === column.id &&
+                            releasedTask.current
+                          ? {
+                              index: awaitingDrop.index,
+                              task: releasedTask.current,
+                            }
+                          : undefined
+                    }
+                    target={
+                      (drag &&
+                        drop &&
+                        drop.columnId === column.id &&
+                        !atOrigin) ||
+                      Boolean(preview && keyboard.changed)
+                    }
+                    keyboardSlot={
+                      preview && keyboard.changed && keyboard.task
+                        ? { index: preview.index, task: keyboard.task }
+                        : undefined
+                    }
                     empty={empty}
-                    over={Boolean(drag) && drop?.status === "done"}
+                    reduceMotion={reduceMotion}
+                    keyboardId={keyboard.move?.taskId}
                     landedId={landedId}
                     selectedId={selectedId}
                     menuId={menuId}
                     onMenu={drag ? undefined : onMenu}
+                    onColumnMenu={onColumnMenu}
+                    columnMenuId={columnMenuId}
+                    onKeyboard={keyboard.handle}
                     onOpen={open}
-                    onArchive={onArchive}
                   />
-                )}
-              </div>
-              {empty && (
-                <div className="board-empty">
-                  <h2>{t("No tasks in this project")}</h2>
-                  <p>
-                    {t(
-                      "Create the first task and choose who holds it. The columns follow the project's flow.",
-                    )}
-                  </p>
-                  <button
-                    type="button"
-                    className="button primary"
-                    aria-keyshortcuts={ariaKeys(shortcuts.newTask)}
-                    onClick={onNewTask}
-                  >
-                    <span className="button-label">{t("New task")}</span>
-                    <kbd aria-hidden="true">
-                      {shortcutLabel(shortcuts.newTask)}
-                    </kbd>
-                  </button>
-                </div>
-              )}
-              {!concluded && (
-                <ConcludeZone
-                  zoneRef={zone}
-                  boxRef={box}
-                  active={Boolean(drag)}
-                  over={drop?.status === "done"}
-                  receiving={Boolean(flight)}
+                );
+              })}
+              {concluded && (
+                <DoneColumn
+                  tasks={concluded}
+                  previewLimit={previewLimit}
+                  empty={empty}
+                  over={Boolean(drag) && drop?.status === "done"}
+                  landedId={landedId}
+                  selectedId={selectedId}
+                  menuId={menuId}
+                  onMenu={drag ? undefined : onMenu}
+                  onOpen={open}
+                  onArchive={onArchive}
                 />
               )}
             </div>
-            <span className="sr-only" role="status">
-              {keyboard.announcement}
-            </span>
-            <DragOverlay
-              style={{ pointerEvents: "none" }}
-              dropAnimation={
-                reduceMotion || sourceOffscreen
-                  ? null
-                  : landing
-                    ? landingTarget.current
-                      ? moveAnimation
-                      : null
-                    : returnAnimation
-              }
-            >
-              {drag && (
-                <div
-                  className="card drag-overlay"
-                  ref={tilt}
-                  style={laneOf(drop?.status ?? drag.task.status)}
-                  data-drop-target={
-                    drop && drop.columnId !== origin?.columnId ? "" : undefined
-                  }
+            {empty && (
+              <div className="board-empty">
+                <h2>{t("No tasks in this project")}</h2>
+                <p>
+                  {t(
+                    "Create the first task and choose who holds it. The columns follow the project's flow.",
+                  )}
+                </p>
+                <button
+                  type="button"
+                  className="button primary"
+                  aria-keyshortcuts={ariaKeys(shortcuts.newTask)}
+                  onClick={onNewTask}
                 >
-                  <TaskCardContent task={drag.task} />
-                </div>
-              )}
-            </DragOverlay>
-          </DndContext>
-          {flight && (
-            <ArchiveFlight
-              key={flight.task.id}
-              rect={flight.rect}
-              box={box}
-              reduceMotion={reduceMotion}
-              onDone={() => setFlight(null)}
-            >
-              <TaskCardContent task={flight.task} />
-            </ArchiveFlight>
-          )}
-        </GoalNamesContext.Provider>
-      </BranchesContext.Provider>
-    </AreaNamesContext.Provider>
+                  <span className="button-label">{t("New task")}</span>
+                  <kbd aria-hidden="true">
+                    {shortcutLabel(shortcuts.newTask)}
+                  </kbd>
+                </button>
+              </div>
+            )}
+            {!concluded && (
+              <ConcludeZone
+                zoneRef={zone}
+                boxRef={box}
+                active={Boolean(drag)}
+                over={drop?.status === "done"}
+                receiving={Boolean(flight)}
+              />
+            )}
+          </div>
+          <span className="sr-only" role="status">
+            {keyboard.announcement}
+          </span>
+          <DragOverlay
+            style={{ pointerEvents: "none" }}
+            dropAnimation={
+              reduceMotion || sourceOffscreen
+                ? null
+                : landing
+                  ? landingTarget.current
+                    ? moveAnimation
+                    : null
+                  : returnAnimation
+            }
+          >
+            {drag && (
+              <div
+                className="card drag-overlay"
+                ref={tilt}
+                style={laneOf(drop?.status ?? drag.task.status)}
+                data-drop-target={
+                  drop && drop.columnId !== origin?.columnId ? "" : undefined
+                }
+              >
+                <TaskCardContent task={drag.task} />
+              </div>
+            )}
+          </DragOverlay>
+        </DndContext>
+        {flight && (
+          <ArchiveFlight
+            key={flight.task.id}
+            rect={flight.rect}
+            box={box}
+            reduceMotion={reduceMotion}
+            onDone={() => setFlight(null)}
+          >
+            <TaskCardContent task={flight.task} />
+          </ArchiveFlight>
+        )}
+      </GoalNamesContext.Provider>
+    </BranchesContext.Provider>
   );
 }
 

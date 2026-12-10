@@ -1,7 +1,6 @@
 import { categoryIcon } from "../lib/categories";
 import { useRef, useState } from "react";
 import { presenceTitle, shortName, useAgentProfiles } from "../lib/agents";
-import { areaColor } from "../lib/areas";
 import {
   activeFilters,
   filterKeys,
@@ -18,6 +17,8 @@ import {
   type Task,
 } from "../lib/types";
 import { Glyph } from "./BoardFilters";
+import { AreaMark } from "./AreaMark";
+import { FilterPill } from "./FilterPill";
 import { Icon, StatusIcon } from "./Icon";
 import { ContextMenu, type MenuItem } from "./Sidebar";
 
@@ -35,17 +36,19 @@ const titles: Record<FilterKey, () => string> = {
  */
 export function FilterBar({
   tasks,
+  areas,
   stages,
   filter,
   onFilter,
-  onManageCategories,
+  onManageLabels,
 }: {
   /** The tasks the options come from. */
   tasks: Task[];
+  areas: string[];
   stages: FlowStage[];
   filter: BoardFilter;
   onFilter: (patch: Partial<BoardFilter>) => void;
-  onManageCategories: () => void;
+  onManageLabels: (kind: "categories" | "areas") => void;
 }) {
   const profiles = useAgentProfiles();
   const buttons = useRef<Partial<Record<FilterKey, HTMLButtonElement | null>>>(
@@ -57,9 +60,14 @@ export function FilterBar({
     y: number;
     key: FilterKey;
   } | null>(null);
-  const areaNames = [...new Set(tasks.flatMap((task) => task.area ?? []))].sort(
-    (a, b) => a.localeCompare(b, locale),
-  );
+  const areaNames = [
+    ...new Map(
+      [...tasks.flatMap((task) => task.area ?? []), ...areas].map((name) => [
+        name.toLowerCase(),
+        name,
+      ]),
+    ).values(),
+  ].sort((a, b) => a.localeCompare(b, locale));
   const categories = [...new Set(tasks.map((task) => task.category))].sort(
     (a, b) => a.localeCompare(b, locale),
   );
@@ -83,19 +91,12 @@ export function FilterBar({
     });
     if (key === "areas")
       return [
+        pick(t("No area"), "", { leading: <AreaMark area={null} /> }),
         ...areaNames.map((name) =>
           pick(name, name, {
-            leading: (
-              <i
-                className="area-dot"
-                style={{ background: areaColor(name, areaNames) }}
-              />
-            ),
+            leading: <AreaMark area={name} />,
           }),
         ),
-        ...(tasks.some((task) => !task.area)
-          ? [pick(t("No area"), "", { separated: areaNames.length > 0 })]
-          : []),
       ];
     if (key === "who")
       return [
@@ -130,34 +131,46 @@ export function FilterBar({
       }),
     );
   };
+  const managed =
+    menu?.key === "areas" || menu?.key === "categories" ? menu.key : null;
   const items: MenuItem[] = menu
     ? [
         ...options(menu.key),
-        ...(menu.key === "categories"
+        ...(managed
           ? [
               {
-                label: t("Manage categories…"),
+                label: t(
+                  managed === "areas" ? "Manage areas…" : "Manage categories…",
+                ),
                 icon: "gear" as const,
                 pinned: true,
-                onSelect: onManageCategories,
+                onSelect: () => onManageLabels(managed),
               },
             ]
           : []),
       ]
     : [];
 
-  // A filter with nothing to choose from stays out, unless something is still chosen in it.
+  // Category and area menus also manage entries that have no tasks yet.
   const shown = filterKeys.filter(
-    (key) => filter[key].length > 0 || options(key).length > 0,
+    (key) =>
+      key === "areas" ||
+      key === "categories" ||
+      filter[key].length > 0 ||
+      options(key).length > 0,
   );
   return (
     <div className="filter-bar" role="group" aria-label={t("Filters")}>
       {shown.map((key) => {
         const open = menu?.key === key;
         return (
-          <div
+          <FilterPill
             key={key}
-            className={`filter-pick ${open ? "open" : ""} ${filter[key].length ? "on" : ""}`}
+            label={titles[key]()}
+            open={open}
+            onClear={
+              filter[key].length ? () => onFilter({ [key]: [] }) : undefined
+            }
           >
             <button
               ref={(node) => {
@@ -178,30 +191,21 @@ export function FilterBar({
               <span className="button-label">{titles[key]()}</span>
               {!filter[key].length && <Icon name="chevronDown" size={11} />}
             </button>
-            {filter[key].length > 0 && (
-              <button
-                type="button"
-                className="filter-clear"
-                aria-label={t("Clear the filter {0}", [titles[key]()])}
-                data-tooltip={t("Clear the filter {0}", [titles[key]()])}
-                onClick={() => onFilter({ [key]: [] })}
-              >
-                <Icon name="close" size={10} />
-              </button>
-            )}
-          </div>
+          </FilterPill>
         );
       })}
       {active >= 2 && (
-        <button
-          type="button"
-          className="button ghost small"
-          onClick={() =>
-            onFilter({ areas: [], who: [], stages: [], categories: [] })
-          }
-        >
-          <span className="button-label">{t("Clear")}</span>
-        </button>
+        <div className="filter-pick">
+          <button
+            type="button"
+            className="filter-pick-button"
+            onClick={() =>
+              onFilter({ areas: [], who: [], stages: [], categories: [] })
+            }
+          >
+            <span className="button-label">{t("Clear")}</span>
+          </button>
+        </div>
       )}
       {menu && (
         <ContextMenu

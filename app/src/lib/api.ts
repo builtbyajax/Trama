@@ -1,4 +1,5 @@
 import type {
+  Area,
   FlowStage,
   Category,
   Snapshot,
@@ -115,16 +116,20 @@ export const deleteGoal = (goal: Goal) =>
   call<null>("delete_goal", { goalId: goal.id, projectId: goal.projectId });
 export const createCategory = (projectId: string, name: string) =>
   call<Category>("create_category", { projectId, name });
-export const deleteCategory = (
+export const deleteCategories = (
   projectId: string,
-  name: string,
+  names: string[],
   replacement: string | null,
 ) =>
-  call<{ moved: number }>("delete_category", {
+  call<{ moved: number }>("delete_categories", {
     projectId,
-    name,
+    names,
     replacement,
   });
+export const createArea = (projectId: string, name: string) =>
+  call<Area>("create_area", { projectId, name });
+export const deleteAreas = (projectId: string, names: string[]) =>
+  call<number>("delete_areas", { projectId, names });
 export const deleteTask = (task: Task) =>
   call<void>("delete_task", { taskId: task.id, projectId: task.projectId });
 export const taskDetails = (task: Task) =>

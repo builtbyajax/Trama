@@ -1496,13 +1496,11 @@
   color: var(--accent-text);
 }
 
-/* ───── Areas: the dot, the heading of a group and the line on a card ───── */
-.area-dot {
-  display: inline-block;
+/* ───── Areas: the icon, the heading of a group and the line on a card ───── */
+.area-mark {
+  display: inline-flex;
   flex: none;
-  width: 8px;
-  height: 8px;
-  border-radius: 2.5px;
+  color: var(--ink-3);
 }
 .board-area-heading {
   display: flex;
@@ -1526,11 +1524,6 @@ button.board-area-heading:hover {
 .board-area-heading > .icon {
   flex: none;
   color: var(--ink-3);
-}
-.board-area-heading .area-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
 }
 .board-area-heading .count {
   color: var(--ink-3);

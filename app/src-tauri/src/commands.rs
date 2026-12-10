@@ -52,6 +52,15 @@ fn text<'a>(args: &'a Value, name: &str) -> store::Result<&'a str> {
         .as_str()
         .ok_or_else(|| format!("Missing argument: {name}"))
 }
+fn names(args: &Value) -> store::Result<Vec<&str>> {
+    args["names"]
+        .as_array()
+        .filter(|names| !names.is_empty())
+        .ok_or("Choose at least one item.")?
+        .iter()
+        .map(|name| name.as_str().ok_or_else(|| "Invalid name.".into()))
+        .collect()
+}
 fn encoded<T: serde::Serialize>(value: store::Result<T>) -> store::Result<Value> {
     serde_json::to_value(value?).map_err(|e| e.to_string())
 }
@@ -222,6 +231,13 @@ pub fn execute(command: &str, args: Value) -> store::Result<Value> {
             text(&args, "name")?,
             args["replacement"].as_str(),
         )),
+        "delete_categories" => encoded(store.delete_categories(
+            project()?,
+            &names(&args)?,
+            args["replacement"].as_str(),
+        )),
+        "create_area" => encoded(store.create_area(project()?, text(&args, "name")?)),
+        "delete_areas" => encoded(store.delete_areas(project()?, &names(&args)?, "user")),
         "save_goal" => encoded(store.save_goal(
             args["goalId"].as_str(),
             project()?,

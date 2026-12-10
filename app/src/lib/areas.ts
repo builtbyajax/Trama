@@ -1,16 +1,5 @@
 import { byPosition, type Goal, type Task } from "./types";
 
-const AREA_COLORS = [
-  "#5fd0c8",
-  "#f0a070",
-  "#e7c46a",
-  "#ee8fbf",
-  "#8fd18a",
-  "#a7b4c8",
-  "#c9cf7f",
-  "#f2c38a",
-];
-
 const sameArea = (a: string, b: string) =>
   a.localeCompare(b, undefined, { sensitivity: "accent" }) === 0;
 
@@ -39,15 +28,6 @@ export function orderAreas(goal: Pick<Goal, "areaOrder">, tasks: Task[]) {
   );
   const order: (string | null)[] = groups.has(null) ? [...named, null] : named;
   return order.map((name) => ({ name, tasks: groups.get(name)! }));
-}
-
-export function areaColor(name: string | null, allNames: string[]) {
-  const names = [...new Set(allNames.map((name) => name.toLowerCase()))].sort();
-  return name === null
-    ? "var(--ink-off)"
-    : AREA_COLORS[
-        Math.max(0, names.indexOf(name.toLowerCase())) % AREA_COLORS.length
-      ];
 }
 
 export function areaGroups(tasks: Task[], goal?: Goal | null) {

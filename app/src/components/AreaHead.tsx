@@ -1,11 +1,10 @@
-import { areaColor } from "../lib/areas";
 import { t } from "../lib/i18n";
+import { AreaMark } from "./AreaMark";
 import { Icon } from "./Icon";
 
 export function AreaHead({
   readOnly = false,
   area,
-  names,
   count,
   collapsed,
   onToggle,
@@ -13,7 +12,6 @@ export function AreaHead({
 }: {
   readOnly?: boolean;
   area: string | null;
-  names: string[];
   count: number;
   collapsed: boolean;
   onToggle: () => void;
@@ -22,7 +20,7 @@ export function AreaHead({
   const content = (
     <>
       <Icon name={collapsed ? "chevronRight" : "chevronDown"} size={12} />
-      <i className="area-dot" style={{ background: areaColor(area, names) }} />
+      <AreaMark area={area} size={12} />
       <span className="truncate button-label">{area ?? t("No area")}</span>
       <span className="count">{count}</span>
     </>

@@ -29,7 +29,6 @@ export const GoalThumbnail = memo(function GoalThumbnail({
   tasks,
   stages,
   view,
-  names,
   onEnter,
   onMenu,
 }: {
@@ -37,7 +36,6 @@ export const GoalThumbnail = memo(function GoalThumbnail({
   tasks: Task[];
   stages: FlowStage[];
   view: BoardView;
-  names: string[];
   onEnter: (id: string) => void;
   /** The goal's actions, at a point, given back to the thumbnail when they close. */
   onMenu?: (x: number, y: number, trigger: HTMLElement, goal: Goal) => void;
@@ -145,7 +143,6 @@ export const GoalThumbnail = memo(function GoalThumbnail({
                 projectId=""
                 stages={stages}
                 activeGoal={goal}
-                allAreaNames={names}
                 tasks={open}
                 goals={emptyGoals}
                 onOpen={none}
@@ -153,7 +150,6 @@ export const GoalThumbnail = memo(function GoalThumbnail({
             ) : (
               <Board
                 previewLimit={3}
-                allAreaNames={names}
                 tasks={open}
                 stages={stages}
                 concluded={done.length ? done : undefined}

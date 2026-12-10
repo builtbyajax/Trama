@@ -52,7 +52,6 @@ export function BoardList({
   previewLimit,
   stages,
   activeGoal,
-  allAreaNames,
   tasks,
   goals,
   landedId,
@@ -66,7 +65,6 @@ export function BoardList({
   previewLimit?: number;
   stages: FlowStage[];
   activeGoal?: Goal;
-  allAreaNames: string[];
   tasks: Task[];
   goals: Goal[];
   /** Recently moved row, highlighted once it lands in its new place. */
@@ -98,7 +96,6 @@ export function BoardList({
         head: (
           <AreaHead
             area={group.name}
-            names={allAreaNames}
             count={group.tasks.length}
             collapsed={!!closed[`area:${group.name ?? ""}`]}
             onToggle={() => toggle(`area:${group.name ?? ""}`)}
@@ -174,7 +171,7 @@ export function BoardList({
         };
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tasks, grouping, goals, activeGoal, allAreaNames, closed, profiles]);
+  }, [tasks, grouping, goals, activeGoal, closed, profiles]);
   function toggle(key: string) {
     setClosed((value) => ({ ...value, [key]: !value[key] }));
   }

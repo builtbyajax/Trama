@@ -1,4 +1,4 @@
-import { areaColor, areaGroups } from "./areas";
+import { areaGroups } from "./areas";
 import { describe, it, expect } from "vitest";
 import { task, project, commit, pr, snapshot } from "../test/fixtures";
 import { isSettled, SETTLE_AFTER } from "./settled";
@@ -266,12 +266,6 @@ describe("board area groups", () => {
       null,
     ]);
     expect(groups[1].tasks.map((task) => task.id)).toEqual(["d", "b"]);
-  });
-  it("keeps area colors stable across input order and case", () => {
-    expect(areaColor("Sidebar", ["Sidebar", "Agents"])).toBe(
-      areaColor("SIDEBAR", ["agents", "sidebar", "Sidebar"]),
-    );
-    expect(areaColor(null, ["Sidebar"])).toBe("var(--ink-off)");
   });
 });
 

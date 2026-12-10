@@ -45,10 +45,11 @@ export function ProjectHeader({
   onListControlsHost,
   stages,
   tasks,
+  areas,
   mode,
   filter,
   onFilter,
-  onManageCategories,
+  onManageLabels,
   onEditFlow,
 }: {
   boardView: BoardView;
@@ -57,19 +58,21 @@ export function ProjectHeader({
   stages: FlowStage[];
   /** The tasks offered by the current goal filter. */
   tasks: Task[];
+  areas: string[];
   mode: ProjectMode;
   filter: BoardFilter;
   onFilter: (patch: Partial<BoardFilter>) => void;
-  onManageCategories: () => void;
+  onManageLabels: (kind: "categories" | "areas") => void;
   onEditFlow: () => void;
 }) {
   const filterBar = (
     <FilterBar
       tasks={tasks}
+      areas={areas}
       stages={stages}
       filter={filter}
       onFilter={onFilter}
-      onManageCategories={onManageCategories}
+      onManageLabels={onManageLabels}
     />
   );
   if (mode !== "board") return null;
