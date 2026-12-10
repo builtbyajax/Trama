@@ -951,52 +951,50 @@ export function App() {
       onDelete: () => setTaskDelete(task),
     });
   }
-  useEffect(() => {
+  const onGoalShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (!data || !project || (mode !== "board" && mode !== "project")) return;
-    const key = (event: KeyboardEvent) => {
-      if (
-        event.target instanceof Element &&
-        event.target.closest(
-          "input,textarea,[contenteditable=true],dialog[open]",
-        )
-      )
-        return;
-      if (
-        document.querySelector('dialog[open],[role="menu"]:not([inert] *)') ||
-        selectedTask
-      )
-        return;
-      const mod = isMac ? event.metaKey : event.ctrlKey;
-      if (
-        mode === "board" &&
-        mod &&
-        event.shiftKey &&
-        !event.altKey &&
-        !(isMac ? event.ctrlKey : event.metaKey) &&
-        (event.key === "ArrowLeft" || event.key === "ArrowRight")
-      ) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        neighboringGoal(event.key === "ArrowLeft" ? -1 : 1);
-        return;
-      }
-      const out =
-        mod &&
-        (event.code === "Minus" ||
-          event.code === "NumpadSubtract" ||
-          event.key === "-");
-      const into =
-        mod && (event.code === "Equal" || event.code === "NumpadAdd");
-      if ((out && mode === "board") || (into && mode === "project")) {
-        event.preventDefault();
-        event.stopImmediatePropagation();
-        if (out) showProjectPage();
-        else enterLastGoal();
-      }
-    };
+    if (
+      event.target instanceof Element &&
+      event.target.closest("input,textarea,[contenteditable=true],dialog[open]")
+    )
+      return;
+    if (
+      document.querySelector('dialog[open],[role="menu"]:not([inert] *)') ||
+      selectedTask
+    )
+      return;
+    const mod = isMac ? event.metaKey : event.ctrlKey;
+    if (
+      mode === "board" &&
+      mod &&
+      event.shiftKey &&
+      !event.altKey &&
+      !(isMac ? event.ctrlKey : event.metaKey) &&
+      (event.key === "ArrowLeft" || event.key === "ArrowRight")
+    ) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      neighboringGoal(event.key === "ArrowLeft" ? -1 : 1);
+      return;
+    }
+    const out =
+      mod &&
+      (event.code === "Minus" ||
+        event.code === "NumpadSubtract" ||
+        event.key === "-");
+    const into = mod && (event.code === "Equal" || event.code === "NumpadAdd");
+    if ((out && mode === "board") || (into && mode === "project")) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (out) showProjectPage();
+      else enterLastGoal();
+    }
+  });
+  useEffect(() => {
+    const key = (event: KeyboardEvent) => onGoalShortcut(event);
     window.addEventListener("keydown", key, true);
     return () => window.removeEventListener("keydown", key, true);
-  });
+  }, []);
   const onGestureWheel = useEffectEvent((event: WheelEvent) => {
     if (
       event.defaultPrevented ||
