@@ -233,7 +233,8 @@
 .archive-group-head :is(.archive-goal-link, .archive-project-link):hover {
   background: var(--control-hover);
 }
-.archive-group-head :is(.archive-goal-link > .icon, .archive-project-link > .project-mark) {
+.archive-group-head
+  :is(.archive-goal-link > .icon, .archive-project-link > .project-mark) {
   color: var(--ink-2);
 }
 .archive-group-head .archive-project-link .icon {

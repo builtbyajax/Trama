@@ -108,7 +108,9 @@ export function archiveSections(
   ];
   entries.sort((a, b) => archiveDate(b) - archiveDate(a));
   if (view.group !== "project")
-    return [{ projectId: null, groups: grouped(entries, goalsById, view.group) }];
+    return [
+      { projectId: null, groups: grouped(entries, goalsById, view.group) },
+    ];
   const projects = new Map<string, ArchiveEntry[]>();
   for (const entry of entries) {
     const projectEntries = projects.get(entry.projectId);
@@ -211,10 +213,16 @@ export function ArchivePage({
   const results = useRef<HTMLDivElement>(null);
   const search = useSearchTransition(view.query.trim());
   const archivedProjects = new Set([
-    ...tasks.filter((task) => task.status === "done").map((task) => task.projectId),
-    ...goals.filter((goal) => goal.completedAt !== null).map((goal) => goal.projectId),
+    ...tasks
+      .filter((task) => task.status === "done")
+      .map((task) => task.projectId),
+    ...goals
+      .filter((goal) => goal.completedAt !== null)
+      .map((goal) => goal.projectId),
   ]);
-  const withArchive = projects.filter((project) => archivedProjects.has(project.id));
+  const withArchive = projects.filter((project) =>
+    archivedProjects.has(project.id),
+  );
   // A project that no longer has anything here stops filtering.
   const current = {
     ...view,
@@ -267,11 +275,7 @@ export function ArchivePage({
     const goalProject =
       !insideProject && goal ? projectOf(goal.projectId) : undefined;
     return (
-      <section
-        key={key}
-        className="archive-group"
-        aria-label={label}
-      >
+      <section key={key} className="archive-group" aria-label={label}>
         <h3 className="archive-group-head">
           {goal ? (
             <>
@@ -294,7 +298,9 @@ export function ArchivePage({
             <>
               <span className="truncate">{label}</span>
               {groupTasks.length > 0 && (
-                <span className="archive-group-meta">{count(groupTasks.length)}</span>
+                <span className="archive-group-meta">
+                  {count(groupTasks.length)}
+                </span>
               )}
             </>
           )}
@@ -466,7 +472,8 @@ export function ArchivePage({
                     section.projectId !== null
                       ? projectOf(section.projectId)
                       : undefined;
-                  if (!project) return section.groups.map((g) => group(g, false));
+                  if (!project)
+                    return section.groups.map((g) => group(g, false));
                   const total = section.groups.reduce(
                     (sum, g) => sum + g.tasks.length,
                     0,
@@ -480,7 +487,9 @@ export function ArchivePage({
                       <h2 className="archive-project-head">
                         {projectLink(project, true)}
                         {total > 0 && (
-                          <span className="archive-group-meta">{count(total)}</span>
+                          <span className="archive-group-meta">
+                            {count(total)}
+                          </span>
                         )}
                       </h2>
                       {section.groups.map((g) => group(g, true))}
@@ -519,7 +528,10 @@ function ArchiveSkeleton({
         <div
           className={`archive-group-head archive-loading-heading${grouping === "month" ? " archive-loading-month" : ""}`}
         >
-          {loadingHeading(grouping === "month" ? "60px" : "80px", grouping !== "month")}
+          {loadingHeading(
+            grouping === "month" ? "60px" : "80px",
+            grouping !== "month",
+          )}
           {showProject && loadingHeading("64px")}
         </div>
         <ul className="rows search-skeleton archive-loading-rows">
@@ -575,7 +587,10 @@ function ArchiveSkeleton({
               : groups;
           })
         : byProject
-          ? placeholderProject("placeholder", placeholderGroup("group", 6, false))
+          ? placeholderProject(
+              "placeholder",
+              placeholderGroup("group", 6, false),
+            )
           : placeholderGroup("group", 6, grouping === "goal")}
     </>
   );

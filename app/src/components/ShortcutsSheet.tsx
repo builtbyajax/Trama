@@ -78,7 +78,11 @@ export function ShortcutsSheet({ onClose }: { onClose: () => void }) {
           value={query}
           onChange={updateQuery}
           onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing || event.key !== "Escape" || !query)
+            if (
+              event.nativeEvent.isComposing ||
+              event.key !== "Escape" ||
+              !query
+            )
               return;
             event.preventDefault();
             event.stopPropagation();
