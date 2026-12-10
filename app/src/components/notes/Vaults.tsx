@@ -8,7 +8,6 @@ import {
   useState,
 } from "react";
 import { searchKey } from "../../hooks/usePopover";
-import { useSearchTransition } from "../../hooks/useSearchTransition";
 import {
   copyText,
   errorMessage,
@@ -141,8 +140,10 @@ export function Vaults({
   const [sort, setSort] = useState<Sort>("edited");
   const [page, setPage] = useState(0);
   const key = vaults.map((p) => `${p.id}:${p.documentsFolder}`).join("|");
-  const search = useSearchTransition(query.trim());
-  useLayoutEffect(() => setPage(0), [search.displayedQuery]);
+  const text = query.trim();
+  const displayedHits = hits?.key === key ? hits : null;
+  const displayedQuery = text.length < 2 ? text : (displayedHits?.query ?? "");
+  useLayoutEffect(() => setPage(0), [displayedQuery]);
 
   useEffect(() => {
     const timers = retryTimers.current;
@@ -188,7 +189,6 @@ export function Vaults({
   }, [key, revision]);
 
   useEffect(() => {
-    const text = query.trim();
     if (text.length < 2) return;
     let active = true;
     const timer = window.setTimeout(() => {
@@ -215,7 +215,7 @@ export function Vaults({
       active = false;
       window.clearTimeout(timer);
     };
-  }, [key, query, revision]);
+  }, [key, text, revision]);
 
   // A project picked before stops filtering once its vault is gone.
   const selectedVault = vaults.some((p) => p.id === only) ? only : "";
@@ -234,27 +234,23 @@ export function Vaults({
   const reading = vaults.some(
     (p) => !listings[p.id] || reads[p.id].revision !== revision,
   );
+  const initialReading = shownVaults.some((p) => !listings[p.id]);
   const hasReadableVault = shownVaults.some((p) => {
     const listing = listings[p.id];
     return listing && !("error" in listing);
   });
 
-  const needle = searchKey(search.displayedQuery);
-  const currentHits =
-    hits?.query === search.displayedQuery &&
-    hits.key === key &&
-    hits.revision === revision
-      ? hits.byProject
-      : null;
+  const needle = searchKey(displayedQuery);
   const searching =
-    search.loading || (search.displayedQuery.length >= 2 && !currentHits);
+    text.length >= 2 &&
+    (displayedHits?.query !== text || displayedHits.revision !== revision);
   const rows: (Row & { excerpt?: string })[] = shownVaults.flatMap(
     (project) => {
       const listing = listings[project.id];
       if (!listing || "error" in listing) return [];
       const found = needle
         ? new Map(
-            (currentHits?.[project.id] ?? []).map(
+            (displayedHits?.byProject[project.id] ?? []).map(
               (h) => [h.path, h.excerpt] as const,
             ),
           )
@@ -285,9 +281,7 @@ export function Vaults({
   const currentPage = Math.min(page, lastPage);
   const firstRow = currentPage * pageSize;
   const notesOnPage = Math.min(pageSize, rows.length - firstRow);
-  const visibleRows = searching
-    ? []
-    : rows.slice(firstRow, firstRow + pageSize);
+  const visibleRows = rows.slice(firstRow, firstRow + pageSize);
   const visiblePages =
     lastPage < 5
       ? Array.from({ length: lastPage + 1 }, (_, index) => index)
@@ -308,17 +302,18 @@ export function Vaults({
         task.projectId === projectId &&
         documents.some((d) => d.taskId === task.id && d.path === path),
     );
-  const showTable = rows.length > 0 || reading || searching;
+  const showTable = rows.length > 0 || initialReading;
   const noSearchResults = !showTable && Boolean(needle) && hasReadableVault;
   function updateQuery(value: string) {
+    const trimmed = value.trim();
+    if (trimmed.length < 2) {
+      setHits({ query: trimmed, key, revision, byProject: {} });
+    }
     setQuery(value);
   }
 
   return (
-    <div
-      className="page scroll vaults-page"
-      data-search-fading={(search.fading && !searching) || undefined}
-    >
+    <div className="page scroll vaults-page">
       <div className="page-inner wide">
         {view === "notes" &&
           (vaults.length === 0 ? (
@@ -420,7 +415,6 @@ export function Vaults({
                 className="vault-table"
                 role="table"
                 aria-label={t("Notes")}
-                inert={search.fading}
                 hidden={!showTable}
               >
                 <div className="vault-tr head" role="row">
@@ -446,7 +440,7 @@ export function Vaults({
                         onOpen(
                           row.project.id,
                           row.path,
-                          row.excerpt ? query.trim() : undefined,
+                          row.excerpt ? displayedQuery : undefined,
                         )
                       }
                     >
@@ -457,12 +451,15 @@ export function Vaults({
                             <span className="truncate">
                               <Highlight
                                 text={noteName(row.path)}
-                                query={query}
+                                query={displayedQuery}
                               />
                             </span>
                             {row.excerpt && (
                               <span className="vault-excerpt truncate">
-                                <Highlight text={row.excerpt} query={query} />
+                                <Highlight
+                                  text={row.excerpt}
+                                  query={displayedQuery}
+                                />
                               </span>
                             )}
                           </span>
@@ -517,7 +514,7 @@ export function Vaults({
                     </button>
                   );
                 })}
-                {(searching || (reading && rows.length === 0)) && (
+                {initialReading && rows.length === 0 && (
                   <div className="search-skeleton" aria-hidden="true">
                     {Array.from({ length: 6 }, (_, index) => (
                       <div
@@ -538,7 +535,7 @@ export function Vaults({
                   </div>
                 )}
               </div>
-              {!searching && rows.length > 0 && (
+              {rows.length > 0 && (
                 <footer className="vault-pages">
                   <span className="vault-page-range" role="status">
                     <Icon name="fileText" size={14} />

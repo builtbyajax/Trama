@@ -84,6 +84,17 @@
   display: grid;
   gap: 2px;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .vaults-tools + .results-empty,
+  .vault-table > button.vault-tr {
+    animation: vault-result-in 150ms ease-out;
+  }
+}
+@keyframes vault-result-in {
+  from {
+    opacity: 0.55;
+  }
+}
 .vault-tr {
   display: grid;
   grid-template-columns:

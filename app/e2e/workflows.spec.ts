@@ -7,11 +7,14 @@ import {
 import {
   access,
   mkdir,
+  mkdtemp,
   readFile,
   realpath,
+  rm,
   rmdir,
   writeFile,
 } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { GitSnapshot, Snapshot, Workspaces } from "../src/lib/types";
 async function command<T>(
@@ -417,6 +420,75 @@ test("Notes restores navigation while its folder is missing and recovers on retr
   await expect(
     page.locator(".sidebar-notes").getByText("Recovered note", { exact: true }),
   ).toBeVisible();
+});
+
+test("vault search keeps the previous results until the next search is ready", async ({
+  page,
+  request,
+}) => {
+  const notes = await mkdtemp(join(tmpdir(), "trama-vault-search-"));
+  try {
+    await writeFile(join(notes, "Roadmap.md"), "# Planejamento");
+    await command(request, "create_workspace", { name: "Vault search" });
+    await command(request, "save_project", {
+      name: "Search project",
+      documentsFolder: notes,
+    });
+    await page.goto("/");
+    await page.getByRole("button", { name: "Vaults", exact: true }).click();
+    const search = page.getByRole("searchbox", { name: "Search all vaults" });
+    const table = page.getByRole("table", { name: "Notes", exact: true });
+    const empty = page.getByText("No notes found");
+    const note = table.getByRole("row", { name: /Roadmap/ });
+    const skeleton = page.locator(".vault-loading-row");
+    await expect(note).toBeVisible();
+    await search.fill("zz");
+    await expect(empty).toBeVisible();
+
+    let releaseSearch = () => {};
+    let responseGate: Promise<void>;
+    const isSearch = (req: import("@playwright/test").Request) =>
+      req.url().endsWith("/api/command") &&
+      req.postDataJSON()?.command === "search_documents";
+    await page.route("**/api/command", async (route) => {
+      if (isSearch(route.request())) await responseGate;
+      await route.continue();
+    });
+    async function searchWhileShowing(value: string, previous: typeof note) {
+      responseGate = new Promise((release) => {
+        releaseSearch = release;
+      });
+      try {
+        const pending = page.waitForRequest(isSearch);
+        await search.fill(value);
+        await pending;
+        await expect(previous).toBeVisible();
+        await expect(skeleton).toHaveCount(0);
+        await expect(table).toHaveCount(previous === empty ? 0 : 1);
+      } finally {
+        releaseSearch();
+      }
+    }
+
+    await searchWhileShowing("zzk", empty);
+    await expect(page.getByRole("status", { name: "Searching…" })).toHaveCount(
+      0,
+    );
+    await expect(empty).toBeVisible();
+    await searchWhileShowing("planejamento", empty);
+    await expect(note.getByText("Planejamento")).toBeVisible();
+    await searchWhileShowing("zzzz", note);
+    await expect(empty).toBeVisible();
+    const emptyState = page.locator(".results-empty");
+    await expect(emptyState).toHaveCSS("animation-name", "vault-result-in");
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await emptyState.getByRole("button", { name: "Clear search" }).click();
+    await expect(note).toBeVisible();
+    await expect(note).toHaveCSS("animation-name", "none");
+    await expect(search).toBeFocused();
+  } finally {
+    await rm(notes, { recursive: true, force: true });
+  }
 });
 
 test("empty workspace guidance and compact notes keep their context", async ({

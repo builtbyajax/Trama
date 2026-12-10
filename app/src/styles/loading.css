@@ -89,9 +89,7 @@
   .search-skeleton {
     animation: fade-in 100ms ease-out both;
   }
-  .archive-results[data-search-fading],
-  .vaults-page[data-search-fading]
-    :is(.results-empty, .vault-table > :not(.head)) {
+  .archive-results[data-search-fading] {
     animation: search-results-fade-out 100ms ease-out both;
   }
 }
