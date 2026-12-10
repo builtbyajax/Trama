@@ -1586,6 +1586,27 @@ button.board-area-heading:hover {
 .rolling-digit > span {
   display: block;
 }
+.rolling-count[data-entering] > .rolling-digit {
+  visibility: hidden;
+}
+.rolling-count-entry {
+  position: absolute;
+  inset: 0 0 auto;
+  text-align: end;
+  animation-name: rolling-count-entry;
+  animation-fill-mode: both;
+}
+.rolling-count-entry > span {
+  display: block;
+}
+@keyframes rolling-count-entry {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-50%);
+  }
+}
 .rolling-count-outgoing {
   position: absolute;
   top: 0;

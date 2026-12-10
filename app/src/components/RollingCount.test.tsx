@@ -62,18 +62,39 @@ it("updates without motion when reduced motion is enabled", () => {
   expect(animate).not.toHaveBeenCalled();
 });
 
-it("can roll from zero on entry, including when mount effects replay", () => {
-  const view = render(
-    <StrictMode>
-      <RollingCount value={12} animateOnMount />
-    </StrictMode>,
-  );
-  expect(animate.mock.calls.at(-2)?.[0][0]).toMatchObject({
-    transform: "translateY(100%)",
-  });
-  expect(
-    view.container.querySelectorAll(".rolling-count-outgoing"),
-  ).toHaveLength(2);
+it.each([5, 10, 30])(
+  "rolls once from the preceding value on entry to %i",
+  (value) => {
+    const view = render(
+      <StrictMode>
+        <RollingCount value={value} animateOnMount />
+      </StrictMode>,
+    );
+    const reels = view.container.querySelectorAll(".rolling-count-entry");
+    expect(reels).toHaveLength(1);
+    expect([...reels[0].children].map((digit) => digit.textContent)).toEqual([
+      String(value - 1),
+      String(value),
+    ]);
+    expect(animate).not.toHaveBeenCalled();
+    view.rerender(
+      <StrictMode>
+        <RollingCount value={value + 1} animateOnMount />
+      </StrictMode>,
+    );
+    expect(view.container.querySelector(".rolling-count-entry")).toBeNull();
+    view.rerender(
+      <StrictMode>
+        <RollingCount value={value} animateOnMount />
+      </StrictMode>,
+    );
+    expect(view.container.querySelector(".rolling-count-entry")).toBeNull();
+  },
+);
+
+it("keeps zero still on entry", () => {
+  render(<RollingCount value={0} animateOnMount />);
+  expect(animate).not.toHaveBeenCalled();
 });
 
 it("matches decimal places when the count gains or loses a digit", () => {

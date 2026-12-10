@@ -1,31 +1,34 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useReducedMotion } from "../hooks/useReducedMotion";
 
-/** Rolls only changed digits, matching their place from the right. */
+const rollTiming = { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" };
+
+/** Rolls the whole number once on entry, then only the digits that change. */
 export function RollingCount({
   value,
   animateOnMount = false,
+  mountDelay = 80,
 }: {
   value: number;
   animateOnMount?: boolean;
+  mountDelay?: number;
 }) {
   const number = useRef<HTMLSpanElement>(null);
   const previous = useRef<number | null>(null);
   const reduceMotion = useReducedMotion();
-  const digits = String(value).split("");
-  useLayoutEffect(
-    () => () => {
-      previous.current = null;
-    },
-    [],
+  const [entryValue, setEntryValue] = useState(
+    animateOnMount && value > 0 && !reduceMotion ? value : null,
   );
+  if (entryValue !== null && (value !== entryValue || reduceMotion))
+    setEntryValue(null);
+  const entering = entryValue !== null;
+  const digits = String(value).split("");
   useLayoutEffect(() => {
-    const before = previous.current ?? (animateOnMount ? 0 : value);
+    const before = previous.current ?? value;
     previous.current = value;
     if (!number.current || before === value || reduceMotion) return;
     const oldDigits = String(before);
     const direction = value > before ? 1 : -1;
-    const timing = { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" };
     const cleanups: (() => void)[] = [];
     for (const [index, digit] of [...number.current.children].entries()) {
       const current = digit.firstElementChild as HTMLSpanElement;
@@ -38,17 +41,23 @@ export function RollingCount({
       digit.append(outgoing);
       const enter = current.animate(
         [
-          { transform: `translateY(${direction * 100}%)`, opacity: 0 },
+          {
+            transform: `translateY(${direction * 100}%)`,
+            opacity: 0,
+          },
           { transform: "translateY(0)", opacity: 1 },
         ],
-        timing,
+        rollTiming,
       );
       const exit = outgoing.animate(
         [
           { transform: "translateY(0)", opacity: 1 },
-          { transform: `translateY(${-direction * 100}%)`, opacity: 0 },
+          {
+            transform: `translateY(${-direction * 100}%)`,
+            opacity: 0,
+          },
         ],
-        timing,
+        { ...rollTiming, fill: "forwards" },
       );
       void exit.finished.then(
         () => outgoing.remove(),
@@ -61,14 +70,33 @@ export function RollingCount({
       });
     }
     return () => cleanups.forEach((clean) => clean());
-  }, [value, reduceMotion, animateOnMount]);
+  }, [value, reduceMotion]);
   return (
-    <span ref={number} className="rolling-count" aria-hidden="true">
+    <span
+      ref={number}
+      className="rolling-count"
+      data-entering={entering || undefined}
+      aria-hidden="true"
+    >
       {digits.map((digit, index) => (
         <span className="rolling-digit" key={digits.length - index}>
           <span>{digit}</span>
         </span>
       ))}
+      {entering && (
+        <span
+          className="rolling-count-entry"
+          style={{
+            animationDelay: `${mountDelay}ms`,
+            animationDuration: `${rollTiming.duration}ms`,
+            animationTimingFunction: rollTiming.easing,
+          }}
+          onAnimationEnd={() => setEntryValue(null)}
+        >
+          <span>{entryValue - 1}</span>
+          <span>{entryValue}</span>
+        </span>
+      )}
     </span>
   );
 }
