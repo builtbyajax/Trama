@@ -452,20 +452,18 @@ test("empty workspace guidance and compact notes keep their context", async ({
   await page.reload();
   await page.getByRole("button", { name: "Vaults", exact: true }).click();
   await documentRequest;
-  const vaultStatus = page.locator(".vaults-status");
+  const vaultStatus = page.getByRole("status", { name: "Reading the folder…" });
   const notesTable = page.getByRole("table", { name: "Notes", exact: true });
   try {
-    await expect(
-      vaultStatus.getByRole("status", { name: "Reading the folder…" }),
-    ).toBeVisible();
+    await expect(vaultStatus).toBeAttached();
     await expect(page.locator(".vault-loading-row")).toHaveCount(6);
     await expect(notesTable).toHaveCSS("border-width", "0px");
   } finally {
     releaseRead();
   }
-  await expect(vaultStatus.getByRole("status")).toHaveText(
-    "2 notes in 1 project",
-  );
+  const vaultCount = page.locator(".vault-pages").getByRole("status");
+  await expect(vaultCount).toHaveText("2 notes on this page");
+  await expect(vaultStatus).toHaveCount(0);
   await expect(notesTable).toHaveCSS("border-width", "0px");
   await page.screenshot({ path: info.outputPath("vaults-lists.png") });
   const search = page.getByRole("searchbox", { name: "Search all vaults" });
@@ -473,7 +471,7 @@ test("empty workspace guidance and compact notes keep their context", async ({
   const vaultEmpty = page.locator(".results-empty");
   await expect(vaultEmpty.getByRole("status")).toContainText("No notes found");
   await expect(vaultEmpty).toHaveCSS("border-width", "0px");
-  await expect(vaultStatus.getByRole("status")).toBeEmpty();
+  await expect(vaultCount).toHaveCount(0);
   await expect(
     page.getByRole("table", { name: "Notes", exact: true }),
   ).toHaveCount(0);

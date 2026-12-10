@@ -1,19 +1,13 @@
 /* ───── Cofres: every project's notes in one table ───── */
-.vaults-status {
-  display: flex;
-  align-items: center;
-  min-block-size: var(--h-md);
-  color: var(--ink-3);
-  font-size: var(--fs-md);
-  font-variant-numeric: tabular-nums;
-}
 .vaults-tools {
   margin-bottom: 14px;
 }
-.vaults-tools .segmented {
-  max-inline-size: 100%;
-  overflow-x: auto;
-  scrollbar-width: none;
+.vaults-tools > .page-filter-actions {
+  flex: 1 1 340px;
+  flex-wrap: nowrap;
+}
+.vaults-tools .filter-select {
+  flex: none;
 }
 .vaults-search {
   position: relative;

@@ -1,5 +1,12 @@
-import { LoadingMark, SkeletonLine } from "../Loading";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { SkeletonLine } from "../Loading";
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { searchKey } from "../../hooks/usePopover";
 import { useSearchTransition } from "../../hooks/useSearchTransition";
 import {
@@ -22,7 +29,7 @@ import { ClearableSearch } from "../ClearableSearch";
 import { ProjectMark } from "../ProjectMark";
 import { ResultsEmptyState } from "../ResultsEmptyState";
 import { Modal } from "../Modal";
-import { Segmented } from "../Segmented";
+import { ArchiveProjectFilter } from "../ArchiveProjectFilter";
 import { Select } from "../Select";
 import { Highlight } from "./textSearch";
 import { NotesFolderForm } from "./NotesSetup";
@@ -113,7 +120,10 @@ export function Vaults({
     edit?: boolean,
   ) => void;
 }) {
-  const vaults = projects.filter((p) => p.documentsFolder);
+  const vaults = useMemo(
+    () => projects.filter((project) => project.documentsFolder),
+    [projects],
+  );
   const [editingFolder, setEditingFolder] = useState<string | null>(null);
   const folderProject = projects.find((p) => p.id === editingFolder);
   const [reads, setReads] = useState<Record<string, VaultRead>>({});
@@ -221,10 +231,6 @@ export function Vaults({
       ];
     }),
   );
-  const failed = vaults.filter((p) => {
-    const listing = listings[p.id];
-    return listing && "error" in listing;
-  });
   const reading = vaults.some(
     (p) => !listings[p.id] || reads[p.id].revision !== revision,
   );
@@ -296,20 +302,6 @@ export function Vaults({
         ]
           .filter((index) => index >= 0 && index <= lastPage)
           .sort((a, b) => a - b);
-  const total = vaults.reduce((sum, p) => {
-    const listing = listings[p.id];
-    return sum + (listing && "notes" in listing ? listing.notes.length : 0);
-  }, 0);
-  const vaultCount = vaults.length;
-  const noteTotalLabel =
-    total === 1
-      ? vaultCount === 1
-        ? t("1 note in 1 project")
-        : t("1 note in {0} projects", [vaultCount])
-      : vaultCount === 1
-        ? t("{0} notes in 1 project", [total])
-        : t("{0} notes in {1} projects", [total, vaultCount]);
-
   const tasksOf = (projectId: string, path: string) =>
     tasks.filter(
       (task) =>
@@ -318,16 +310,6 @@ export function Vaults({
     );
   const showTable = rows.length > 0 || reading || searching;
   const noSearchResults = !showTable && Boolean(needle) && hasReadableVault;
-  const statusLabel = needle
-    ? rows.length === 1
-      ? t("1 result")
-      : rows.length > 0
-        ? t("{0} results", [rows.length])
-        : ""
-    : failed.length === 0
-      ? noteTotalLabel
-      : "";
-
   function updateQuery(value: string) {
     setQuery(value);
   }
@@ -376,31 +358,24 @@ export function Vaults({
                     }
                   }}
                 />
-                <div className="vaults-status">
-                  {reading || searching ? (
-                    <LoadingMark
-                      label={
-                        reading ? t("Reading the folder…") : t("Searching…")
-                      }
-                    />
-                  ) : (
-                    <span role="status">{statusLabel}</span>
-                  )}
-                </div>
+                {(reading || searching) && (
+                  <span
+                    className="sr-only"
+                    role="status"
+                    aria-label={
+                      reading ? t("Reading the folder…") : t("Searching…")
+                    }
+                  />
+                )}
                 <div className="page-filter-actions">
                   {vaults.length > 1 && (
-                    <Segmented
-                      size="small"
-                      label={t("Project")}
-                      value={selectedVault}
+                    <ArchiveProjectFilter
+                      projects={vaults}
+                      value={selectedVault || null}
                       onChange={(value) => {
-                        setOnly(value);
+                        setOnly(value ?? "");
                         setPage(0);
                       }}
-                      options={[
-                        { value: "", label: t("All") },
-                        ...vaults.map((p) => ({ value: p.id, label: p.name })),
-                      ]}
                     />
                   )}
                   <Select
@@ -542,24 +517,48 @@ export function Vaults({
                     </button>
                   );
                 })}
-                {!searching && lastPage > 0 && (
-                  <div className="vault-pages">
-                    <span className="vault-page-range" role="status">
-                      <Icon name="fileText" size={14} />
-                      <span>
-                        {notesOnPage === 1
-                          ? t("1 note on this page")
-                          : t("{0} notes on this page", [
-                              noteCount.format(notesOnPage),
-                            ])}{" "}
+                {(searching || (reading && rows.length === 0)) && (
+                  <div className="search-skeleton" aria-hidden="true">
+                    {Array.from({ length: 6 }, (_, index) => (
+                      <div
+                        className="vault-tr vault-loading-row"
+                        key={index}
+                        aria-hidden="true"
+                      >
+                        <span className="vault-note-name">
+                          <span className="skeleton-icon" />
+                          <SkeletonLine width={index % 2 ? "60%" : "82%"} />
+                        </span>
+                        <SkeletonLine width="65%" />
+                        <SkeletonLine width="75%" />
+                        <SkeletonLine width="58%" />
+                        <SkeletonLine width="70%" />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {!searching && rows.length > 0 && (
+                <footer className="vault-pages">
+                  <span className="vault-page-range" role="status">
+                    <Icon name="fileText" size={14} />
+                    <span>
+                      {notesOnPage === 1
+                        ? t("1 note on this page")
+                        : t("{0} notes on this page", [
+                            noteCount.format(notesOnPage),
+                          ])}
+                      {lastPage > 0 && (
                         <span className="vault-page-total">
-                          <span aria-hidden="true">· </span>
+                          <span aria-hidden="true"> · </span>
                           {t("{0} in total|notes", [
                             noteCount.format(rows.length),
                           ])}
                         </span>
-                      </span>
+                      )}
                     </span>
+                  </span>
+                  {lastPage > 0 && (
                     <nav
                       className="vault-page-controls"
                       aria-label={t("Notes pagination")}
@@ -607,29 +606,9 @@ export function Vaults({
                         <Icon name="chevronRight" size={15} />
                       </button>
                     </nav>
-                  </div>
-                )}
-                {(searching || (reading && rows.length === 0)) && (
-                  <div className="search-skeleton" aria-hidden="true">
-                    {Array.from({ length: 6 }, (_, index) => (
-                      <div
-                        className="vault-tr vault-loading-row"
-                        key={index}
-                        aria-hidden="true"
-                      >
-                        <span className="vault-note-name">
-                          <span className="skeleton-icon" />
-                          <SkeletonLine width={index % 2 ? "60%" : "82%"} />
-                        </span>
-                        <SkeletonLine width="65%" />
-                        <SkeletonLine width="75%" />
-                        <SkeletonLine width="58%" />
-                        <SkeletonLine width="70%" />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+                  )}
+                </footer>
+              )}
             </>
           ))}
 
