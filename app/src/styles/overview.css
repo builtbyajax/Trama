@@ -448,12 +448,14 @@ button.dashboard-tile:hover:not(:disabled) {
   font-size: var(--fs-xs);
   text-align: end;
 }
-.dashboard-swatch {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  border-radius: 2px;
+.dashboard-row-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-1);
+}
+.dashboard-row .dashboard-row-meta > :is(.icon, .status-icon) {
   flex: none;
+  color: inherit;
 }
 
 .dashboard-metrics {
@@ -729,12 +731,23 @@ button.dashboard-tile:hover:not(:disabled) {
 }
 .modal.dashboard-drawer {
   position: fixed;
-  inset: calc(var(--topbar-h) + 8px) 8px 8px auto;
-  width: min(460px, calc(100vw - 16px));
+  inset: var(--topbar-h) var(--island-gap) var(--island-gap) auto;
+  width: min(520px, calc(100vw - 2 * var(--island-gap)));
   height: auto;
   max-width: none;
   max-height: none;
   margin: 0;
+}
+.dashboard-drawer .modal-head {
+  gap: var(--sp-2);
+}
+.dashboard-drawer .modal-head h2 {
+  overflow-wrap: anywhere;
+}
+.dashboard-drawer .modal-head > button {
+  flex: none;
+  height: var(--modal-header-action-size);
+  white-space: nowrap;
 }
 .modal.dashboard-drawer[open] {
   animation: none;

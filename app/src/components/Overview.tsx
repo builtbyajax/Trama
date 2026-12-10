@@ -5,6 +5,7 @@ import {
   useState,
   type CSSProperties,
 } from "react";
+import { attachScrollFade } from "../hooks/scrollFade";
 import { agentColor, presenceTitle, useAgentProfiles } from "../lib/agents";
 import { errorMessage, handoffEvents } from "../lib/api";
 import { locale, t } from "../lib/i18n";
@@ -33,13 +34,13 @@ import {
 import { AgentBot } from "./AgentBot";
 import { FilterPill } from "./FilterPill";
 import { goalDay } from "./Goals";
-import { Icon, StatusIcon } from "./Icon";
+import { Icon, StatusIcon, type IconName } from "./Icon";
 import { SkeletonLine } from "./Loading";
 import { Modal } from "./Modal";
 import { ProjectMark } from "./ProjectMark";
 import { RollingCount } from "./RollingCount";
 import { Select } from "./Select";
-import { ContextMenu, projectColor } from "./Sidebar";
+import { ContextMenu } from "./Sidebar";
 import "../styles/overview.css";
 
 const shortDay = new Intl.DateTimeFormat(locale, {
@@ -226,7 +227,7 @@ interface Row {
   id: string;
   title: string;
   meta: string;
-  tone?: string;
+  mark: { status: TaskStatus } | { icon: IconName };
   time?: number;
   open: () => void;
 }
@@ -238,18 +239,18 @@ interface Group {
 function DashboardRow({ row }: { row: Row }) {
   return (
     <button type="button" className="dashboard-row" onClick={row.open}>
-      {row.tone && (
-        <i
-          className="dashboard-swatch"
-          style={{ background: row.tone }}
-          aria-hidden="true"
-        />
-      )}
       <span className="dashboard-row-copy">
         <strong className="truncate" title={row.title}>
           {row.title}
         </strong>
-        <small>{row.meta}</small>
+        <small className="dashboard-row-meta">
+          {"status" in row.mark ? (
+            <StatusIcon status={row.mark.status} size={12} />
+          ) : (
+            <Icon name={row.mark.icon} size={12} />
+          )}
+          <span>{row.meta}</span>
+        </small>
       </span>
       {row.time !== undefined && (
         <time dateTime={date(row.time).toISOString()}>
@@ -442,13 +443,14 @@ export function Overview({
     id: task.id,
     title: task.title,
     meta: withProject(task.projectId, statusTitle[task.status]),
-    tone: statusTone[task.status],
+    mark: { status: task.status },
     time: task.status === "done" ? deliveredAt(task) : undefined,
     open: () => openTask(task),
   });
   const goalRow = (goal: Goal): Row => ({
     id: goal.id,
     title: goal.name,
+    mark: { icon: "target" },
     meta: withProject(
       goal.projectId,
       goal.targetDate ? goalDay(goal.targetDate) : "",
@@ -463,7 +465,6 @@ export function Overview({
         id: entry.id,
         time: entry.at,
         meta: withProject(entry.goal.projectId, t("Goal completed")),
-        tone: "var(--success)",
       };
     const label =
       "status" in entry
@@ -478,12 +479,7 @@ export function Overview({
       id: entry.id,
       time: entry.at,
       meta: withProject(entry.task.projectId, label),
-      tone:
-        "status" in entry
-          ? statusTone[entry.status]
-          : entry.assignee === "agent"
-            ? "var(--agent)"
-            : "var(--accent)",
+      mark: { status: "status" in entry ? entry.status : entry.task.status },
     };
   };
 
@@ -560,7 +556,7 @@ export function Overview({
               meta: t("{0} open", [
                 countOpen(projectCounts.get(project.id) ?? {}),
               ]),
-              tone: projectColor(project),
+              mark: { icon: "folder" },
               open: () => open({ kind: "project", id: project.id }),
             })),
           },
@@ -1113,23 +1109,38 @@ export function Overview({
             onClose={close}
             className="dashboard-drawer"
             headerActions={
-              detailStack.length > 1 && (
-                <button
-                  type="button"
-                  className="button small"
-                  onClick={() => {
-                    setLimit(listPage);
-                    setDetailStack((stack) => stack.slice(0, -1));
-                  }}
-                >
-                  {t("Back")}
-                </button>
-              )
+              <>
+                {detailStack.length > 1 && (
+                  <button
+                    type="button"
+                    className="button small ghost"
+                    onClick={() => {
+                      setLimit(listPage);
+                      setDetailStack((stack) => stack.slice(0, -1));
+                    }}
+                  >
+                    {t("Back")}
+                  </button>
+                )}
+                {openDestination && (
+                  <button
+                    type="button"
+                    className="button small ghost"
+                    onClick={openDestination}
+                  >
+                    {t(
+                      details.kind === "project" ? "Open project" : "Open goal",
+                    )}
+                    <Icon name="chevronRight" size={12} />
+                  </button>
+                )}
+              </>
             }
           >
             <div
               className="modal-body dashboard-modal-body"
               key={detailStack.length + detailTitle}
+              ref={attachScrollFade}
             >
               {groupCount === 0 ? (
                 <p className="dashboard-empty">{t("Nothing to show here.")}</p>
@@ -1159,18 +1170,6 @@ export function Overview({
                 </button>
               )}
             </div>
-            {openDestination && (
-              <div className="modal-footer">
-                <button
-                  type="button"
-                  className="button"
-                  onClick={openDestination}
-                >
-                  {t(details.kind === "project" ? "Open project" : "Open goal")}
-                  <Icon name="chevronRight" size={12} />
-                </button>
-              </div>
-            )}
           </Modal>
         )}
       </div>

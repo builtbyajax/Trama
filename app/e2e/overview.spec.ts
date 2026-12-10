@@ -268,8 +268,44 @@ test("overview shows real workspace activity and filters projects and periods", 
   await expect(page.getByRole("dialog")).toContainText("Publish release notes");
   await expect(page.getByRole("dialog")).toContainText("Check the release");
   await expect(page.getByRole("dialog")).toContainText("Prepare release notes");
+  const activityRows = page.getByRole("dialog").locator(".dashboard-row");
+  await expect(activityRows.locator(".dashboard-row-meta > svg")).toHaveCount(
+    3,
+  );
+  await expect(
+    activityRows
+      .filter({ hasText: "Publish release notes" })
+      .locator("small > .status-icon.s-done"),
+  ).toBeVisible();
+  await expect(
+    activityRows
+      .filter({ hasText: "Check the release" })
+      .locator("small > .status-icon.s-inProgress"),
+  ).toBeVisible();
+  await expect(activityRows.locator(".dashboard-swatch")).toHaveCount(0);
+  const activityDrawer = page.getByRole("dialog");
+  const activityBody = activityDrawer.locator(".dashboard-modal-body");
+  await activityDrawer.evaluate((node) => (node.style.height = "142px"));
+  await expect(activityBody).toHaveAttribute("data-fade-overflow", "");
+  await expect(activityBody).toHaveCSS("--fade-bottom", "32px");
+  await activityBody.evaluate((node) => (node.scrollTop = node.scrollHeight));
+  await expect(activityBody).toHaveCSS("--fade-bottom", "0px");
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  await dashboard
+    .getByRole("button", {
+      name: /Ship the first version.*1 of 2 tasks delivered/,
+    })
+    .click();
+  const goalDrawer = page.getByRole("dialog", {
+    name: "Ship the first version",
+  });
+  const header = goalDrawer.locator(".modal-head");
+  await expect(header.getByRole("button", { name: "Open goal" })).toBeVisible();
+  await expect(header.locator("button").last()).toHaveAccessibleName("Close");
+  await expect(goalDrawer.locator(".modal-footer")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(goalDrawer).toHaveCount(0);
 
   await page.evaluate(() => {
     delete document.documentElement.dataset.tileRolled;
