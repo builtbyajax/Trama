@@ -284,6 +284,45 @@ fn goals_keep_a_version_and_the_order_the_person_gives_them() {
 }
 
 #[test]
+fn new_projects_seed_editable_areas_without_assigning_tasks() {
+    let s = memory();
+    let p = project(&s, "Starter areas");
+    let expected = ["Design", "Engineering", "Operations", "Product", "Research"];
+    let areas = s.areas().unwrap();
+    assert_eq!(
+        areas.iter().map(|a| a.name.as_str()).collect::<Vec<_>>(),
+        expected
+    );
+    assert!(areas
+        .iter()
+        .all(|a| a.project_id == p.id && a.task_count == 0));
+    assert!(task(&s, &p.id, "New task", "todo").area.is_none());
+
+    s.rename_area(&p.id, "Design", "Interface", "user").unwrap();
+    assert_eq!(s.delete_area(&p.id, "Research", "user").unwrap(), 0);
+    s.save_project(Some(&p.id), "Updated project", None, None, None, None)
+        .unwrap();
+    let another = project(&s, "Another project");
+    let areas = s.areas().unwrap();
+    assert_eq!(
+        areas
+            .iter()
+            .filter(|a| a.project_id == p.id)
+            .map(|a| a.name.as_str())
+            .collect::<Vec<_>>(),
+        ["Engineering", "Interface", "Operations", "Product"]
+    );
+    assert_eq!(
+        areas
+            .iter()
+            .filter(|a| a.project_id == another.id)
+            .map(|a| a.name.as_str())
+            .collect::<Vec<_>>(),
+        expected
+    );
+}
+
+#[test]
 fn areas_join_the_project_list_and_follow_renames_and_deletes() {
     let s = memory();
     let p = project(&s, "Areas");
@@ -314,8 +353,14 @@ fn areas_join_the_project_list_and_follow_renames_and_deletes() {
     );
     assert!(s.edit_task(&b.id, patch(Some(&"x".repeat(81)))).is_err());
     let areas = s.areas().unwrap();
-    assert_eq!(areas.len(), 1);
-    assert_eq!(areas[0].task_count, 2);
+    assert_eq!(
+        areas
+            .iter()
+            .find(|area| area.name == "Sidebar")
+            .unwrap()
+            .task_count,
+        2
+    );
     s.create_area(&p.id, "Agents").unwrap();
     assert!(s.create_area(&p.id, "agents").is_err());
     let names = |v: Vec<&str>| v.into_iter().map(String::from).collect::<Vec<_>>();

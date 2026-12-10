@@ -54,6 +54,7 @@ pub const DEFAULT_CATEGORIES: [&str; 12] = [
     "Security",
     "Performance",
 ];
+const DEFAULT_AREAS: [&str; 5] = ["Product", "Design", "Engineering", "Operations", "Research"];
 /// Size of the project palette in the app.
 pub const PROJECT_COLORS: i64 = 12;
 /// Persisted project and workspace appearance symbols; keep in sync with `projectIcons` in the UI.
@@ -523,6 +524,9 @@ impl Store {
             ))?;
             for name in DEFAULT_CATEGORIES {
                 self.remember_category(&project.id, name)?;
+            }
+            for name in DEFAULT_AREAS {
+                self.remember_area(&project.id, name)?;
             }
             self.seed_flow_stages(&project.id)?;
             Ok(project)
