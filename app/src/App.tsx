@@ -18,6 +18,7 @@ import {
 } from "react";
 import { AgentProfilesContext } from "./lib/agents";
 import { animatePageReveal } from "./lib/pageReveal";
+import { slideTabs } from "./lib/tabSlide";
 import { Board } from "./components/Board";
 import { ConnectionNotice } from "./components/ConnectionNotice";
 import { NoticeHostContext } from "./lib/notices";
@@ -160,20 +161,6 @@ function revealBoardPreview(goalId: string) {
     behavior: "instant",
   });
   return frame !== null;
-}
-
-function slideTabs(forward: boolean, open: () => void) {
-  if (
-    typeof document.startViewTransition !== "function" ||
-    matchMedia("(prefers-reduced-motion: reduce)").matches
-  ) {
-    open();
-    return;
-  }
-  startTransition(() => {
-    addTransitionType(forward ? "tab-slide-forward" : "tab-slide-back");
-    open();
-  });
 }
 
 export function App() {

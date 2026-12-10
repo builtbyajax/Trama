@@ -703,14 +703,16 @@ html:active-view-transition-type(page-switch) .sidebar.is-preview {
 html:is(
     :active-view-transition-type(topbar-switch),
     :active-view-transition-type(tab-slide-forward),
-    :active-view-transition-type(tab-slide-back)
+    :active-view-transition-type(tab-slide-back),
+    :active-view-transition-type(task-tab-slide-forward, task-tab-slide-back)
   )::view-transition-old(root) {
   display: none;
 }
 html:is(
     :active-view-transition-type(topbar-switch),
     :active-view-transition-type(tab-slide-forward),
-    :active-view-transition-type(tab-slide-back)
+    :active-view-transition-type(tab-slide-back),
+    :active-view-transition-type(task-tab-slide-forward, task-tab-slide-back)
   )::view-transition-new(root) {
   animation: none;
 }

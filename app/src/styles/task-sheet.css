@@ -286,7 +286,8 @@ html:active-view-transition-type(task-dismiss)::view-transition-old(
   display: flex;
   flex-direction: column;
   padding-inline: var(--sheet-padding);
-  overflow-y: auto;
+  /* Keep the title aligned when only one of the tabs needs a scrollbar. */
+  overflow-y: scroll;
   overscroll-behavior: contain;
 }
 .sheet-identity {
@@ -364,6 +365,22 @@ html:active-view-transition-type(task-dismiss)::view-transition-old(
   .sheet-tabs {
     column-gap: var(--sp-2);
   }
+}
+.sheet-panels {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+html:active-view-transition-type(
+    task-tab-slide-forward,
+    task-tab-slide-back
+  ):has(.sheet:not(.page))::view-transition-image-pair(.tab-slide-forward),
+html:active-view-transition-type(
+    task-tab-slide-forward,
+    task-tab-slide-back
+  ):has(.sheet:not(.page))::view-transition-image-pair(.tab-slide-back) {
+  background: var(--bg-sheet);
 }
 .sheet-main {
   flex: 1 0 auto;

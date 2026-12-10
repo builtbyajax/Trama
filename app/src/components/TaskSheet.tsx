@@ -15,6 +15,7 @@ import {
 } from "../hooks/useTaskAutosave";
 import { addNote, deleteNote, errorMessage, openUrl } from "../lib/api";
 import { ariaKeys, shortcutLabel, shortcuts } from "../lib/shortcuts";
+import { slideTabs } from "../lib/tabSlide";
 import {
   agentName,
   useAgentProfile,
@@ -160,6 +161,8 @@ export function TaskSheet({
   const [tab, setTab] = useState<(typeof taskTabs)[number][0]>(
     activityEntry ? "history" : "briefing",
   );
+  const showTab = (next: typeof tab) =>
+    slideTabs(next === "history", () => setTab(next), "task");
   const tabIndicator = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const indicator = tabIndicator.current;
@@ -316,13 +319,13 @@ export function TaskSheet({
                 aria-selected={tab === key}
                 aria-controls={`task-panel-${key}`}
                 tabIndex={tab === key ? 0 : -1}
-                onClick={() => setTab(key)}
+                onClick={() => showTab(key)}
                 onKeyDown={(event) => {
                   if (event.key === "ArrowUp" || event.key === "ArrowDown")
                     return;
                   const list = event.currentTarget.parentElement;
                   radioKeyDown(event, taskTabs.length, index, (next) => {
-                    setTab(taskTabs[next][0]);
+                    showTab(taskTabs[next][0]);
                     list?.querySelectorAll("button")[next]?.focus();
                   });
                 }}
@@ -554,133 +557,149 @@ export function TaskSheet({
               )}
             </div>
           </div>
-          <div
-            id="task-panel-briefing"
-            className="sheet-main"
-            role="tabpanel"
-            aria-labelledby="task-tab-briefing"
-            hidden={tab !== "briefing"}
+          <ViewTransition
+            default="none"
+            update={{
+              "task-tab-slide-forward": "tab-slide-forward",
+              "task-tab-slide-back": "tab-slide-back",
+              default: "none",
+            }}
           >
-            <div className="sheet-main-inner">
-              <TaskDocuments
-                task={task}
-                project={project}
-                documents={activity.details?.documents ?? []}
-                onChanged={() => {
-                  void activity.reload();
-                  onChanged();
-                }}
-                onOpenNote={onOpenNote}
-              />
-              {page ? (
-                <section className="briefing" aria-labelledby="briefing-title">
-                  <header className="briefing-head">
-                    <h2 id="briefing-title" className="caps">
-                      {t("Briefing")}
-                    </h2>
-                    <span className="briefing-note">
-                      {t("what the agent receives · Markdown")}
-                    </span>
-                    <span className="briefing-rule" aria-hidden="true" />
-                  </header>
-                  <BriefingEditor
-                    value={value.details}
-                    autoFocus={editBriefing}
-                    onChange={(details) => save.change({ details })}
+            <div className="sheet-panels">
+              <div
+                id="task-panel-briefing"
+                className="sheet-main"
+                role="tabpanel"
+                aria-labelledby="task-tab-briefing"
+                hidden={tab !== "briefing"}
+              >
+                <div className="sheet-main-inner">
+                  <TaskDocuments
+                    task={task}
+                    project={project}
+                    documents={activity.details?.documents ?? []}
+                    onChanged={() => {
+                      void activity.reload();
+                      onChanged();
+                    }}
+                    onOpenNote={onOpenNote}
                   />
-                  <p className="briefing-shortcuts">
-                    {t("Shortcuts:")} <code className="inline-code">- </code>{" "}
-                    {t("list ·")} <code className="inline-code">[] </code>{" "}
-                    {t("task ·")} <code className="inline-code">## </code>{" "}
-                    {t("heading ·")} <code className="inline-code">&gt; </code>{" "}
-                    {t("quote ·")}{" "}
-                    <code className="inline-code">{t("**bold**")}</code> ·{" "}
-                    <code className="inline-code">{t("`code`")}</code>
-                  </p>
-                </section>
-              ) : (
-                /* The card opens the editor; a separate button gives it a keyboard target. */
-                <section
-                  className="briefing card"
-                  aria-labelledby="briefing-title"
-                  onClick={(event) => {
-                    if (
-                      !(event.target as HTMLElement).closest(
-                        "a, button, input, [role='checkbox']",
-                      )
-                    )
-                      editInPage();
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="sr-only briefing-hit"
-                    aria-keyshortcuts={ariaKeys(shortcuts.fullPage)}
-                    onClick={editInPage}
-                  >
-                    {t("Edit briefing full screen")}
-                  </button>
-                  <header className="briefing-head">
-                    <h2 id="briefing-title" className="caps">
-                      {t("Briefing")}
-                    </h2>
-                    <span className="briefing-note">
-                      {t("what the agent receives")}
-                    </span>
-                    <span className="briefing-actions">
-                      <span className="briefing-pencil" aria-hidden="true">
-                        <Icon name="pencil" size={13} />
-                      </span>
-                    </span>
-                  </header>
-                  <div className="briefing-body">
-                    {value.details.trim() ? (
-                      <BriefingRead value={value.details} />
-                    ) : (
-                      <p className="briefing-empty">
-                        {t(
-                          "No briefing yet. Click to tell the agent what to do.",
-                        )}
+                  {page ? (
+                    <section
+                      className="briefing"
+                      aria-labelledby="briefing-title"
+                    >
+                      <header className="briefing-head">
+                        <h2 id="briefing-title" className="caps">
+                          {t("Briefing")}
+                        </h2>
+                        <span className="briefing-note">
+                          {t("what the agent receives · Markdown")}
+                        </span>
+                        <span className="briefing-rule" aria-hidden="true" />
+                      </header>
+                      <BriefingEditor
+                        value={value.details}
+                        autoFocus={editBriefing}
+                        onChange={(details) => save.change({ details })}
+                      />
+                      <p className="briefing-shortcuts">
+                        {t("Shortcuts:")}{" "}
+                        <code className="inline-code">- </code> {t("list ·")}{" "}
+                        <code className="inline-code">[] </code> {t("task ·")}{" "}
+                        <code className="inline-code">## </code>{" "}
+                        {t("heading ·")}{" "}
+                        <code className="inline-code">&gt; </code>{" "}
+                        {t("quote ·")}{" "}
+                        <code className="inline-code">{t("**bold**")}</code> ·{" "}
+                        <code className="inline-code">{t("`code`")}</code>
                       </p>
-                    )}
-                  </div>
-                </section>
-              )}
-              <FormError message={activityError} />
+                    </section>
+                  ) : (
+                    /* The card opens the editor; a separate button gives it a keyboard target. */
+                    <section
+                      className="briefing card"
+                      aria-labelledby="briefing-title"
+                      onClick={(event) => {
+                        if (
+                          !(event.target as HTMLElement).closest(
+                            "a, button, input, [role='checkbox']",
+                          )
+                        )
+                          editInPage();
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="sr-only briefing-hit"
+                        aria-keyshortcuts={ariaKeys(shortcuts.fullPage)}
+                        onClick={editInPage}
+                      >
+                        {t("Edit briefing full screen")}
+                      </button>
+                      <header className="briefing-head">
+                        <h2 id="briefing-title" className="caps">
+                          {t("Briefing")}
+                        </h2>
+                        <span className="briefing-note">
+                          {t("what the agent receives")}
+                        </span>
+                        <span className="briefing-actions">
+                          <span className="briefing-pencil" aria-hidden="true">
+                            <Icon name="pencil" size={13} />
+                          </span>
+                        </span>
+                      </header>
+                      <div className="briefing-body">
+                        {value.details.trim() ? (
+                          <BriefingRead value={value.details} />
+                        ) : (
+                          <p className="briefing-empty">
+                            {t(
+                              "No briefing yet. Click to tell the agent what to do.",
+                            )}
+                          </p>
+                        )}
+                      </div>
+                    </section>
+                  )}
+                  <FormError message={activityError} />
+                </div>
+              </div>
+              <div
+                id="task-panel-history"
+                className="sheet-history"
+                role="tabpanel"
+                aria-labelledby="task-tab-history"
+                hidden={tab !== "history"}
+              >
+                <Activity
+                  targetEntry={activityEntry}
+                  details={activity.details}
+                  error={activity.error || activityError}
+                  onAddNote={async (body) => {
+                    try {
+                      await addNote(task, body);
+                      setActivityError("");
+                      await activity.reload();
+                      return true;
+                    } catch (e) {
+                      setActivityError(errorMessage(e));
+                      return false;
+                    }
+                  }}
+                  onDeleteNote={(id) =>
+                    void deleteNote(task, id)
+                      .then(() => {
+                        setActivityError("");
+                        return activity.reload();
+                      })
+                      .catch((e) => setActivityError(errorMessage(e)))
+                  }
+                />
+              </div>
             </div>
-          </div>
-          <div
-            id="task-panel-history"
-            className="sheet-history"
-            role="tabpanel"
-            aria-labelledby="task-tab-history"
-            hidden={tab !== "history"}
-          >
-            <Activity
-              targetEntry={activityEntry}
-              details={activity.details}
-              error={activity.error || activityError}
-              onAddNote={async (body) => {
-                try {
-                  await addNote(task, body);
-                  setActivityError("");
-                  await activity.reload();
-                  return true;
-                } catch (e) {
-                  setActivityError(errorMessage(e));
-                  return false;
-                }
-              }}
-              onDeleteNote={(id) =>
-                void deleteNote(task, id)
-                  .then(() => {
-                    setActivityError("");
-                    return activity.reload();
-                  })
-                  .catch((e) => setActivityError(errorMessage(e)))
-              }
-            />
-          </div>
+          </ViewTransition>
         </div>
         {failed && (
           <footer className="sheet-foot">
