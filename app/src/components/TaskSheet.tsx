@@ -402,7 +402,12 @@ export function TaskSheet({
                     value={value.goalId ?? ""}
                     options={goalOptions(goals, value.goalId).map((o) => ({
                       ...o,
-                      icon: <Icon name="target" size={12} />,
+                      icon: (
+                        <Icon
+                          name={o.value ? "target" : "goalEmpty"}
+                          size={12}
+                        />
+                      ),
                     }))}
                     onChange={(goalId) =>
                       save.change({ goalId: goalId || null }, 0)

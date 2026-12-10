@@ -121,6 +121,12 @@ html:active-view-transition-type(goal-overview)::view-transition-new(root) {
   overflow: hidden;
   border-radius: 14px;
   background: var(--bg-canvas);
+  outline: 1px solid var(--line);
+  outline-offset: -1px;
+  transition: outline-color var(--project-hover-duration) ease;
+}
+.goal-thumbnail:hover .goal-thumbnail-frame {
+  outline-color: var(--line-strong);
 }
 .goal-preview-content {
   position: absolute;

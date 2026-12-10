@@ -1201,6 +1201,10 @@ html:is(
 .goal-form {
   gap: 10px;
 }
+.goal-form .sheet-title {
+  margin-inline: -8px;
+  width: calc(100% + 16px);
+}
 .goal-form .sheet-title:focus-visible {
   border-color: transparent;
   box-shadow: none;

@@ -897,6 +897,7 @@ export function App() {
         })),
       {
         label: t("No goal"),
+        icon: "goalEmpty" as const,
         checked: task.goalId === null,
         separated: true,
         onSelect: () =>
