@@ -28,6 +28,8 @@ export function animatePageReveal(
 export function animateVisiblePageReveal(
   container: HTMLElement | null,
   selector: string,
+  staggerMs?: number,
+  maxStaggerSteps?: number,
 ) {
   if (!container) return;
   const bounds = container.getBoundingClientRect();
@@ -39,5 +41,5 @@ export function animateVisiblePageReveal(
     if (top >= bottomEdge) break;
     if (bottom > topEdge) visible.push(block);
   }
-  return animatePageReveal(visible);
+  return animatePageReveal(visible, staggerMs, maxStaggerSteps);
 }

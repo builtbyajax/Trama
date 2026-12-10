@@ -325,6 +325,10 @@ export function App() {
     mode === "board" && project
       ? (filters[project.id]?.goal ?? defaultFilter.goal)
       : null;
+  const overviewFilter =
+    destination.kind === "overview"
+      ? `${overviewProjectId}/${overviewPeriod}`
+      : null;
   const hasPage = data !== null;
   const [navigationGestures, setNavigationGestures] = useStoredState(
     "trama.navigation-gestures.v1",
@@ -340,9 +344,12 @@ export function App() {
     reverse: 0,
     used: false,
   });
-  const previousPage = useRef<{ key: string; goal: string | null } | null>(
-    null,
-  );
+  const previousPage = useRef<{
+    key: string;
+    goal: string | null;
+    overviewFilter: string | null;
+    boardView: BoardView;
+  } | null>(null);
   const pageContent = useRef<HTMLDivElement>(null);
   const navigationTab = destination.kind === "notes" ? vaultView : mode;
   const navigationDrag = useRef<{
@@ -356,10 +363,24 @@ export function App() {
     project && boardViews[project.id] === "list" ? "list" : "kanban";
   const setBoardView = (view: BoardView | ((view: BoardView) => BoardView)) => {
     if (!project) return;
-    setBoardViews((all) => ({
-      ...all,
-      [project.id]: typeof view === "function" ? view(boardView) : view,
-    }));
+    const apply = () =>
+      setBoardViews((all) => {
+        const current = all[project.id] === "list" ? "list" : "kanban";
+        return {
+          ...all,
+          [project.id]: typeof view === "function" ? view(current) : view,
+        };
+      });
+    if (
+      mode === "board" &&
+      typeof document.startViewTransition === "function" &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      startTransition(() => {
+        addTransitionType("page-switch");
+        apply();
+      });
+    } else apply();
   };
   // Notes and History keep independent controls for their internal panels.
   const panel = project && (mode === "notes" || mode === "git") ? mode : null;
@@ -1081,13 +1102,30 @@ export function App() {
     const content = pageContent.current;
     if (!content) return;
     const previous = previousPage.current;
-    previousPage.current = { key: pageKey, goal: boardGoalScope };
+    previousPage.current = {
+      key: pageKey,
+      goal: boardGoalScope,
+      overviewFilter,
+      boardView,
+    };
     if (!previous) return;
     const goalChanged =
       previous.goal !== null &&
       boardGoalScope !== null &&
       previous.goal !== boardGoalScope;
-    if (previous.key === pageKey && !goalChanged) return;
+    const boardViewChanged =
+      boardGoalScope !== null &&
+      previous.boardView !== boardView &&
+      content.querySelector(
+        ":scope > .goal-board-surface :is(.board, .work-list)",
+      );
+    if (
+      previous.key === pageKey &&
+      !goalChanged &&
+      !boardViewChanged &&
+      previous.overviewFilter === overviewFilter
+    )
+      return;
     // History and Notes reveal their blocks as their own data becomes available.
     if (content.querySelector(":scope > :is(.git-page, .notes)")) return;
 
@@ -1098,7 +1136,7 @@ export function App() {
        :scope > .goal-board-surface .work-list > *`,
     );
     return animatePageReveal(blocks.length ? blocks : content.children);
-  }, [hasPage, pageKey, mode, boardGoalScope]);
+  }, [hasPage, pageKey, mode, boardGoalScope, overviewFilter, boardView]);
   useEffect(() => {
     if (mode !== "board" || destination.kind !== "project") return;
     const id = filters[destination.id]?.goal;

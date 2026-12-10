@@ -1,5 +1,11 @@
 import { createPortal } from "react-dom";
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { useStoredState } from "../hooks/useStoredState";
 import {
   agentColor,
@@ -12,15 +18,17 @@ import {
 import { areaGroups } from "../lib/areas";
 import { stageName, taskStage } from "../lib/flow";
 import { t } from "../lib/i18n";
+import { animateVisiblePageReveal } from "../lib/pageReveal";
 import {
   ago,
   byPosition,
+  statusTitle,
   type FlowStage,
   type Goal,
   type Task,
 } from "../lib/types";
 import { AgentBot } from "./AgentBot";
-import { AreaHead } from "./AreaHead";
+import { AreaMark } from "./AreaMark";
 import { Glyph } from "./BoardFilters";
 import { Icon } from "./Icon";
 import { Segmented } from "./Segmented";
@@ -83,7 +91,32 @@ export function BoardList({
         : "area",
     (value) => value,
   );
-  const [closed, setClosed] = useState<Record<string, boolean>>({});
+  const [closed, setClosed] = useStoredState<string[]>(
+    `trama.listClosedGroups.${projectId}`,
+    (saved) => {
+      try {
+        const value: unknown = JSON.parse(saved ?? "null");
+        return Array.isArray(value)
+          ? value.filter((key) => typeof key === "string")
+          : [];
+      } catch {
+        return [];
+      }
+    },
+    JSON.stringify,
+  );
+  const scroll = useRef<HTMLDivElement>(null);
+  const previousGrouping = useRef(grouping);
+  useLayoutEffect(() => {
+    if (previousGrouping.current === grouping) return;
+    previousGrouping.current = grouping;
+    return animateVisiblePageReveal(
+      scroll.current,
+      ".work-group:not(.waiting) .work-group-head, .work-group:not(.waiting) [data-collapsed='false'] .work-row",
+      60,
+      Infinity,
+    );
+  }, [grouping]);
   const waiting = useMemo(
     () => tasks.filter((task) => task.status === "review").sort(byPosition),
     [tasks],
@@ -94,12 +127,10 @@ export function BoardList({
       return areaGroups(rest, activeGoal).map((group) => ({
         key: `area:${group.name ?? ""}`,
         head: (
-          <AreaHead
-            area={group.name}
-            count={group.tasks.length}
-            collapsed={!!closed[`area:${group.name ?? ""}`]}
-            onToggle={() => toggle(`area:${group.name ?? ""}`)}
-          />
+          <>
+            <AreaMark area={group.name} size={12} />
+            <span className="truncate">{group.name ?? t("No area")}</span>
+          </>
         ),
         tasks: group.tasks,
       }));
@@ -119,11 +150,7 @@ export function BoardList({
         .map((group) => ({
           key: group.key,
           head: (
-            <GroupHead
-              open={!closed[group.key]}
-              onToggle={() => toggle(group.key)}
-              count={group.tasks.length}
-            >
+            <>
               <Icon name="target" size={12} />
               <span className="truncate">
                 {group.goal?.name ?? t("Tasks without a goal")}
@@ -131,7 +158,7 @@ export function BoardList({
               {group.goal?.version && (
                 <span className="version-tag">{group.goal.version}</span>
               )}
-            </GroupHead>
+            </>
           ),
           tasks: group.tasks,
         }));
@@ -153,11 +180,7 @@ export function BoardList({
         return {
           key: `who:${key}`,
           head: (
-            <GroupHead
-              open={!closed[`who:${key}`]}
-              onToggle={() => toggle(`who:${key}`)}
-              count={own.length}
-            >
+            <>
               <Glyph
                 who={key === "user" ? "user" : "agent"}
                 profileId={profile?.id}
@@ -165,15 +188,18 @@ export function BoardList({
               <span className="truncate">
                 {key === "user" ? t("You") : agentName(profile)}
               </span>
-            </GroupHead>
+            </>
           ),
           tasks: own.sort(byPosition),
         };
       });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tasks, grouping, goals, activeGoal, closed, profiles]);
+  }, [tasks, grouping, goals, activeGoal, profiles]);
   function toggle(key: string) {
-    setClosed((value) => ({ ...value, [key]: !value[key] }));
+    setClosed((value) =>
+      value.includes(key)
+        ? value.filter((entry) => entry !== key)
+        : [...value, key],
+    );
   }
   const row = (task: Task) => (
     <ListRow
@@ -188,7 +214,6 @@ export function BoardList({
   );
   const controls = (
     <div className="work-tools">
-      <span className="work-tools-label">{t("Group by")}</span>
       <Segmented
         label={t("Group by")}
         size="small"
@@ -202,7 +227,7 @@ export function BoardList({
     </div>
   );
   return (
-    <div className="board-list scroll">
+    <div className="board-list scroll" ref={scroll}>
       {controlsHost === undefined
         ? controls
         : controlsHost && createPortal(controls, controlsHost)}
@@ -218,28 +243,56 @@ export function BoardList({
             {waiting.length > 0 && (
               <section className="work-group waiting">
                 <h2 className="work-group-head">
-                  <span className="dot s-review" />
-                  {t("Waiting for you")}
-                  <span className="count">{waiting.length}</span>
+                  <GroupHead
+                    open={!closed.includes("waiting")}
+                    onToggle={() => toggle("waiting")}
+                    count={waiting.length}
+                  >
+                    {t("Waiting for you")}
+                  </GroupHead>
                 </h2>
-                <ul className="rows">
+                <GroupRows collapsed={closed.includes("waiting")}>
                   {waiting.slice(0, previewLimit).map(row)}
-                </ul>
+                </GroupRows>
               </section>
             )}
             {groups.slice(0, previewLimit).map((group) => (
               <section className="work-group" key={group.key}>
-                <h2 className="work-group-head">{group.head}</h2>
-                {!closed[group.key] && (
-                  <ul className="rows">
-                    {group.tasks.slice(0, previewLimit).map(row)}
-                  </ul>
-                )}
+                <h2 className="work-group-head">
+                  <GroupHead
+                    open={!closed.includes(group.key)}
+                    onToggle={() => toggle(group.key)}
+                    count={group.tasks.length}
+                  >
+                    {group.head}
+                  </GroupHead>
+                </h2>
+                <GroupRows collapsed={closed.includes(group.key)}>
+                  {group.tasks.slice(0, previewLimit).map(row)}
+                </GroupRows>
               </section>
             ))}
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+function GroupRows({
+  collapsed,
+  children,
+}: {
+  collapsed: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div
+      className="work-group-content"
+      data-collapsed={collapsed}
+      inert={collapsed}
+    >
+      <ul className="rows">{children}</ul>
     </div>
   );
 }
@@ -262,7 +315,7 @@ function GroupHead({
       aria-expanded={open}
       onClick={onToggle}
     >
-      <Icon name={open ? "chevronDown" : "chevronRight"} size={12} />
+      <Icon name="chevronRight" size={12} />
       {children}
       <span className="count">{count}</span>
     </button>
@@ -273,7 +326,7 @@ function ListHead() {
   return (
     <div className="work-head" aria-hidden="true">
       <span>{t("Task")}</span>
-      <span>{t("Stages")}</span>
+      <span>{t("Current stage")}</span>
       <span>{t("With")}</span>
       <span>{t("In stage for")}</span>
     </div>
@@ -293,25 +346,30 @@ export function StageTrail({
 }) {
   const profile = useAgentProfile(task.agentProfileId);
   const current = taskStage(task, stages);
+  const label = current ? stageName(current) : statusTitle[task.status];
   const at = stages.findIndex((stage) => stage.id === current?.id);
   const color =
     task.assignee === "agent"
       ? (agentColor(profile) ?? "var(--agent)")
       : "var(--accent)";
   return (
-    <span
-      className="stage-trail"
-      style={{ "--who": color } as CSSProperties}
-      role="img"
-      aria-label={current ? stageName(current) : undefined}
-    >
-      {stages.map((stage, index) => (
-        <i
-          key={stage.id}
-          className={index < at ? "past" : index === at ? "now" : "next"}
-          data-tooltip={stageName(stage)}
-        />
-      ))}
+    <span className="work-stage">
+      <span
+        className="stage-trail"
+        style={{ "--who": color } as CSSProperties}
+        aria-hidden="true"
+      >
+        {stages.map((stage, index) => (
+          <i
+            key={stage.id}
+            className={index < at ? "past" : index === at ? "now" : "next"}
+            data-tooltip={stageName(stage)}
+          />
+        ))}
+      </span>
+      <span className="truncate" data-tooltip={label}>
+        {label}
+      </span>
     </span>
   );
 }
@@ -365,10 +423,9 @@ function ListRow({
       className={`work-row ${landed ? "landed" : ""} ${selected ? "selected" : ""}`}
       data-task-id={task.id}
     >
-      <div
+      <button
         className="row-button"
-        role="button"
-        tabIndex={0}
+        type="button"
         aria-haspopup={onMenu ? "menu" : undefined}
         onClick={onOpen}
         onContextMenu={(event) => {
@@ -377,15 +434,11 @@ function ListRow({
         }}
         onKeyDown={(event) => {
           const request = onMenu && menuRequest(event, task);
-          if (request) return onMenu(request);
-          if (event.key === "Enter") {
-            event.preventDefault();
-            onOpen();
-          }
+          if (request) onMenu(request);
         }}
       >
-        <span className="row-title truncate">
-          {task.title}
+        <span className="row-title">
+          <span className="truncate">{task.title}</span>
           {task.repositoryBranch && (
             <span data-tooltip={task.repositoryBranch}>
               <Icon name="branch" size={12} />
@@ -400,7 +453,7 @@ function ListRow({
         <StageTrail task={task} stages={stages} />
         <Holder task={task} />
         <span className="list-cell list-when">{ago(task.updatedAt)}</span>
-      </div>
+      </button>
     </li>
   );
 }

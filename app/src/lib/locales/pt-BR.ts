@@ -1437,6 +1437,7 @@ export const ptBR = {
   "No tasks to show": "Nenhuma tarefa para mostrar",
   With: "Com",
   "In stage for": "Na etapa há",
+  "Current stage": "Etapa atual",
   "Show on the board": "Ver no quadro",
   Next: "Próximos",
   "last update {0}": "última atualização {0}",

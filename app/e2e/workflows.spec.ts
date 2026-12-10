@@ -2197,6 +2197,35 @@ test("concluding from the board and the list, and reopening from the Archive", a
     .getByRole("radio", { name: /^List/ })
     .click();
   const list = page.locator(".board-list");
+  const grouping = page.getByRole("radiogroup", { name: "Group by" });
+  const areaGroup = list.getByRole("button", { name: /^No area/ });
+  await areaGroup.click();
+  await expect(areaGroup).toHaveAttribute("aria-expanded", "false");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.evaluate(() => {
+    const animate = Element.prototype.animate;
+    Element.prototype.animate = function (frames, options) {
+      if (
+        this.matches(".work-group-head, .work-row") &&
+        Array.isArray(frames) &&
+        frames[0]?.translate === "0 8px" &&
+        typeof options === "object"
+      ) {
+        document.documentElement.dataset.boardCascade =
+          (document.documentElement.dataset.boardCascade ?? "") +
+          `${options.duration}/${options.delay};`;
+      }
+      return animate.call(this, frames, options);
+    };
+  });
+  await grouping.getByRole("radio", { name: "Goal", exact: true }).click();
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-board-cascade",
+    "210/0;210/60;",
+  );
+  await grouping.getByRole("radio", { name: "Area", exact: true }).click();
+  await expect(areaGroup).toHaveAttribute("aria-expanded", "false");
+  await areaGroup.click();
   await list.getByRole("button", { name: /Gamma/ }).click();
   await page.getByRole("combobox", { name: "Status", exact: true }).click();
   await page.getByRole("option", { name: "In review", exact: true }).click();
@@ -2205,9 +2234,39 @@ test("concluding from the board and the list, and reopening from the Archive", a
     .last()
     .click();
   await expect.poll(() => status("Gamma")).toBe("review");
+  const waiting = list.locator(".work-group.waiting");
+  const waitingToggle = waiting.getByRole("button", {
+    name: /^Waiting for you/,
+  });
+  const waitingContent = waiting.locator(".work-group-content");
+  const waitingTask = waitingContent.getByRole("button", { name: /Gamma/ });
+  await expect(waitingTask).toContainText("In review");
+  await expect(list.locator(".work-head")).toHaveCSS(
+    "border-bottom-width",
+    "0px",
+  );
+  await waitingToggle.click();
+  await expect(waitingToggle).toHaveAttribute("aria-expanded", "false");
+  await expect(waitingContent).toHaveAttribute("inert", "");
+  await expect(waitingTask).toHaveCount(0);
+  await expect(waitingContent).toHaveCSS("grid-template-rows", "0px");
+  await expect(waitingToggle.locator(".icon").first()).toHaveCSS(
+    "transform",
+    "none",
+  );
+  const boardView = page.getByRole("radiogroup", { name: "Board view" });
+  await grouping.getByRole("radio", { name: "Who", exact: true }).click();
+  await boardView.getByRole("radio", { name: /^Kanban/ }).click();
+  await expect(list).toHaveCount(0);
+  await boardView.getByRole("radio", { name: /^List/ }).click();
   await expect(
-    list.locator(".work-group.waiting").getByText("Gamma", { exact: true }),
-  ).toBeVisible();
+    grouping.getByRole("radio", { name: "Who", exact: true }),
+  ).toBeChecked();
+  await expect(waitingToggle).toHaveAttribute("aria-expanded", "false");
+  await waitingToggle.press("Enter");
+  await expect(waitingToggle).toHaveAttribute("aria-expanded", "true");
+  await expect(waitingTask).toBeVisible();
+  await expect(waitingContent).toHaveCSS("opacity", "1");
 
   // The Archive lists both concluded tasks and reopens one in a stage of the board.
   // dnd-kit swallows a click that lands on the same tick as the drop, so the move is retried.

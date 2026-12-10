@@ -932,6 +932,7 @@ html:is(
 }
 
 .board-header-controls {
+  --board-filter-height: 28px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -947,6 +948,9 @@ html:is(
 .board-header-controls .work-tools {
   margin: 0;
   padding: 0;
+}
+.board-header-controls :is(.filter-pick, .work-tools .segmented) {
+  height: var(--board-filter-height);
 }
 
 /* ───── project head ───── */
