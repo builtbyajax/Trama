@@ -1265,6 +1265,7 @@ html:is(
 .goal-form .sheet-title:focus-visible {
   border-color: transparent;
   box-shadow: none;
+  outline: none;
 }
 .goal-version-chip {
   gap: 6px;
@@ -1317,6 +1318,7 @@ html:is(
   caret-color: var(--ink);
   line-height: 1.6;
   box-shadow: none;
+  outline: none;
 }
 .workspace-target .truncate {
   flex: 1;

@@ -444,6 +444,7 @@ html:active-view-transition-type(
 }
 .sheet .sheet-title:focus-visible {
   box-shadow: inset 0 0 0 1px var(--focus);
+  outline: none;
 }
 
 /* Property chips: each opens its own list. */

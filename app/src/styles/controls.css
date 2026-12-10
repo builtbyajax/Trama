@@ -644,14 +644,50 @@ input:not([type="checkbox"]):where(:enabled):hover,
 textarea:where(:enabled):hover {
   background: var(--field-fill-hover);
 }
-input:not([type="checkbox"]):focus-visible,
-textarea:focus-visible,
-.note-field:has(textarea:focus-visible),
-.select:focus-visible {
+:is(.modal, .sheet:not(.page), .agent-sheet) {
+  --field-focus-surface: var(--bg-sheet);
+}
+:is(input:not([type="checkbox"]), textarea, .note-field, .select):not(
+  :where(
+    .menu-search input,
+    .category-menu input,
+    .goal-version-chip input,
+    .sheet-title,
+    .goal-description textarea,
+    .briefing-editor .blk-input,
+    .note-field textarea,
+    .agent-sheet .agent-name
+  )
+) {
+  --field-focus-gap: 0px;
+  --field-focus-width: 0px;
+  --field-focus-color: transparent;
   outline: none;
+  /* Outline offsets round to whole pixels during a transition. Shadows keep fractional values. */
   box-shadow:
-    inset 0 0 0 1px var(--focus),
-    0 0 0 3px var(--focus-ring);
+    inset 0 0 0 1px var(--edge, transparent),
+    0 0 0 var(--field-focus-gap) var(--field-focus-surface, var(--bg-canvas)),
+    0 0 0 var(--field-focus-width) var(--field-focus-color);
+  transition:
+    background-color 120ms,
+    box-shadow 150ms ease-in-out;
+
+  &:is(
+    input:focus,
+    textarea:focus,
+    .note-field:has(textarea:focus),
+    .select:focus-visible
+  ) {
+    --field-focus-gap: 4px;
+    --field-focus-width: 6px;
+    --field-focus-color: var(--field-focus);
+    transition-timing-function: ease, var(--ease);
+
+    @media (forced-colors: active) {
+      outline: 2px solid Highlight;
+      outline-offset: 4px;
+    }
+  }
 }
 input[aria-invalid="true"] {
   --edge: var(--danger-line);

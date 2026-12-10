@@ -188,6 +188,7 @@
 .category-menu input:focus-visible {
   border: 0;
   box-shadow: none;
+  outline: none;
 }
 .category-menu input:focus-visible {
   border-bottom: 1px solid var(--line-subtle);
