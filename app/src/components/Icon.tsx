@@ -1,5 +1,19 @@
 import type { TaskStatus } from "../lib/types";
 
+/*! @license Lucide Send Horizontal — ISC License
+ * Copyright (c) 2026 Lucide Icons and Contributors
+ * Permission to use, copy, modify, and/or distribute this software for any
+ * purpose with or without fee is hereby granted, provided that the above
+ * copyright notice and this permission notice appear in all copies.
+ * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+ * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+ * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+ * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+ * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+ */
+
 // Small stroke icon set (15 pt, 1.35 stroke).
 const paths = {
   appWindow: "M2.5 3h11v10h-11zM2.5 6h11M5 4.5h.01M7 4.5h.01",
@@ -63,6 +77,8 @@ const paths = {
   arrowRight: "M3 8h9.5M8.5 4l4 4-4 4",
   arrowUpRight: "M4 12l8-8M6 4h6v6",
   arrowUp: "M8 13V3.5M4 7.5l4-4 4 4",
+  // Lucide Send Horizontal uses a 24 × 24 viewBox.
+  send: "M22 12H6 M3.1 5.43a1 1 0 0 1 1.28-1.35l17 7a1 1 0 0 1 0 1.84l-17 7a1 1 0 0 1-1.28-1.35l2.5-5.28a3 3 0 0 0 0-2.58z",
   download: "M8 2v8M4.5 6.5L8 10l3.5-3.5M2.5 10.5V14h11v-3.5",
   arrowDown: "M8 3v9.5M4 8.5l4 4 4-4",
   spinner: "M13.5 8A5.5 5.5 0 1 1 8 2.5",
@@ -152,10 +168,10 @@ export type IconName = keyof typeof paths;
 export function Icon({ name, size = 15 }: { name: IconName; size?: number }) {
   return (
     <svg
-      className={`icon ${name === "more" ? "icon-dots" : ""}`}
+      className={`icon${name === "more" ? " icon-dots" : name === "send" ? " icon-send" : ""}`}
       width={size}
       height={size}
-      viewBox="0 0 16 16"
+      viewBox={name === "send" ? "0 0 24 24" : "0 0 16 16"}
       aria-hidden="true"
     >
       <path d={paths[name]} />

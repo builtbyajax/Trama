@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   ViewTransition,
@@ -159,6 +160,29 @@ export function TaskSheet({
   const [tab, setTab] = useState<(typeof taskTabs)[number][0]>(
     activityEntry ? "history" : "briefing",
   );
+  const tabIndicator = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const indicator = tabIndicator.current;
+    const tabs = indicator?.parentElement;
+    const label = tabs?.querySelector<HTMLElement>(
+      '[aria-selected="true"] .button-label',
+    );
+    if (!indicator || !tabs || !label) return;
+
+    const place = () => {
+      const row = tabs.getBoundingClientRect();
+      const text = label.getBoundingClientRect();
+      indicator.style.width = `${text.width + 4}px`;
+      indicator.style.transform = `translate(${text.left - row.left - 2}px, ${text.bottom - row.top + 3}px)`;
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(tabs);
+    tabs
+      .querySelectorAll(".button-label")
+      .forEach((item) => observer.observe(item));
+    return () => observer.disconnect();
+  }, [tab, page]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const failed = save.state === "error" || save.state === "invalid";
   const profiles = useAgentProfiles();
@@ -252,25 +276,61 @@ export function TaskSheet({
         onKeyDown={keyDown}
       >
         <header className="sheet-head">
-          {page && (
-            <button
-              type="button"
-              className="button small back"
-              onClick={onClose}
-            >
-              <Icon name="chevronLeft" size={13} />
-              <span className="button-label">{backLabel}</span>
-            </button>
-          )}
-          {position && (
-            <span className="sheet-position">
-              {position.index + 1} {t("of")} {position.total}
+          <div className="sheet-leading">
+            {page && (
+              <button
+                type="button"
+                className="button ghost back"
+                onClick={onClose}
+              >
+                <Icon name="chevronLeft" size={13} />
+                <span className="button-label">{backLabel}</span>
+              </button>
+            )}
+            {position && (
+              <span className="sheet-position">
+                {position.index + 1} {t("of")} {position.total}
+              </span>
+            )}
+            <span className={`save-state ${save.state}`} role="status">
+              <span className="save-dot" aria-hidden="true" />
+              <span className="truncate">{saveText[save.state]}</span>
             </span>
-          )}
-          <span className={`save-state ${save.state}`} role="status">
-            <span className="save-dot" aria-hidden="true" />
-            {saveText[save.state]}
-          </span>
+          </div>
+          <div
+            className="sheet-tabs"
+            role="tablist"
+            aria-label={t("Task content")}
+          >
+            <span
+              className="sheet-tab-indicator"
+              ref={tabIndicator}
+              aria-hidden="true"
+            />
+            {taskTabs.map(([key, label], index) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                id={`task-tab-${key}`}
+                aria-selected={tab === key}
+                aria-controls={`task-panel-${key}`}
+                tabIndex={tab === key ? 0 : -1}
+                onClick={() => setTab(key)}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowUp" || event.key === "ArrowDown")
+                    return;
+                  const list = event.currentTarget.parentElement;
+                  radioKeyDown(event, taskTabs.length, index, (next) => {
+                    setTab(taskTabs[next][0]);
+                    list?.querySelectorAll("button")[next]?.focus();
+                  });
+                }}
+              >
+                <span className="button-label">{t(label)}</span>
+              </button>
+            ))}
+          </div>
           <span className="sheet-actions">
             <button
               type="button"
@@ -325,8 +385,8 @@ export function TaskSheet({
             </button>
           </span>
         </header>
-        <div className="sheet-body">
-          <div className="sheet-identity scroll">
+        <div className="sheet-body scroll">
+          <div className="sheet-identity">
             <div className="sheet-main-inner">
               <Field
                 label={t("Heading")}
@@ -495,42 +555,23 @@ export function TaskSheet({
             </div>
           </div>
           <div
-            className="sheet-tabs segmented small"
-            role="tablist"
-            aria-label={t("Task content")}
-          >
-            {taskTabs.map(([key, label], index) => (
-              <button
-                key={key}
-                type="button"
-                role="tab"
-                id={`task-tab-${key}`}
-                aria-selected={tab === key}
-                aria-controls={`task-panel-${key}`}
-                tabIndex={tab === key ? 0 : -1}
-                onClick={() => setTab(key)}
-                onKeyDown={(event) => {
-                  if (event.key === "ArrowUp" || event.key === "ArrowDown")
-                    return;
-                  const list = event.currentTarget.parentElement;
-                  radioKeyDown(event, taskTabs.length, index, (next) => {
-                    setTab(taskTabs[next][0]);
-                    list?.querySelectorAll("button")[next]?.focus();
-                  });
-                }}
-              >
-                <span className="button-label">{t(label)}</span>
-              </button>
-            ))}
-          </div>
-          <div
             id="task-panel-briefing"
-            className="sheet-main scroll"
+            className="sheet-main"
             role="tabpanel"
             aria-labelledby="task-tab-briefing"
             hidden={tab !== "briefing"}
           >
             <div className="sheet-main-inner">
+              <TaskDocuments
+                task={task}
+                project={project}
+                documents={activity.details?.documents ?? []}
+                onChanged={() => {
+                  void activity.reload();
+                  onChanged();
+                }}
+                onOpenNote={onOpenNote}
+              />
               {page ? (
                 <section className="briefing" aria-labelledby="briefing-title">
                   <header className="briefing-head">
@@ -605,16 +646,6 @@ export function TaskSheet({
                   </div>
                 </section>
               )}
-              <TaskDocuments
-                task={task}
-                project={project}
-                documents={activity.details?.documents ?? []}
-                onChanged={() => {
-                  void activity.reload();
-                  onChanged();
-                }}
-                onOpenNote={onOpenNote}
-              />
               <FormError message={activityError} />
             </div>
           </div>

@@ -1,23 +1,19 @@
-/* Activity: notes, the agent's reports and how the task moved, newest first. */
+/* Activity: notes, the agent's reports and how the task moved, oldest first. */
 .activity {
+  --activity-inset: var(--sp-4);
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-}
-.activity-head {
-  flex: none;
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
-  padding: 0 var(--sheet-padding) 6px;
+  padding: 0 var(--activity-inset) 14px;
 }
 .activity-list {
   flex: 1;
   min-height: 0;
   margin: 0;
-  padding: 5px var(--sheet-padding) 18px;
+  padding: 17px 0 12px;
+  margin-inline-end: calc(-1 * var(--activity-inset));
+  padding-inline-end: var(--activity-inset);
   list-style: none;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -86,17 +82,21 @@
   color: var(--ink-3);
 }
 .entry-delete {
-  width: 22px;
-  height: 22px;
-  margin-left: auto;
+  align-self: center;
+  width: var(--sheet-action-size);
+  height: var(--sheet-action-size);
   opacity: 0;
 }
 .entry:hover .entry-delete,
 .entry-delete:focus-visible {
   opacity: 1;
 }
+.entry-delete:focus-visible {
+  color: var(--danger);
+  background: var(--danger-soft);
+}
 .entry-confirm {
-  margin-left: auto;
+  align-self: center;
   display: flex;
   gap: 2px;
 }
@@ -104,6 +104,7 @@
   margin-right: 0;
 }
 .entry-text {
+  min-width: 0;
   font-size: 13.5px;
   line-height: 1.55;
   color: var(--ink);
@@ -145,51 +146,49 @@
 }
 .note-composer {
   flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 8px var(--sheet-padding) 12px;
-}
-.note-entry {
-  display: flex;
-  align-items: center;
-  gap: 6px;
 }
 .note-field {
-  flex: 1;
   display: flex;
-  align-items: center;
+  align-items: flex-end;
+  gap: var(--sp-2);
   min-width: 0;
-  min-height: 34px;
-  padding: 0 12px;
-  border-radius: 999px;
+  padding: 4px 4px 4px 12px;
+  border-radius: 20px;
   background: var(--field-fill);
+  transition:
+    background-color 0.12s,
+    box-shadow 0.12s;
 }
-.note-field:focus-within {
-  box-shadow: 0 0 0 3px var(--focus-ring);
+.note-field:hover {
+  background: var(--field-fill-hover);
 }
-.note-field input {
+.note-field .auto-textarea {
   flex: 1;
   min-width: 0;
   border: 0;
   box-shadow: none;
   outline: none;
   background: transparent;
-  color: var(--ink);
-  font-size: 13.5px;
+  padding: 6px 0;
+  border-radius: 0;
 }
-.note-field input:focus-visible,
+.note-field .note-send {
+  width: var(--h-md);
+  padding: 0;
+}
+.note-send .icon-send {
+  margin: 0;
+  stroke-width: 2;
+}
+.note-field .note-send:disabled {
+  background: var(--control);
+  color: var(--ink-3);
+  opacity: 1;
+}
 .category-menu input:focus-visible {
   border: 0;
   box-shadow: none;
 }
 .category-menu input:focus-visible {
   border-bottom: 1px solid var(--line-subtle);
-}
-.note-field input::placeholder {
-  color: var(--ink-3);
-}
-.note-hint {
-  font-size: 11.5px;
-  color: var(--ink-3);
 }

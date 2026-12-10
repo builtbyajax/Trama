@@ -1,12 +1,14 @@
-import { LoadingMark, SkeletonRows } from "./Loading";
+import { SkeletonRows } from "./Loading";
 import {
   Fragment,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
   type ReactNode,
 } from "react";
+import { attachScrollFade } from "../hooks/scrollFade";
 import {
   ago,
   dateTime,
@@ -18,12 +20,10 @@ import {
 } from "../lib/types";
 import { agentName, useAgentProfiles } from "../lib/agents";
 import { noteName } from "../lib/markdown";
+import { AutoTextarea } from "./AutoTextarea";
 import { Glyph } from "./BoardFilters";
 import { Icon } from "./Icon";
 import { t } from "../lib/i18n";
-import { Segmented } from "./Segmented";
-
-export type ActivityFilter = "all" | "notes" | "agent";
 interface Entry {
   id: string;
   kind: "note" | "agent" | "user" | "system";
@@ -192,7 +192,7 @@ const reference = (e: TaskEvent) =>
         : undefined;
 
 /**
- * Newest first. Events written by one call share a timestamp and read as one entry: the agent's
+ * Oldest first. Events written by one call share a timestamp and read as one entry: the agent's
  * summary, what it changed and the commit or PR it registered.
  */
 export function activityEntries(
@@ -253,14 +253,8 @@ export function activityEntries(
   for (const entry of entries)
     if (entry.kind === "agent" && !entry.text && !entry.changes.length)
       entry.changes.push(t("Logged the delivery"));
-  return entries.sort((a, b) => b.at - a.at);
+  return entries.sort((a, b) => a.at - b.at);
 }
-
-const filters: { value: ActivityFilter; label: string }[] = [
-  { value: "all", label: t("All") },
-  { value: "notes", label: t("Annotations") },
-  { value: "agent", label: t("Agent") },
-];
 
 /**
  * The task's activity: the person's private notes, what the agent reported and how the task
@@ -279,47 +273,40 @@ export function Activity({
   onAddNote: (body: string) => Promise<boolean>;
   onDeleteNote: (id: string) => void;
 }) {
-  const [filter, setFilter] = useState<ActivityFilter>("all");
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<string | null>(null);
   const list = useRef<HTMLOListElement>(null);
+  const scrollToLatest = useRef(false);
   const target = useRef<HTMLLIElement>(null);
   const loaded = details !== null;
+  useLayoutEffect(() => attachScrollFade(list.current), []);
   useEffect(() => {
     target.current?.scrollIntoView({ block: "nearest" });
   }, [loaded, targetEntry]);
+  useLayoutEffect(() => {
+    if (busy || !scrollToLatest.current) return;
+    scrollToLatest.current = false;
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [busy]);
   const profiles = useAgentProfiles();
-  const all = details ? activityEntries(details, profiles) : [];
-  const entries = all.filter(
-    (e) =>
-      filter === "all" ||
-      (filter === "notes" ? e.kind === "note" : e.kind === "agent"),
-  );
+  const entries = details ? activityEntries(details, profiles) : [];
   async function submit(event: FormEvent) {
     event.preventDefault();
     const body = draft.trim();
     if (!body || busy) return;
     setBusy(true);
-    if (await onAddNote(body)) {
-      setDraft("");
-      if (filter === "agent") setFilter("all");
-      list.current?.scrollTo({ top: 0 });
+    try {
+      if (await onAddNote(body)) {
+        setDraft("");
+        scrollToLatest.current = true;
+      }
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }
   return (
     <section className="activity" aria-label={t("Task activity")}>
-      <header className="activity-head">
-        {!details && !error && <LoadingMark label={t("Task activity")} />}
-        <Segmented
-          size="small"
-          label={t("Filter activity")}
-          options={filters}
-          value={filter}
-          onChange={setFilter}
-        />
-      </header>
       <ol
         ref={list}
         className="activity-list scroll"
@@ -334,7 +321,7 @@ export function Activity({
           >
             <span className="entry-node" aria-hidden="true">
               {e.kind === "note" ? (
-                <Icon name="file" size={13} />
+                <Icon name="pencil" size={13} />
               ) : (
                 <Glyph
                   who={e.kind === "agent" ? "agent" : "user"}
@@ -360,38 +347,6 @@ export function Activity({
                   >
                     {ago(e.at)}
                   </time>
-                  {e.noteId &&
-                    (confirm === e.noteId ? (
-                      <span className="entry-confirm">
-                        <button
-                          type="button"
-                          className="link-button danger"
-                          onClick={() => {
-                            setConfirm(null);
-                            onDeleteNote(e.noteId!);
-                          }}
-                        >
-                          <span className="button-label">{t("Delete")}</span>
-                        </button>
-                        <button
-                          type="button"
-                          className="link-button"
-                          onClick={() => setConfirm(null)}
-                        >
-                          <span className="button-label">{t("Keep")}</span>
-                        </button>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="icon-button entry-delete"
-                        aria-label={t("Delete annotation")}
-                        data-tooltip={t("Delete annotation")}
-                        onClick={() => setConfirm(e.noteId!)}
-                      >
-                        <Icon name="trash" size={13} />
-                      </button>
-                    ))}
                 </span>
               )}
               {e.text && <p className="entry-text">{e.text}</p>}
@@ -439,21 +394,48 @@ export function Activity({
                 </>
               )}
             </div>
+            {e.noteId &&
+              (confirm === e.noteId ? (
+                <span className="entry-confirm">
+                  <button
+                    type="button"
+                    className="link-button danger"
+                    onClick={() => {
+                      setConfirm(null);
+                      onDeleteNote(e.noteId!);
+                    }}
+                  >
+                    <span className="button-label">{t("Delete")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => setConfirm(null)}
+                  >
+                    <span className="button-label">{t("Keep")}</span>
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="icon-button danger-hover entry-delete"
+                  aria-label={t("Delete annotation")}
+                  data-tooltip={t("Delete annotation")}
+                  data-tooltip-align="end"
+                  onClick={() => setConfirm(e.noteId!)}
+                >
+                  <Icon name="trash" size={15} />
+                </button>
+              ))}
           </li>
         ))}
         {!details && !error && (
           <li>
-            <SkeletonRows detail />
+            <SkeletonRows label={t("Task activity")} detail />
           </li>
         )}
         {details && entries.length === 0 && (
-          <li className="activity-empty">
-            {filter === "notes"
-              ? t("No annotations yet.")
-              : filter === "agent"
-                ? t("The agent hasn't logged anything here yet.")
-                : t("Nothing here yet.")}
-          </li>
+          <li className="activity-empty">{t("Nothing here yet.")}</li>
         )}
         {error && (
           <li className="form-error" role="alert">
@@ -462,30 +444,26 @@ export function Activity({
         )}
       </ol>
       <form className="note-composer" onSubmit={submit}>
-        <div className="note-entry">
-          <label className="note-field">
-            <input
-              aria-label={t("New annotation")}
-              aria-describedby="note-hint"
-              placeholder={t("Write something just for you…")}
-              value={draft}
-              maxLength={4000}
-              onChange={(event) => setDraft(event.target.value)}
-            />
-          </label>
+        <div className="note-field">
+          <AutoTextarea
+            aria-label={t("New annotation")}
+            placeholder={t("Write something just for you…")}
+            value={draft}
+            maxLength={4000}
+            maxRows={4}
+            submitOnEnter
+            readOnly={busy}
+            onChange={(event) => setDraft(event.target.value)}
+          />
           <button
             type="submit"
-            className="button small"
+            className="button primary note-send"
+            aria-label={t("Send annotation")}
             disabled={busy || !draft.trim()}
           >
-            <span className="button-label">{t("Add annotation")}</span>
+            <Icon name="send" size={16} />
           </button>
         </div>
-        <p id="note-hint" className="note-hint">
-          {t(
-            "Only you see these. The agent doesn't read or change annotations.",
-          )}
-        </p>
       </form>
     </section>
   );

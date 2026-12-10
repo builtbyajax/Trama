@@ -1087,7 +1087,6 @@ export const ptBR = {
   "Discard changes": "Descartar alterações",
   "E.g. Check the import flow": "Ex.: Conferir o fluxo de importação",
   "Edit briefing full screen": "Editar briefing em tela cheia",
-  "Filter activity": "Filtrar atividade",
   "Give the task a title to save your changes.":
     "Dê um título à tarefa para salvar as alterações.",
   "Hand to the agent": "Passar para o agente",
@@ -1105,19 +1104,17 @@ export const ptBR = {
   "Moved to {0}|actor": "Moveu para {0}",
   "New annotation": "Nova anotação",
   "Add annotation": "Adicionar",
+  "Send annotation": "Enviar anotação",
   "Agent message": "Mensagem do agente",
   "Private annotation": "Anotação privada",
   "Task content": "Conteúdo da tarefa",
   "Next task": "Próxima tarefa",
   "Next task  ↓": "Próxima tarefa  ↓",
-  "No annotations yet.": "Nenhuma anotação ainda.",
   "No briefing yet. Click to tell the agent what to do.":
     "Sem briefing ainda. Clique para dizer ao agente o que fazer.",
   "No local branch with that name. Create the branch in Git and it shows up here.":
     "Nenhuma branch local com esse nome. Crie a branch no Git e ela aparece aqui.",
   "Nothing here yet.": "Nada aqui ainda.",
-  "Only you see these. The agent doesn't read or change annotations.":
-    "Só você vê. O agente não lê nem altera as anotações.",
   "only yours": "só sua",
   "Open as full page": "Abrir em página inteira",
   "Open full screen": "Abrir em tela cheia",
@@ -1147,8 +1144,6 @@ export const ptBR = {
   "Task ID copied.": "ID da tarefa copiado.",
   "Task title": "Título da tarefa",
   "Task: {0}": "Tarefa: {0}",
-  "The agent hasn't logged anything here yet.":
-    "O agente ainda não registrou nada aqui.",
   "The agent is on this task": "O agente está nesta tarefa",
   "The task joins the project's queue.": "A tarefa entra na fila do projeto.",
   "The task waits in Backlog until you move it to To do.":

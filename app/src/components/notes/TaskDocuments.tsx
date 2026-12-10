@@ -83,7 +83,7 @@ export function TaskDocuments({
             <button
               ref={trigger}
               type="button"
-              className="link-button muted"
+              className="button ghost"
               aria-haspopup="listbox"
               aria-expanded={picking}
               onClick={() => setPicking((v) => !v)}
@@ -95,11 +95,9 @@ export function TaskDocuments({
         )}
       </header>
       {documents.length === 0 ? (
-        <p className="briefing-empty">
+        <p className="briefing-empty task-docs-empty">
           {root
-            ? t(
-                "No notes. The agent attaches plans and reports through MCP, or you attach a note from the folder here.",
-              )
+            ? t("No notes yet.")
             : t(
                 "Choose the project's notes folder in the Notes tab to attach notes.",
               )}
@@ -163,9 +161,22 @@ export function TaskDocuments({
       <FormError message={error} />
       {viewing && (
         <Modal
-          title={noteName(viewing)}
+          title={viewing}
           className="doc-viewer"
           onClose={() => setViewing(null)}
+          headerActions={
+            <button
+              type="button"
+              className="button ghost"
+              onClick={() => {
+                setViewing(null);
+                onOpenNote(viewing);
+              }}
+            >
+              <Icon name="expand" size={13} />
+              <span className="button-label">{t("Open in Notes")}</span>
+            </button>
+          }
         >
           <Peek
             projectId={task.projectId}
@@ -176,21 +187,6 @@ export function TaskDocuments({
               onOpenNote(path);
             }}
           />
-          <footer className="doc-viewer-foot">
-            <span className="doc-path truncate">{viewing}</span>
-            <button
-              type="button"
-              className="button"
-              onClick={() => {
-                const path = viewing;
-                setViewing(null);
-                onOpenNote(path);
-              }}
-            >
-              <Icon name="expand" size={13} />
-              <span className="button-label">{t("Open in Notes")}</span>
-            </button>
-          </footer>
         </Modal>
       )}
       {picking && (
@@ -288,7 +284,7 @@ function Picker({
   const [active, setActive] = useState(0);
   // The button sits at the sheet's right edge, so the list opens towards the left, inside it.
   const { style, container } = usePopover(true, trigger, popup, onClose, {
-    minWidth: 320,
+    minWidth: 380,
     align: "end",
   });
   const key = searchKey(query);
@@ -321,22 +317,28 @@ function Picker({
   if (!container) return null;
   return createPortal(
     <div ref={overlayRef} className="popover-list doc-picker" style={style}>
-      <input
-        autoFocus
-        role="combobox"
-        aria-label={t("Search notes by name")}
-        aria-expanded
-        aria-controls="doc-picker-list"
-        autoComplete="off"
-        spellCheck={false}
-        placeholder={t("Search notes by name…")}
-        value={query}
-        onChange={(event) => {
-          setQuery(event.target.value);
-          setActive(0);
-        }}
-        onKeyDown={keyDown}
-      />
+      <div className="menu-search">
+        <Icon name="search" size={13} />
+        <input
+          autoFocus
+          role="combobox"
+          aria-label={t("Search notes by name")}
+          aria-expanded
+          aria-controls="doc-picker-list"
+          aria-activedescendant={
+            options[active] ? `doc-picker-option-${active}` : undefined
+          }
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={t("Search notes by name…")}
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setActive(0);
+          }}
+          onKeyDown={keyDown}
+        />
+      </div>
       <div
         id="doc-picker-list"
         role="listbox"
@@ -347,6 +349,7 @@ function Picker({
         {options.map((n, i) => (
           <div
             key={n}
+            id={`doc-picker-option-${i}`}
             role="option"
             aria-selected={i === active}
             data-index={i}

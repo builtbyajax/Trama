@@ -462,8 +462,8 @@ kbd {
   color: var(--ink-3);
 }
 /* Above the field rules further down, which would give it a border and a focus ring. */
-.context-menu .menu-search input,
-.context-menu .menu-search input:is(:hover, :focus-visible) {
+.popover-list .menu-search input,
+.popover-list .menu-search input:is(:hover, :focus-visible) {
   flex: 1;
   min-width: 0;
   height: 30px;
@@ -646,6 +646,7 @@ textarea:where(:enabled):hover {
 }
 input:not([type="checkbox"]):focus-visible,
 textarea:focus-visible,
+.note-field:has(textarea:focus-visible),
 .select:focus-visible {
   outline: none;
   box-shadow:

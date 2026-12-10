@@ -15,8 +15,9 @@
 .briefing.card {
   padding: 12px 16px 14px;
   border-radius: var(--radius-card);
-  background: var(--bg-canvas);
+  background-color: var(--bg-canvas);
   border: 0;
+  transition: background-color 160ms ease;
 }
 .sheet.page .briefing-editor {
   padding: 12px 16px 14px;
@@ -56,17 +57,11 @@
 .link-button.danger {
   color: var(--danger);
 }
-.briefing.card {
-  transition:
-    background 0.12s,
-    border-color 0.12s;
-}
 .briefing.card:hover {
-  background: linear-gradient(var(--hover), var(--hover)), var(--bg-canvas);
-  border-color: var(--line);
+  background-color: color-mix(in srgb, var(--bg-canvas), var(--ink) 6%);
+  transition-delay: 40ms;
 }
 .briefing.card:has(.briefing-hit:focus-visible) {
-  border-color: var(--focus);
   box-shadow: 0 0 0 3px var(--focus-ring);
 }
 /* A sign, not a control: it shows while the pointer or the keyboard is on the card. */
@@ -77,11 +72,21 @@
   height: 24px;
   color: var(--ink-3);
   opacity: 0;
-  transition: opacity 0.12s;
+  transition: opacity 160ms ease;
 }
-.briefing.card:hover .briefing-pencil,
+.briefing.card:hover .briefing-pencil {
+  opacity: 1;
+  transition-delay: 40ms;
+}
 .briefing.card:has(.briefing-hit:focus-visible) .briefing-pencil {
   opacity: 1;
+  transition-delay: 0ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  .briefing.card,
+  .briefing-pencil {
+    transition: none;
+  }
 }
 @media (hover: none) {
   .briefing-pencil {

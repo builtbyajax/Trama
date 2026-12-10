@@ -1,6 +1,6 @@
-/* The task sheet keeps its size while its briefing or history scrolls. */
+/* The close and task navigation controls stay above the scrolling content. */
 .sheet-scrim {
-  position: absolute;
+  position: fixed;
   inset: 0;
   z-index: 20;
   border: 0;
@@ -8,14 +8,19 @@
   background: var(--scrim);
   animation: fade-in 0.16s both;
 }
+/* The window-wide scrim also covers the navigation while the sheet is open. */
+.window:has(.sheet-scrim) :is(.topbar, .sidebar) {
+  z-index: 19;
+}
 .sheet {
-  position: absolute;
+  --sheet-action-size: 28px;
+  position: fixed;
   z-index: 21;
-  top: 12px;
-  height: min(548px, calc(100% - 28px));
+  top: 50%;
+  height: min(680px, calc(100% - 32px));
   left: 50%;
-  width: min(760px, calc(100% - 40px));
-  transform: translateX(-50%);
+  width: min(820px, calc(100% - 40px));
+  transform: translate(-50%, -50%);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -32,10 +37,11 @@
 @keyframes sheet-in {
   from {
     opacity: 0;
-    transform: translate(-50%, -10px);
+    transform: translate(-50%, calc(-50% - 10px));
   }
 }
 .sheet.page {
+  position: absolute;
   inset: 0;
   width: auto;
   height: auto;
@@ -199,12 +205,19 @@ html:active-view-transition-type(task-dismiss)::view-transition-old(
 }
 .sheet-head {
   flex: none;
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 8px;
-  height: 48px;
+  min-height: 48px;
   padding: 0 10px 0 18px;
   font-size: var(--fs-md);
+}
+.sheet-leading {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
 }
 .sheet-head .back {
   margin-right: 6px;
@@ -215,15 +228,15 @@ html:active-view-transition-type(task-dismiss)::view-transition-old(
   white-space: nowrap;
 }
 .sheet-actions {
-  margin-left: auto;
   display: flex;
   align-items: center;
+  justify-self: end;
   gap: 2px;
 }
 /* The base of icon buttons is in controls.css. */
 .sheet-actions .icon-button {
-  width: 28px;
-  height: 28px;
+  width: var(--sheet-action-size);
+  height: var(--sheet-action-size);
 }
 .sheet-actions .icon-button[aria-disabled="true"] {
   opacity: 0.45;
@@ -272,32 +285,109 @@ html:active-view-transition-type(task-dismiss)::view-transition-old(
   min-height: 0;
   display: flex;
   flex-direction: column;
-}
-.sheet-identity {
-  flex: 0 1 auto;
-  max-height: 36%;
-  overflow-y: auto;
-}
-.sheet-tabs {
-  align-self: flex-start;
-  margin: 0 var(--sheet-padding) 6px;
-}
-.sheet-tabs button[aria-selected="true"] {
-  background: var(--control-active);
-  color: var(--ink);
-}
-.sheet-main,
-.sheet-history {
-  flex: 1;
-  min-height: 0;
-}
-.sheet-main {
+  padding-inline: var(--sheet-padding);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.sheet-identity {
+  flex: none;
+}
+.sheet-tabs {
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  justify-content: center;
+  column-gap: var(--sp-4);
+}
+.sheet-tabs button {
+  min-height: var(--h-md);
+  padding: 0 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  transition: color 120ms ease;
+}
+.sheet-tabs .button-label {
+  display: inline-block;
+}
+.sheet-tabs button:hover,
+.sheet-tabs button[aria-selected="true"] {
+  color: var(--ink);
+}
+.sheet-tab-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 2px;
+  background: var(--ink);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-tab-indicator {
+    transition:
+      transform 240ms var(--ease),
+      width 240ms var(--ease);
+  }
+}
+@container sheet (max-width: 560px) {
+  .sheet-head {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "leading actions" "tabs tabs";
+    row-gap: 2px;
+    padding-block-start: 6px;
+  }
+  .sheet-leading {
+    grid-area: leading;
+    flex-wrap: wrap;
+  }
+  .sheet-tabs {
+    grid-area: tabs;
+  }
+  .sheet-actions {
+    grid-area: actions;
+  }
+}
+@container sheet (max-width: 300px) {
+  .sheet-head {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "leading" "actions" "tabs";
+    padding-inline: var(--sp-2);
+  }
+  .sheet-tabs,
+  .sheet-actions {
+    flex-wrap: wrap;
+  }
+  .sheet-tabs {
+    column-gap: var(--sp-2);
+  }
+}
+.sheet-main {
+  flex: 1 0 auto;
+  display: flex;
+}
+.sheet-main > .sheet-main-inner {
+  flex: 1;
+  min-width: 0;
+}
+.sheet-main .briefing.card {
+  flex: 1;
+  min-height: 180px;
+}
 .sheet-history {
+  flex: 1;
+  min-height: 180px;
   display: flex;
   flex-direction: column;
+  margin-block: 10px 16px;
+  border-radius: var(--radius-card);
+  background: var(--bg-canvas);
+}
+.sheet.page .sheet-history {
+  background: var(--bg-sheet);
 }
 .sheet-body [hidden] {
   display: none;
@@ -306,7 +396,7 @@ html:active-view-transition-type(task-dismiss)::view-transition-old(
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 10px var(--sheet-padding) 16px;
+  padding-block: 10px 16px;
 }
 .sheet.page .sheet-body {
   --sheet-padding: max(clamp(22px, 5cqi, 56px), calc((100cqi - 1040px) / 2));
@@ -315,8 +405,6 @@ html:active-view-transition-type(task-dismiss)::view-transition-old(
   gap: 18px;
 }
 .sheet-title {
-  margin: 0 -8px;
-  width: calc(100% + 16px);
   padding: 7px 8px;
   border-color: transparent;
   background: transparent;
@@ -336,6 +424,9 @@ html:active-view-transition-type(task-dismiss)::view-transition-old(
 }
 .sheet-title:focus-visible {
   background: var(--field);
+}
+.sheet .sheet-title:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--focus);
 }
 
 /* Property chips: each opens its own list. */
