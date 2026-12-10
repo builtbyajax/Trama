@@ -74,7 +74,10 @@ export function SearchPanel({
     if (!frame || !results) return;
 
     const measure = () => {
-      frame.style.blockSize = `${results.offsetHeight}px`;
+      frame.style.setProperty(
+        "--search-content-height",
+        `${results.offsetHeight}px`,
+      );
     };
     measure();
     const stopFade = attachScrollFade(results);
@@ -197,6 +200,7 @@ export function SearchPanel({
         >
           <SkeletonRows
             label={skeletonVisible ? t("Searching…") : undefined}
+            count={7}
             detail
             className="search-loading"
           />
@@ -236,8 +240,9 @@ export function SearchPanel({
               </div>
             )}
             {data && results.length === 0 && (
-              <div className="search-feedback" role="status">
+              <div className="search-feedback search-no-results" role="status">
                 <p className="search-feedback-title">{t("No results")}</p>
+                <p>{t("Try a shorter name or search for another word.")}</p>
                 {partialNotice && <p>{partialNotice}</p>}
               </div>
             )}

@@ -1000,6 +1000,8 @@ export const ptBR = {
   "Search projects, goals, tasks, notes…":
     "Buscar projetos, objetivos, tarefas, notas…",
   "No results": "Nenhum resultado",
+  "Try a shorter name or search for another word.":
+    "Tente um nome mais curto ou pesquise por outra palavra.",
   "Some notes folders were left out of the search.":
     "Algumas pastas de notas ficaram fora da busca.",
   "Couldn't complete the search": "Não foi possível concluir a busca",

@@ -640,8 +640,8 @@ textarea {
   resize: none;
   overflow-y: auto;
 }
-input:not([type="checkbox"]):hover,
-textarea:hover {
+input:not([type="checkbox"]):where(:enabled):hover,
+textarea:where(:enabled):hover {
   background: var(--field-fill-hover);
 }
 input:not([type="checkbox"]):focus-visible,
