@@ -179,7 +179,7 @@ export function ConnectionNotice({
           <div
             ref={popup}
             id={id}
-            className="connection-notice"
+            className={`connection-notice${anchor.current?.closest(".topbar") ? " topbar-popover" : ""}`}
             data-tone={tone}
             data-state={open ? "open" : "closed"}
             data-transition={phase}

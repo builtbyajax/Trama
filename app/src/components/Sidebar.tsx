@@ -535,6 +535,7 @@ export function Sidebar({
             <ContextMenu
               x={menu.x}
               y={menu.y}
+              className="sidebar-popover"
               label={t("Actions for {0}", [menu.project.name])}
               items={[
                 {

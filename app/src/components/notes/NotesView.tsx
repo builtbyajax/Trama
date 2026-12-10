@@ -612,6 +612,9 @@ export function NotesView({
         <ContextMenu
           x={menu.x}
           y={menu.y}
+          className={
+            menu.trigger.closest(".sidebar") ? "sidebar-popover" : undefined
+          }
           label={menu.label}
           items={menu.items}
           onClose={(restoreFocus) => {

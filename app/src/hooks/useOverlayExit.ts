@@ -15,7 +15,9 @@ function exitOverlay(source: HTMLElement) {
   if (!rect.width || !rect.height) return;
   const modal = source instanceof HTMLDialogElement;
   if (modal && !source.open) return;
-  const opacity = getComputedStyle(source).opacity;
+  const sourceStyle = getComputedStyle(source);
+  const { opacity, zIndex } = sourceStyle;
+  const inDialog = Boolean(source.closest("dialog[open]"));
   const copy = source.cloneNode(true) as HTMLElement;
   const originalNodes = [source, ...source.querySelectorAll<HTMLElement>("*")];
   const copiedNodes = [copy, ...copy.querySelectorAll<HTMLElement>("*")];
@@ -77,8 +79,8 @@ function exitOverlay(source: HTMLElement) {
     node.removeAttribute("autofocus");
   }
   Object.assign(copy.style, {
-    display: getComputedStyle(source).display,
-    flexDirection: getComputedStyle(source).flexDirection,
+    display: sourceStyle.display,
+    flexDirection: sourceStyle.flexDirection,
     position: "fixed",
     left: `${rect.left}px`,
     top: `${rect.top}px`,
@@ -96,7 +98,9 @@ function exitOverlay(source: HTMLElement) {
   ghost.className = "overlay-exit";
   ghost.inert = true;
   ghost.setAttribute("aria-hidden", "true");
-  ghost.setAttribute("popover", "manual");
+  // Ordinary menus must fade in their own layer, including behind a sliding sidebar.
+  if (inDialog) ghost.setAttribute("popover", "manual");
+  else ghost.style.zIndex = zIndex || "auto";
   if (modal)
     ghost.style.background = getComputedStyle(
       source,
@@ -116,7 +120,7 @@ function exitOverlay(source: HTMLElement) {
     };
     leaving.add(item);
     document.body.append(ghost);
-    ghost.showPopover?.();
+    if (inDialog) ghost.showPopover?.();
     for (const position of scrollPositions) {
       position.node.scrollTop = position.top;
       position.node.scrollLeft = position.left;

@@ -312,6 +312,7 @@ function GoalCrumb({
           x={menu.x}
           y={menu.y}
           anchor={anchor}
+          className="topbar-popover"
           label={t("Goal")}
           search={goal.search}
           items={goal.items}
@@ -412,7 +413,7 @@ export function MoreMenu({
             ref={overlayRef}
             role="menu"
             aria-label={label}
-            className="popover-list menu-list"
+            className={`popover-list menu-list${trigger.current?.closest(".topbar") ? " topbar-popover" : ""}`}
             style={style}
             onMouseDown={(event) => event.preventDefault()}
           >

@@ -10,7 +10,12 @@ function Example({ open }: { open: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   const exitRef = useOverlayExit(ref);
   return open ? (
-    <div ref={exitRef} className="test-menu" id="live-menu">
+    <div
+      ref={exitRef}
+      className="test-menu"
+      id="live-menu"
+      style={{ zIndex: 200 }}
+    >
       <button autoFocus>Action</button>
     </div>
   ) : null;
@@ -58,6 +63,8 @@ it("unmounts immediately and removes its inert visual copy after the exit", asyn
   expect(document.getElementById("live-menu")).toBeNull();
   const ghost = document.querySelector<HTMLElement>(".overlay-exit")!;
   expect(ghost.inert).toBe(true);
+  expect(ghost.hasAttribute("popover")).toBe(false);
+  expect(ghost.style.zIndex).toBe("200");
   expect(ghost.getAttribute("aria-hidden")).toBe("true");
   expect(ghost.querySelector("[autofocus], [id]")).toBeNull();
   finish();

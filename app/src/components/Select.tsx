@@ -236,7 +236,7 @@ export function Select<T extends string>({
         createPortal(
           <div
             ref={overlayRef}
-            className={`popover-list${searching ? " category-menu" : ""}`}
+            className={`popover-list${searching ? " category-menu" : ""}${trigger.current?.closest(".sidebar") ? " sidebar-popover" : ""}${trigger.current?.closest(".topbar") ? " topbar-popover" : ""}`}
             style={style}
           >
             {searching && (

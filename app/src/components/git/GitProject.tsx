@@ -540,6 +540,9 @@ export function GitProject({
         <ContextMenu
           x={menu.x}
           y={menu.y}
+          className={
+            menu.trigger.closest(".sidebar") ? "sidebar-popover" : undefined
+          }
           label={t("Actions for {0}", [menu.commit.subject])}
           items={commitMenuItems(menu.commit)}
           onClose={(restoreFocus) => {

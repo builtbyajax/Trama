@@ -165,7 +165,7 @@ export function WorkspaceButton({
           width={menu.width}
           label={t("Workspaces")}
           heading={t("Workspaces")}
-          className="workspace-menu"
+          className="workspace-menu sidebar-popover"
           anchor={button}
           items={items}
           onClose={(restoreFocus) => {

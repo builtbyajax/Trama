@@ -445,7 +445,7 @@ export function App() {
       const target = event.target;
       if (
         target instanceof Element &&
-        target.closest(".sidebar, .sidebar-button")
+        target.closest(".sidebar, .sidebar-button, .sidebar-popover")
       ) {
         keepOpen();
         return;

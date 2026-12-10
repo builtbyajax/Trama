@@ -132,10 +132,13 @@ export function Tooltips() {
   if (!tip) return null;
   const [label, key] = tip.text.split(/ {2,}/);
   const host = tip.anchor.closest("dialog") ?? document.body;
+  const shellControl = tip.anchor.closest(
+    ".topbar, .sidebar, .topbar-popover, .sidebar-popover",
+  );
   return createPortal(
     <div
       ref={box}
-      className={`tooltip ${wraps ? "wraps" : ""}`}
+      className={`tooltip${wraps ? " wraps" : ""}${shellControl ? " shell-tooltip" : ""}`}
       style={style}
       aria-hidden="true"
     >
