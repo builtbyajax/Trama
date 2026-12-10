@@ -1356,17 +1356,19 @@ test("project and vault tabs slide and Alt-drag follows project tabs and sidebar
   const supported = await root.evaluate(() =>
     CSS.supports("selector(:active-view-transition-type(tab-slide-forward))"),
   );
+  const waitForTransition = () =>
+    expect
+      .poll(() =>
+        root.evaluate((html) => html.matches(":active-view-transition")),
+      )
+      .toBe(false);
   const expectSlide = async (direction: string) => {
     if (!supported) return;
     await expect(root).toHaveAttribute("data-tab-entry", direction);
     await expect(root).toHaveAttribute("data-tab-exit", direction);
     await expect(root).toHaveAttribute("data-tab-entry-geometry", "true");
     await expect(root).toHaveAttribute("data-tab-exit-geometry", "true");
-    await expect
-      .poll(() =>
-        root.evaluate((html) => html.matches(":active-view-transition")),
-      )
-      .toBe(false);
+    await waitForTransition();
     await root.evaluate((html) => {
       delete html.dataset.tabEntry;
       delete html.dataset.tabExit;
@@ -1379,6 +1381,8 @@ test("project and vault tabs slide and Alt-drag follows project tabs and sidebar
       .getByLabel("Project view", { exact: true })
       .getByRole("radio", { name, exact: true });
   await expect(tab("Home")).toHaveAttribute("aria-checked", "true");
+  // Raw mouse events can hit the outgoing page while WebKit is still transitioning.
+  if (supported) await waitForTransition();
   const bounds = await page.locator(".project-page").boundingBox();
   expect(bounds).not.toBeNull();
   const { x, y, width, height } = bounds!;
@@ -1396,6 +1400,7 @@ test("project and vault tabs slide and Alt-drag follows project tabs and sidebar
     name: "Tasks without a goal",
     exact: true,
   });
+  await taskPreview.click({ trial: true });
   const previewBounds = (await taskPreview.boundingBox())!;
   const previewX = previewBounds.x + previewBounds.width - 20;
   const previewY = previewBounds.y + previewBounds.height / 2;
