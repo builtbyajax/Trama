@@ -306,6 +306,7 @@ export interface DiffHunk {
 export interface FileDiff {
   path: string;
   oldPath: string | null;
+  oldBlob?: string;
   change: string;
   isBinary: boolean;
   hunks: DiffHunk[];

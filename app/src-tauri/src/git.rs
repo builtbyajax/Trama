@@ -345,6 +345,7 @@ pub fn commit_details(path: &Path, hash: &str) -> Result<CommitDetails> {
             "--no-textconv",
             "--no-color",
             "--find-renames",
+            "--full-index",
             "--unified=3",
             "--diff-merges=first-parent",
             hash,
@@ -370,6 +371,7 @@ pub fn range_diff(path: &Path, base: &str, head: &str) -> Result<Vec<FileDiff>> 
             "--no-textconv",
             "--no-color",
             "--find-renames",
+            "--full-index",
             "--unified=3",
             base,
             head,
@@ -392,6 +394,7 @@ pub fn working_diff(path: &Path) -> Result<Vec<FileDiff>> {
                 "--no-textconv",
                 "--no-color",
                 "--find-renames",
+                "--full-index",
                 "--unified=3",
                 "--",
             ],
@@ -427,6 +430,24 @@ pub fn working_diff(path: &Path) -> Result<Vec<FileDiff>> {
             .unwrap_or(usize::MAX)
     });
     Ok(files)
+}
+
+/// Read the requested lines from the exact preimage recorded in the patch.
+pub fn diff_context(path: &Path, blob: &str, start: usize, count: usize) -> Result<Vec<String>> {
+    if !valid_hash(blob) || start == 0 || count == 0 {
+        return Err("Invalid diff context.".into());
+    }
+    let content = run_git(path, &["cat-file", "blob", blob])?;
+    let lines: Vec<_> = content
+        .split_terminator('\n')
+        .skip(start - 1)
+        .take(count)
+        .map(String::from)
+        .collect();
+    if lines.len() != count {
+        return Err("The requested lines aren't available in this file.".into());
+    }
+    Ok(lines)
 }
 fn nonempty(s: &str) -> Option<String> {
     if s.is_empty() {

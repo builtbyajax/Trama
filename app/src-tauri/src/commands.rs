@@ -314,6 +314,20 @@ pub fn execute(command: &str, args: Value) -> store::Result<Value> {
         "git_snapshot" => encoded(git::history(&path()?, 100)),
         "git_commit_details" => encoded(git::commit_details(&path()?, text(&args, "commitId")?)),
         "git_working_diff" => encoded(git::working_diff(&path()?)),
+        "git_diff_context" => {
+            let line_number = |key: &str| {
+                args[key]
+                    .as_u64()
+                    .and_then(|number| usize::try_from(number).ok())
+                    .ok_or_else(|| "Invalid diff context.".to_string())
+            };
+            encoded(git::diff_context(
+                &path()?,
+                text(&args, "blob")?,
+                line_number("start")?,
+                line_number("count")?,
+            ))
+        }
         "git_range_diff" => encoded(git::range_diff(
             &path()?,
             text(&args, "base")?,

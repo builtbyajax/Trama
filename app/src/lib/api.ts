@@ -162,6 +162,12 @@ export const gitCommitDetails = (projectId: string, commitId: string) =>
   call<CommitDetails>("git_commit_details", { projectId, commitId });
 export const gitWorkingDiff = (projectId: string) =>
   call<FileDiff[]>("git_working_diff", { projectId });
+export const gitDiffContext = (
+  projectId: string,
+  blob: string,
+  start: number,
+  count: number,
+) => call<string[]>("git_diff_context", { projectId, blob, start, count });
 /** What the commits after `base` up to `head` changed together. */
 export const gitRangeDiff = (projectId: string, base: string, head: string) =>
   call<FileDiff[]>("git_range_diff", { projectId, base, head });
