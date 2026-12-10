@@ -1280,6 +1280,8 @@ export const ptBR = {
   "Nothing in the Archive yet": "Nada no Arquivo ainda",
   "Tasks you conclude leave the board and land here.":
     "As tarefas que você conclui saem do quadro e ficam aqui.",
+  "Completed tasks and goals appear here.":
+    "Tarefas e objetivos concluídos aparecem aqui.",
   "Search the Archive": "Buscar no Arquivo",
   "Reopen in…": "Reabrir em…",
   "Reopen in stage": "Reabrir na etapa",
@@ -1290,6 +1292,8 @@ export const ptBR = {
   Month: "Mês",
   "No archived tasks in this project.":
     "Nenhuma tarefa deste projeto no Arquivo.",
+  "No archived tasks or goals in this project.":
+    "Nenhuma tarefa ou objetivo deste projeto no Arquivo.",
   "Done today": "Concluída hoje",
   "Done yesterday": "Concluída ontem",
   "Done on {0}": "Concluída em {0}",

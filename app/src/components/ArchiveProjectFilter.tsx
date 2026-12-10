@@ -67,7 +67,7 @@ export function ArchiveProjectFilter({
         type="button"
         aria-pressed={value === id}
         className={`chip-button${value === id ? " on" : ""}`}
-        title={project?.name}
+        data-tooltip={project?.name}
         onClick={() => onChange(id)}
       >
         {project && <ProjectMark project={project} plain />}

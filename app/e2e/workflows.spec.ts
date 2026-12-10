@@ -2209,9 +2209,7 @@ test("concluding from the board and the list, and reopening from the Archive", a
   });
   await archiveSearch.fill("task that does not exist");
   const archiveEmpty = page.locator(".results-empty");
-  await expect(archiveEmpty.getByRole("status")).toContainText(
-    "No tasks found",
-  );
+  await expect(archiveEmpty.getByRole("status")).toContainText("No results");
   await archiveEmpty.getByRole("button", { name: "Clear search" }).click();
   await expect(archiveSearch).toBeFocused();
   await expect(archiveSearch).toHaveValue("");

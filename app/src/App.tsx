@@ -1847,6 +1847,7 @@ export function App() {
                       menuId={taskMenu?.task.id}
                       onMenu={setTaskMenu}
                       onOpen={openTask}
+                      onOpenProject={(id) => navigate({ kind: "project", id })}
                       onOpenGoal={(goal) =>
                         openGoalBoard(goal.projectId, goal.id)
                       }
