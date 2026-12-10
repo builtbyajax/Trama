@@ -233,15 +233,15 @@
   min-width: 0;
   container-type: inline-size;
 }
-.dashboard-calendar > .dashboard-tile.skeleton-icon {
-  width: min(100%, var(--dashboard-tile-size));
-  height: auto;
-  border-radius: var(--radius-control);
-  background: var(--tile);
-}
 button.dashboard-tile .rolling-count {
   font-size: min(1em, calc((100cqi - 3px) * 1.45 / var(--tile-digits)));
   letter-spacing: 0;
+}
+.dashboard-tile .rolling-track[data-centered] {
+  min-inline-size: min(calc(var(--roll-digits) * 1ch), 100cqi);
+}
+.dashboard-tile .rolling-track[data-centered]::before {
+  font-size: min(1em, calc((100cqi - 3px) * 1.45 / var(--roll-digits)));
 }
 .dashboard-tile[data-level="1"] {
   --tile: color-mix(in srgb, var(--success) 24%, var(--card));
@@ -269,10 +269,10 @@ button.dashboard-tile[aria-current="date"]::after {
   border-radius: 50%;
   background: currentColor;
 }
-.dashboard-tile[aria-pressed="true"]:not([aria-current]) {
-  box-shadow: inset 0 0 0 2px var(--accent);
+.dashboard-tile[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 2px var(--ink);
 }
-button.dashboard-tile:hover {
+button.dashboard-tile:hover:not(:disabled) {
   filter: brightness(1.19);
 }
 .dashboard-calendar-key {
@@ -570,8 +570,7 @@ button.dashboard-tile:hover {
   grid-template-columns: minmax(125px, 1.25fr) minmax(36px, 1fr) auto;
   padding-block: 2px;
 }
-.dashboard-project-name,
-.dashboard-legend span {
+.dashboard-project-name {
   display: flex;
   align-items: center;
   min-width: 0;
@@ -597,7 +596,12 @@ button.dashboard-tile:hover {
   border-radius: 3px;
   background: var(--control);
 }
-.dashboard-strip > span {
+.dashboard-strip-fill {
+  position: absolute;
+  inset: 0;
+  clip-path: inset(0);
+}
+.dashboard-strip-fill > span {
   position: absolute;
   inset: 0;
   clip-path: inset(
@@ -612,20 +616,12 @@ button.dashboard-tile:hover {
   border: 0;
   background: transparent;
 }
-.dashboard-strip > span:has(button:is(:hover, :focus-visible)) {
+.dashboard-strip-fill > span:has(button:is(:hover, :focus-visible)) {
   filter: brightness(1.35);
 }
 .dashboard-strip:has(button:focus-visible) {
   outline: 2px solid var(--focus);
   outline-offset: 3px;
-}
-.dashboard-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--sp-1) var(--sp-3);
-  padding: var(--sp-2) var(--sp-2) 0;
-  color: var(--ink-3);
-  font-size: var(--fs-xs);
 }
 .dashboard-goal {
   grid-template-columns: minmax(0, 1fr) minmax(55px, 94px);
@@ -668,30 +664,64 @@ button.dashboard-tile:hover {
 
 @media (prefers-reduced-motion: no-preference) {
   .overview-dashboard {
-    --dashboard-motion: 300ms var(--ease);
+    --dashboard-motion-duration: 580ms;
+    --dashboard-motion: var(--dashboard-motion-duration)
+      cubic-bezier(0.35, 0.25, 0.45, 1);
+    --dashboard-motion-lead: 48ms;
+    --dashboard-motion-step: 56ms;
+  }
+  .dashboard-work {
+    --dashboard-motion-offset: var(--dashboard-block-stagger);
+  }
+  .dashboard-agent {
+    --dashboard-motion-offset: calc(2 * var(--dashboard-block-stagger));
+  }
+  .overview-dashboard .rolling-track,
+  button.dashboard-tile,
+  .dashboard-meter i::after,
+  .dashboard-strip-fill,
+  .dashboard-progress i {
+    --dashboard-motion-delay: calc(
+      var(--dashboard-motion-lead) + var(--dashboard-motion-offset, 0ms) +
+        var(--dashboard-motion-step) * var(--dashboard-motion-order, 0)
+    );
+  }
+  .overview-dashboard .rolling-track {
+    --roll-duration: var(--dashboard-motion-duration);
+    animation: rolling-count var(--dashboard-motion)
+      var(--dashboard-motion-delay) backwards;
   }
   button.dashboard-tile {
     transition:
-      background-color var(--dashboard-motion),
-      color var(--dashboard-motion),
+      background-color var(--dashboard-motion) var(--dashboard-motion-delay),
+      color var(--dashboard-motion) var(--dashboard-motion-delay),
       filter 120ms ease-out;
   }
+  button.dashboard-tile > .rolling-count {
+    transition: opacity 130ms ease-out var(--calendar-entry-delay, 0ms);
+  }
   .dashboard-meter i::after,
-  .dashboard-strip > span,
+  .dashboard-strip-fill,
   .dashboard-progress i {
-    transition: clip-path var(--dashboard-motion);
+    transition: clip-path var(--dashboard-motion) var(--dashboard-motion-delay);
+  }
+  .dashboard-meter i::after {
+    transition-delay: calc(
+      var(--dashboard-motion-delay) + var(--segment-fill-delay)
+    );
   }
   @starting-style {
     button.dashboard-tile {
       background-color: var(--control);
       color: var(--ink-3);
     }
+    button.dashboard-tile > .rolling-count {
+      opacity: 0;
+    }
     .dashboard-meter i.active::after {
       clip-path: inset(0 100% 0 0);
     }
-    .dashboard-strip > span {
-      clip-path: inset(0 calc(100% - var(--start)) 0 var(--start) round 3px);
-    }
+    .dashboard-strip-fill,
     .dashboard-progress i {
       clip-path: inset(0 100% 0 0 round 3px);
     }

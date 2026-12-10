@@ -1,122 +1,87 @@
 // @vitest-environment jsdom
 import { cleanup, render } from "@testing-library/react";
 import { StrictMode } from "react";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { RollingCount } from "./RollingCount";
+
 const motion = vi.hoisted(() => ({ reduced: false }));
 vi.mock("../hooks/useReducedMotion", () => ({
   useReducedMotion: () => motion.reduced,
 }));
-const originalAnimate = Element.prototype.animate;
-const animations: { cancel: ReturnType<typeof vi.fn> }[] = [];
-const animate = vi.fn(
-  (_frames: Keyframe[], _options: KeyframeAnimationOptions) => {
-    const animation = {
-      cancel: vi.fn(),
-      finished: new Promise<void>(() => {}),
-    };
-    animations.push(animation);
-    return animation;
-  },
-);
-beforeEach(() => {
-  motion.reduced = false;
-  animations.length = 0;
-  animate.mockClear();
-  Element.prototype.animate =
-    animate as unknown as typeof Element.prototype.animate;
-});
+
 afterEach(() => {
   cleanup();
-  Element.prototype.animate = originalAnimate;
+  motion.reduced = false;
 });
 
-it("rolls up when increasing and down when decreasing, cleaning interrupted frames", () => {
-  const view = render(<RollingCount value={12} />);
-  expect(animate).not.toHaveBeenCalled();
-  view.rerender(<RollingCount value={13} />);
-  expect(animate.mock.calls[0][0]).toEqual([
-    { transform: "translateY(100%)", opacity: 0 },
-    { transform: "translateY(0)", opacity: 1 },
-  ]);
-  expect(
-    view.container.querySelector(".rolling-count-outgoing")?.textContent,
-  ).toBe("2");
-  view.rerender(<RollingCount value={12} />);
-  expect(animations[0].cancel).toHaveBeenCalledOnce();
-  expect(animate.mock.calls[2][0]).toEqual([
-    { transform: "translateY(-100%)", opacity: 0 },
-    { transform: "translateY(0)", opacity: 1 },
-  ]);
-  expect(
-    view.container.querySelectorAll(".rolling-count-outgoing"),
-  ).toHaveLength(1);
-  view.unmount();
-  expect(animations[2].cancel).toHaveBeenCalledOnce();
-});
-it("updates without motion when reduced motion is enabled", () => {
-  motion.reduced = true;
+it("shows just one intermediate digit when the value makes a big jump", () => {
   const view = render(<RollingCount value={1} />);
-  view.rerender(<RollingCount value={2} />);
-  expect(view.container.textContent).toBe("2");
-  expect(animate).not.toHaveBeenCalled();
+  view.rerender(<RollingCount value={9} />);
+  const up = view.container.querySelector(".rolling-track")!;
+  expect(up.getAttribute("data-from")).toBe("1");
+  expect(up.getAttribute("data-through")).toBe("5");
+  expect(up.textContent).toBe("9");
+  expect(up.hasAttribute("data-down")).toBe(false);
+
+  view.rerender(<RollingCount value={1} />);
+  const down = view.container.querySelector(".rolling-track")!;
+  expect(down.getAttribute("data-from")).toBe("9");
+  expect(down.getAttribute("data-through")).toBe("5");
+  expect(down.hasAttribute("data-down")).toBe(true);
+  expect(down.textContent).toBe("1");
 });
 
-it.each([5, 10, 30])(
-  "rolls once from the preceding value on entry to %i",
-  (value) => {
-    const view = render(
-      <StrictMode>
-        <RollingCount value={value} animateOnMount />
-      </StrictMode>,
-    );
-    const reels = view.container.querySelectorAll(".rolling-count-entry");
-    expect(reels).toHaveLength(1);
-    expect([...reels[0].children].map((digit) => digit.textContent)).toEqual([
-      String(value - 1),
-      String(value),
-    ]);
-    expect(animate).not.toHaveBeenCalled();
-    view.rerender(
-      <StrictMode>
-        <RollingCount value={value + 1} animateOnMount />
-      </StrictMode>,
-    );
-    expect(view.container.querySelector(".rolling-count-entry")).toBeNull();
-    view.rerender(
-      <StrictMode>
-        <RollingCount value={value} animateOnMount />
-      </StrictMode>,
-    );
-    expect(view.container.querySelector(".rolling-count-entry")).toBeNull();
-  },
-);
+it("starts the entrance with a single CSS animation and keeps the real value in the DOM", () => {
+  const count = (value: number) => (
+    <StrictMode>
+      <RollingCount value={value} animateOnMount mountDelay={24} />
+    </StrictMode>
+  );
+  const view = render(count(306));
+  const track = view.container.querySelector<HTMLElement>(".rolling-track")!;
+  expect(track.textContent).toBe("306");
+  expect(track.hasAttribute("data-entry")).toBe(true);
+  expect(track.style.getPropertyValue("--roll-delay")).toBe("24ms");
 
-it("keeps zero still on entry", () => {
-  render(<RollingCount value={0} animateOnMount />);
-  expect(animate).not.toHaveBeenCalled();
+  view.rerender(count(307));
+  expect(view.container.querySelector("[data-entry]")).toBeNull();
+  expect(view.container.querySelector(".rolling-track")?.textContent).toBe("7");
+  expect(view.container.textContent).toBe("307");
 });
 
-it("matches decimal places when the count gains or loses a digit", () => {
-  const view = render(<RollingCount value={99} />);
-  view.rerender(<RollingCount value={100} />);
-  expect(animate).toHaveBeenCalledTimes(6);
+it("renders zero statically then rolls it when the count updates", () => {
+  const view = render(<RollingCount value={0} animateOnMount />);
+  expect(view.container.textContent).toBe("0");
+  expect(view.container.querySelector(".rolling-track")).toBeNull();
+  view.rerender(<RollingCount value={3} animateOnMount />);
   expect(
-    [...view.container.querySelectorAll(".rolling-count-outgoing")].map(
-      (n) => n.textContent,
-    ),
-  ).toEqual(["", "9", "9"]);
-  view.rerender(<RollingCount value={99} />);
-  expect(view.container.querySelectorAll(".rolling-digit")).toHaveLength(2);
-  expect(
-    [...view.container.querySelectorAll(".rolling-count-outgoing")].map(
-      (n) => n.textContent,
-    ),
-  ).toEqual(["0", "0"]);
+    view.container.querySelector(".rolling-track")?.getAttribute("data-from"),
+  ).toBe("0");
+  expect(view.container.querySelector("[data-entry]")).toBeNull();
 });
-it("keeps unchanged digits still during a carry", () => {
-  const view = render(<RollingCount value={109} />);
-  view.rerender(<RollingCount value={110} />);
-  expect(animate).toHaveBeenCalledTimes(4);
-  expect(view.container.querySelector(".rolling-digit")?.textContent).toBe("1");
+
+it("keeps whole values centered when a calendar count gains or loses a digit", () => {
+  const view = render(<RollingCount value={110} animateOnMount centered />);
+  const track = () =>
+    view.container.querySelector<HTMLElement>(".rolling-track[data-centered]")!;
+
+  expect(track().getAttribute("data-from")).toBe("98");
+  expect(track().style.getPropertyValue("--roll-digits")).toBe("3");
+  view.rerender(<RollingCount value={98} animateOnMount centered />);
+  expect(track().getAttribute("data-from")).toBe("110");
+  expect(track().textContent).toBe("98");
+  expect(track().style.getPropertyValue("--roll-digits")).toBe("3");
+  expect(track().hasAttribute("data-down")).toBe(true);
+  view.rerender(<RollingCount value={110} animateOnMount centered />);
+  expect(track().getAttribute("data-from")).toBe("98");
+  expect(track().textContent).toBe("110");
+  expect(track().hasAttribute("data-down")).toBe(false);
+});
+
+it("shows the exact value when motion is reduced", () => {
+  motion.reduced = true;
+  const view = render(<RollingCount value={9} animateOnMount />);
+  view.rerender(<RollingCount value={1} animateOnMount />);
+  expect(view.container.textContent).toBe("1");
+  expect(view.container.querySelector(".rolling-track")).toBeNull();
 });

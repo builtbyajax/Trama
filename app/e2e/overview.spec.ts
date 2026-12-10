@@ -87,23 +87,37 @@ test("overview shows real workspace activity and filters projects and periods", 
   await page.addInitScript(() => {
     const animate = Element.prototype.animate;
     Element.prototype.animate = function (frames, options) {
-      const transform = Array.isArray(frames)
-        ? frames[0]?.transform
-        : undefined;
-      if (this.closest(".dashboard-tile")) {
-        const root = document.documentElement;
-        if (transform === "translateY(100%)") root.dataset.tileRoll = "up";
-        if (transform === "translateY(-100%)") root.dataset.tileRoll = "down";
+      if (
+        this.matches(".overview-dashboard > *") &&
+        Array.isArray(frames) &&
+        typeof options === "object"
+      ) {
+        const data = document.documentElement.dataset;
+        data.overviewReveal =
+          (data.overviewReveal ?? "") +
+          `|${frames[0].opacity},${frames[0].translate},${options.duration},${options.delay}`;
       }
       return animate.call(this, frames, options);
     };
     document.addEventListener("animationstart", (event) => {
       if (
-        event.animationName === "rolling-count-entry" &&
-        event.target instanceof Element &&
-        event.target.closest(".dashboard-tile")
+        event.animationName !== "rolling-count" ||
+        !(event.target instanceof Element)
       )
-        document.documentElement.dataset.tileRoll = "up";
+        return;
+      const target = event.target;
+      const data = document.documentElement.dataset;
+      const entering = target.hasAttribute("data-entry");
+      if (target.closest('.dashboard-tile[aria-current="date"]'))
+        data.tileRolled = entering
+          ? "entry"
+          : target.hasAttribute("data-down")
+            ? "down"
+            : "up";
+      if (entering && target.closest(".dashboard-total"))
+        data.activityTotalRolled = "entry";
+      if (entering && target.closest(".dashboard-metrics"))
+        data.summaryRolled = "entry";
     });
     document.addEventListener("transitionrun", (event) => {
       if (!(event.target instanceof Element)) return;
@@ -114,8 +128,16 @@ test("overview shows real workspace activity and filters projects and periods", 
         document.documentElement.dataset.tileColor = "transitioned";
       }
       if (
+        event.propertyName === "opacity" &&
         event.target.matches(
-          ".dashboard-meter i, .dashboard-strip > span, .dashboard-progress i",
+          'button.dashboard-tile[data-level="0"] > .rolling-count',
+        )
+      ) {
+        document.documentElement.dataset.zeroTileReveal = "transitioned";
+      }
+      if (
+        event.target.matches(
+          ".dashboard-meter i, .dashboard-strip-fill, .dashboard-progress i",
         )
       ) {
         const data = document.documentElement.dataset;
@@ -127,27 +149,93 @@ test("overview shows real workspace activity and filters projects and periods", 
         if (event.propertyName === "clip-path") {
           if (event.target.matches(".dashboard-meter i"))
             data.agentFill = "transitioned";
-          if (event.target.matches(".dashboard-strip > span"))
+          if (event.target.matches(".dashboard-work .dashboard-strip-fill")) {
             data.projectFill = "transitioned";
+            if (event.target.closest(".dashboard-project:first-child")) {
+              const style = getComputedStyle(event.target);
+              data.projectFillTiming = `${style.transitionDelay}/${style.transitionDuration}`;
+            }
+          }
           if (event.target.matches(".dashboard-progress i"))
             data.goalFill = "transitioned";
         }
       }
     });
   });
+  let releaseHistory!: () => void;
+  const historyReady = new Promise<void>((resolve) => {
+    releaseHistory = resolve;
+  });
+  await page.route("**/api/command", async (route) => {
+    if (route.request().postDataJSON().command === "handoff_events")
+      await historyReady;
+    await route.continue();
+  });
   await page.goto("/");
-  await page
-    .getByRole("navigation", { name: "Navigation", exact: true })
-    .getByRole("button", { name: "Overview", exact: true })
-    .click();
+  const navigation = page.getByRole("navigation", {
+    name: "Navigation",
+    exact: true,
+  });
+  const overview = navigation.getByRole("button", {
+    name: "Overview",
+    exact: true,
+  });
+  const project = navigation
+    .getByRole("button", { name: main.name })
+    .filter({ has: page.getByText(main.name, { exact: true }) });
+  await expect(overview).toHaveAttribute("aria-current", "page");
+  const loadingTile = page
+    .locator(".dashboard-calendar > .dashboard-tile")
+    .first();
+  try {
+    await expect(loadingTile).toBeDisabled();
+    await expect(loadingTile).toHaveCSS("opacity", "1");
+    const placeholder = await loadingTile.elementHandle();
+    releaseHistory();
+    await expect(loadingTile).toBeEnabled();
+    expect(await placeholder?.evaluate((tile) => tile.isConnected)).toBe(true);
+    await expect(loadingTile).toHaveCSS("opacity", "1");
+  } finally {
+    releaseHistory();
+  }
+  await project.click();
+  await expect(project).toHaveAttribute("aria-current", "page");
+  await overview.click();
   const dashboard = page.locator(".overview-dashboard");
   const summary = dashboard.getByRole("region", { name: "Workspace summary" });
   const calendar = dashboard.getByRole("group", { name: "Daily activity" });
   const filters = page.getByRole("group", { name: "Overview filters" });
 
   await expect(calendar.getByRole("button")).toHaveCount(40);
-  await expect(calendar.locator('[aria-current="date"]')).toHaveText("3");
-  await expect(page.locator("html")).toHaveAttribute("data-tile-roll", "up");
+  await expect(calendar.locator('[aria-current="date"]')).toHaveAttribute(
+    "aria-label",
+    / · 3 changes$/,
+  );
+  const root = page.locator("html");
+  const reveal = "|0,0 8px,210,0|0,0 8px,210,90|0,0 8px,210,180";
+  await expect(root).toHaveAttribute("data-overview-reveal", reveal);
+  await expect(root).toHaveAttribute("data-summary-rolled", "entry");
+  const metricTracks = summary.locator(".dashboard-metric .rolling-track");
+  await expect(metricTracks.nth(0)).toHaveCSS("animation-delay", "0.048s");
+  await expect(metricTracks.nth(1)).toHaveCSS("animation-delay", "0.104s");
+  const openTasksFill = summary.locator(".dashboard-strip-fill");
+  await expect(openTasksFill).toHaveCSS("transition-delay", "0.104s");
+  await expect(openTasksFill).toHaveCSS("transition-duration", "0.58s");
+  await expect(metricTracks.nth(1)).toHaveCSS("animation-duration", "0.58s");
+  await expect(root).toHaveAttribute("data-tile-rolled", "entry");
+  await expect(root).toHaveAttribute("data-activity-total-rolled", "entry");
+  await expect(dashboard.locator(".dashboard-total .rolling-track")).toHaveCSS(
+    "animation-delay",
+    "0.048s",
+  );
+  await expect(
+    calendar.locator('[aria-current="date"] .rolling-track'),
+  ).toHaveCSS("animation-delay", "0.104s");
+  await expect(calendar.locator('[aria-current="date"]')).toHaveCSS(
+    "transition-delay",
+    /^0\.104s, 0\.104s,/,
+  );
+  await expect(root).toHaveAttribute("data-zero-tile-reveal", "transitioned");
   await expect(page.locator("html")).toHaveAttribute(
     "data-tile-color",
     "transitioned",
@@ -158,6 +246,13 @@ test("overview shows real workspace activity and filters projects and periods", 
       "transitioned",
     );
   }
+  await expect(root).toHaveAttribute(
+    "data-project-fill-timing",
+    "0.138s/0.58s",
+  );
+  await expect(
+    dashboard.locator(".dashboard-project:first-child .rolling-track"),
+  ).toHaveCSS("animation-delay", "0.138s");
   await expect(
     summary.getByRole("button", { name: /^2 Open tasks/ }),
   ).toBeVisible();
@@ -176,6 +271,11 @@ test("overview shows real workspace activity and filters projects and periods", 
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
+  await page.evaluate(() => {
+    delete document.documentElement.dataset.tileRolled;
+    delete document.documentElement.dataset.overviewReveal;
+    delete document.documentElement.dataset.projectFillTiming;
+  });
   await filters.getByRole("button", { name: "Project", exact: true }).click();
   await page
     .getByRole("menuitemradio", { name: "Other overview project", exact: true })
@@ -186,13 +286,30 @@ test("overview shows real workspace activity and filters projects and periods", 
   await expect(
     summary.getByRole("button", { name: /^0 Tasks delivered/ }),
   ).toBeVisible();
-  await expect(calendar.locator('[aria-current="date"]')).toHaveText("0");
-  await expect(page.locator("html")).toHaveAttribute("data-tile-roll", "down");
+  await expect(calendar.locator('[aria-current="date"]')).toHaveAttribute(
+    "aria-label",
+    / · 0 changes$/,
+  );
+  await expect(root).toHaveAttribute("data-tile-rolled", "down");
+  await expect(root).toHaveAttribute("data-overview-reveal", reveal);
+  await expect(root).toHaveAttribute(
+    "data-project-fill-timing",
+    "0.138s/0.58s",
+  );
+  await page.evaluate(() => {
+    delete document.documentElement.dataset.overviewReveal;
+    delete document.documentElement.dataset.projectFillTiming;
+  });
   await filters
     .getByRole("combobox", { name: "Activity and delivery period" })
     .click();
   await page.getByRole("option", { name: "Last 7 days" }).click();
   await expect(calendar.getByRole("button")).toHaveCount(7);
+  await expect(root).toHaveAttribute("data-overview-reveal", reveal);
+  await expect(root).toHaveAttribute(
+    "data-project-fill-timing",
+    "0.138s/0.58s",
+  );
   await dashboard.getByRole("button", { name: /^1 in queue/ }).click();
   await expect(page.getByRole("dialog")).toContainText("Queue the follow-up");
   await page.keyboard.press("Escape");
@@ -217,4 +334,95 @@ test("overview shows real workspace activity and filters projects and periods", 
   await expect(archiveGroup).toBeVisible();
   await expect(archiveGroup).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   expect(new Set(panelColors).size).toBe(1);
+
+  await page
+    .getByRole("navigation", { name: "Navigation", exact: true })
+    .getByRole("button", { name: "Overview", exact: true })
+    .click();
+  const today = calendar.locator('[aria-current="date"]');
+  await expect(today).toHaveText("0");
+  await expect(today.locator(".rolling-track")).toHaveCount(0);
+
+  await page.evaluate(() => delete document.documentElement.dataset.tileRolled);
+  await filters.getByRole("button", { name: "Project", exact: true }).click();
+  await page
+    .getByRole("menuitemradio", { name: "Overview project", exact: true })
+    .click();
+  await expect(today).toHaveAttribute("aria-label", / · 3 changes$/);
+  await expect(root).toHaveAttribute("data-tile-rolled", "up");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.evaluate(() => {
+    delete document.documentElement.dataset.overviewReveal;
+    delete document.documentElement.dataset.projectFillTiming;
+  });
+  await filters
+    .getByRole("combobox", { name: "Activity and delivery period" })
+    .click();
+  await page.getByRole("option", { name: "Last 14 days" }).click();
+  await expect(calendar.getByRole("button")).toHaveCount(14);
+  expect(await root.getAttribute("data-overview-reveal")).toBeNull();
+  expect(await root.getAttribute("data-project-fill-timing")).toBeNull();
+
+  await project.click();
+  await expect(project).toHaveAttribute("aria-current", "page");
+  await page.reload();
+  await expect(overview).toHaveAttribute("aria-current", "page");
+  await expect(summary).toBeVisible();
+});
+
+test("overview distributes open statuses within each project", async ({
+  page,
+  request,
+}) => {
+  await command(request, "create_workspace", { name: "Status distribution" });
+  const small = await command<Project>(request, "save_project", {
+    name: "Four statuses",
+  });
+  const large = await command<Project>(request, "save_project", {
+    name: "Larger queue",
+  });
+  const { categories } = await command<Snapshot>(request, "load_snapshot");
+  for (const [project, statuses] of [
+    [small, ["backlog", "todo", "inProgress", "review"]],
+    [large, ["inProgress", "inProgress", "todo", "todo", "todo"]],
+  ] as const) {
+    const category = categories.find((item) => item.projectId === project.id)!;
+    for (const [index, status] of statuses.entries()) {
+      await command(request, "save_task", {
+        input: {
+          projectId: project.id,
+          title: `Task ${index + 1}`,
+          assignee: project === large ? "agent" : "user",
+          status,
+          category: category.name,
+        },
+      });
+    }
+  }
+
+  await page.goto("/");
+  await page
+    .getByRole("navigation", { name: "Navigation", exact: true })
+    .getByRole("button", { name: "Overview", exact: true })
+    .click();
+  const row = page
+    .locator(".dashboard-project")
+    .filter({ hasText: small.name });
+  const fill = row.locator(".dashboard-strip-fill");
+  const segments = fill.locator(":scope > span");
+  await expect(row).toContainText("4 open");
+  await expect(fill).toHaveCSS("transition-property", "clip-path");
+  await expect(segments.first()).toHaveCSS("transition-duration", "0s");
+  await expect(segments.getByRole("button")).toHaveCount(4);
+  for (const [index, end] of ["25%", "50%", "75%", "100%"].entries()) {
+    await expect(segments.nth(index)).toHaveCSS("--end", end);
+  }
+  const activeSegments = page.locator(".dashboard-meter i.active");
+  await expect(activeSegments).toHaveCount(2);
+  expect(
+    await activeSegments.evaluateAll((items) =>
+      items.map((item) => getComputedStyle(item, "::after").transitionDelay),
+    ),
+  ).toEqual(["0.228s", "0.276s"]);
 });

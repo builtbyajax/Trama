@@ -56,9 +56,11 @@ const date = (time: number) => new Date(time * 1000);
 const sortUpdated = (a: Task, b: Task) => b.updatedAt - a.updatedAt;
 const listPage = 50;
 const wideCalendarColumns = 8;
-// The projects and goals row enters one stagger after the summary.
-const summaryRollDelay =
-  pageRevealTiming.stagger + pageRevealTiming.duration * 0.6;
+const dashboardRevealStyle = {
+  "--dashboard-block-stagger": `${pageRevealTiming.stagger}ms`,
+} as CSSProperties;
+const dashboardMotionOrder = (order: number) =>
+  ({ "--dashboard-motion-order": order }) as CSSProperties;
 const [openCountPrefix, openCountSuffix] = t("{0} open", ["{0}"]).split("{0}");
 const openStatuses = boardStatuses.filter((status) => status !== "done");
 const periodLabels = {
@@ -424,11 +426,6 @@ export function Overview({
     );
   }
   const projectsWithTasks = new Set(scopedTasks.map((task) => task.projectId));
-  const projectScale = recentProjects.reduce(
-    (max, project) =>
-      Math.max(max, countOpen(projectCounts.get(project.id) ?? {})),
-    1,
-  );
 
   const open = (value: Details) => {
     setLimit(listPage);
@@ -628,6 +625,10 @@ export function Overview({
   const current = working[0];
   const next = queue[0];
   const loadingActivity = events === null && !failure;
+  const graphScope = `${projectId}/${period}`;
+  const activeDays = days.filter(({ count }) => count > 0).length;
+  const calendarRollWaves = Math.min(6, activeDays);
+  let calendarRollOrder = 0;
 
   const activityPanel = (
     <section
@@ -720,6 +721,14 @@ export function Overview({
                 </small>
               ))}
               {days.map(({ start, count }, index) => {
+                // Keep the intervals visible even when many days have activity.
+                const rollWave =
+                  1 +
+                  Math.floor(
+                    (calendarRollOrder * calendarRollWaves) /
+                      Math.max(1, activeDays),
+                  );
+                if (count > 0) calendarRollOrder++;
                 const isToday = index === days.length - 1;
                 const day = shortDay.format(date(start));
                 const label = t(
@@ -736,6 +745,7 @@ export function Overview({
                     firstDayColumn={firstDayColumn}
                     firstWideColumn={firstWideColumn}
                     count={count}
+                    rollOrder={rollWave}
                     peak={peak.count}
                     loading={loadingActivity}
                     selected={
@@ -776,7 +786,11 @@ export function Overview({
           <AgentPreview tasks={openTasks} />
         </div>
       </header>
-      <AgentMeter working={working.length} queued={queue.length} />
+      <AgentMeter
+        key={graphScope}
+        working={working.length}
+        queued={queue.length}
+      />
       <div className="dashboard-agent-counts">
         <button
           type="button"
@@ -839,7 +853,10 @@ export function Overview({
 
   return (
     <div className="page scroll">
-      <div className="page-inner wide overview-dashboard">
+      <div
+        className="page-inner wide overview-dashboard"
+        style={dashboardRevealStyle}
+      >
         <section
           className="dashboard-metrics"
           aria-label={t("Workspace summary")}
@@ -851,7 +868,10 @@ export function Overview({
               onOpen={() => open({ kind: "projects" })}
             />
           </div>
-          <div className="dashboard-stat dashboard-stat-open">
+          <div
+            className="dashboard-stat dashboard-stat-open"
+            style={dashboardMotionOrder(1)}
+          >
             <Metric
               value={openTasks.length}
               title={t("Open tasks")}
@@ -859,7 +879,7 @@ export function Overview({
               onOpen={() => open({ kind: "open" })}
             />
             <div className="dashboard-status-summary">
-              <StatusStrip counts={openCounts} scale={openTasks.length || 1} />
+              <StatusStrip key={graphScope} counts={openCounts} />
               <div
                 className="dashboard-statuses"
                 style={{
@@ -885,11 +905,7 @@ export function Overview({
                     >
                       <StatusIcon status={status} />
                       <strong>
-                        <RollingCount
-                          value={count}
-                          animateOnMount
-                          mountDelay={summaryRollDelay}
-                        />
+                        <RollingCount value={count} animateOnMount />
                       </strong>
                     </button>
                   );
@@ -897,7 +913,10 @@ export function Overview({
               </div>
             </div>
           </div>
-          <div className="dashboard-stat dashboard-stat-completed">
+          <div
+            className="dashboard-stat dashboard-stat-completed"
+            style={dashboardMotionOrder(2)}
+          >
             <Metric
               value={delivered.length}
               title={t("Tasks delivered")}
@@ -905,7 +924,10 @@ export function Overview({
               onOpen={() => open({ kind: "delivered" })}
             />
           </div>
-          <div className="dashboard-stat dashboard-stat-completed">
+          <div
+            className="dashboard-stat dashboard-stat-completed"
+            style={dashboardMotionOrder(3)}
+          >
             <Metric
               value={completedGoals.length}
               title={t("Goals completed")}
@@ -913,7 +935,7 @@ export function Overview({
               onOpen={() => open({ kind: "completedGoals" })}
             />
           </div>
-          <div className="dashboard-stat">
+          <div className="dashboard-stat" style={dashboardMotionOrder(4)}>
             <Metric
               value={activeGoals.length}
               title={t("Active goals")}
@@ -947,13 +969,17 @@ export function Overview({
             </header>
             <p className="dashboard-subtitle">{t("Open tasks by status")}</p>
             <div className="dashboard-projects">
-              {recentProjects.map((project) => {
+              {recentProjects.map((project, index) => {
                 const counts = projectCounts.get(project.id) ?? {};
                 const total = countOpen(counts);
                 const deliveryCount = deliveriesByProject.get(project.id) ?? 0;
                 const goalCount = activeGoalsByProject.get(project.id) ?? 0;
                 return (
-                  <div className="dashboard-project" key={project.id}>
+                  <div
+                    className="dashboard-project"
+                    key={project.id}
+                    style={dashboardMotionOrder(index)}
+                  >
                     <button
                       type="button"
                       className="dashboard-project-name"
@@ -983,8 +1009,8 @@ export function Overview({
                     </button>
                     {total ? (
                       <StatusStrip
+                        key={graphScope}
                         counts={counts}
-                        scale={projectScale}
                         onStatus={(status) =>
                           open({ kind: "open", status, projectId: project.id })
                         }
@@ -1009,18 +1035,6 @@ export function Overview({
                 );
               })}
             </div>
-            <div className="dashboard-legend">
-              {openStatuses.map((status) => (
-                <span key={status}>
-                  <i
-                    className="dashboard-swatch"
-                    style={{ background: statusTone[status] }}
-                    aria-hidden="true"
-                  />
-                  {statusTitle[status]}
-                </span>
-              ))}
-            </div>
           </section>
           <section
             className="dashboard-panel dashboard-goals"
@@ -1044,7 +1058,7 @@ export function Overview({
             {activeGoals.length === 0 && (
               <p className="dashboard-empty">{t("No active goals.")}</p>
             )}
-            {activeGoals.slice(0, 6).map((goal) => {
+            {activeGoals.slice(0, 6).map((goal, index) => {
               const { total, done } = progress.get(goal.id) ?? {
                 total: 0,
                 done: 0,
@@ -1054,6 +1068,7 @@ export function Overview({
                   type="button"
                   key={goal.id}
                   className="dashboard-goal"
+                  style={dashboardMotionOrder(index)}
                   onClick={() => open({ kind: "goal", id: goal.id })}
                 >
                   <span className="dashboard-row-copy">
@@ -1072,7 +1087,7 @@ export function Overview({
                     <span aria-hidden="true">
                       {t("{0} of {1}", [done, total])}
                     </span>
-                    <span className="dashboard-progress">
+                    <span className="dashboard-progress" key={graphScope}>
                       <i
                         style={
                           {
@@ -1177,39 +1192,40 @@ function countOpen(counts: StatusCounts) {
 
 function StatusStrip({
   counts,
-  scale,
   onStatus,
 }: {
   counts: StatusCounts;
-  scale: number;
   onStatus?: (status: OpenStatus) => void;
 }) {
+  const total = countOpen(counts) || 1;
   let offset = 0;
   return (
     <div className="dashboard-strip" aria-hidden={onStatus ? undefined : true}>
-      {openStatuses.map((status) => {
-        const count = counts[status] ?? 0;
-        const start = offset;
-        offset += count;
-        const style = {
-          "--start": (start / scale) * 100 + "%",
-          "--end": (offset / scale) * 100 + "%",
-          background: statusTone[status],
-        } as CSSProperties;
-        const label = statusTitle[status] + ": " + count;
-        return (
-          <span key={status} style={style}>
-            {onStatus && count > 0 && (
-              <button
-                type="button"
-                data-tooltip={label}
-                aria-label={label}
-                onClick={() => onStatus(status)}
-              />
-            )}
-          </span>
-        );
-      })}
+      <span className="dashboard-strip-fill">
+        {openStatuses.map((status) => {
+          const count = counts[status] ?? 0;
+          const start = offset;
+          offset += count;
+          const style = {
+            "--start": (start / total) * 100 + "%",
+            "--end": (offset / total) * 100 + "%",
+            background: statusTone[status],
+          } as CSSProperties;
+          const label = statusTitle[status] + ": " + count;
+          return (
+            <span key={status} style={style}>
+              {onStatus && count > 0 && (
+                <button
+                  type="button"
+                  data-tooltip={label}
+                  aria-label={label}
+                  onClick={() => onStatus(status)}
+                />
+              )}
+            </span>
+          );
+        })}
+      </span>
     </div>
   );
 }
@@ -1218,6 +1234,7 @@ function CalendarDay({
   day,
   isToday,
   count,
+  rollOrder,
   index,
   firstDayColumn,
   firstWideColumn,
@@ -1230,6 +1247,7 @@ function CalendarDay({
   day: string;
   isToday: boolean;
   count: number;
+  rollOrder: number;
   index: number;
   firstDayColumn: number;
   firstWideColumn: number;
@@ -1254,6 +1272,8 @@ function CalendarDay({
     "--ten-day-column": tenDayColumn + 1,
     "--ten-day-row": Math.floor(index / 10) + 1,
     "--tile-digits": String(count).length,
+    "--calendar-entry-delay": `${Math.floor(index / 5) * 12}ms`,
+    ...dashboardMotionOrder(rollOrder),
   } as CSSProperties;
   return (
     <>
@@ -1268,27 +1288,20 @@ function CalendarDay({
           {day}
         </small>
       )}
-      {loading ? (
-        <span
-          className="dashboard-tile skeleton-icon"
-          data-level={isToday ? 2 : wideColumn === 3 && column < 3 ? 1 : 0}
-          style={style}
-        />
-      ) : (
-        <button
-          type="button"
-          className="dashboard-tile"
-          data-level={level}
-          style={style}
-          data-tooltip={label}
-          aria-label={label}
-          aria-current={isToday ? "date" : undefined}
-          aria-pressed={selected}
-          onClick={onOpen}
-        >
-          <RollingCount value={count} animateOnMount />
-        </button>
-      )}
+      <button
+        type="button"
+        className="dashboard-tile"
+        data-level={loading ? 0 : level}
+        style={style}
+        disabled={loading}
+        data-tooltip={loading ? undefined : label}
+        aria-label={loading ? undefined : label}
+        aria-current={!loading && isToday ? "date" : undefined}
+        aria-pressed={selected}
+        onClick={onOpen}
+      >
+        {!loading && <RollingCount value={count} animateOnMount centered />}
+      </button>
     </>
   );
 }
@@ -1354,6 +1367,7 @@ function AgentMeter({ working, queued }: { working: number; queued: number }) {
     total > 24 && working && queued
       ? Math.max(1, Math.min(23, Math.round((working / total) * segments)))
       : Math.min(working, segments);
+  const fillStep = Math.min(48, 288 / Math.max(1, active - 1));
   return (
     <div className="dashboard-meter" aria-hidden="true">
       {Array.from({ length: 24 }, (_, index) => (
@@ -1362,6 +1376,7 @@ function AgentMeter({ working, queued }: { working: number; queued: number }) {
           key={index}
           style={
             {
+              "--segment-fill-delay": `${Math.round(index * fillStep)}ms`,
               "--share":
                 index < (segments || 1) ? 100 / (segments || 1) + "%" : "0%",
             } as CSSProperties
@@ -1372,16 +1387,10 @@ function AgentMeter({ working, queued }: { working: number; queued: number }) {
   );
 }
 
-function DashboardCount({
-  value,
-  mountDelay,
-}: {
-  value: number;
-  mountDelay?: number;
-}) {
+function DashboardCount({ value }: { value: number }) {
   return (
     <>
-      <RollingCount value={value} animateOnMount mountDelay={mountDelay} />
+      <RollingCount value={value} animateOnMount />
       <span className="sr-only">{value}</span>
     </>
   );
@@ -1403,7 +1412,7 @@ function Metric({
   return (
     <button type="button" className="dashboard-metric" onClick={onOpen}>
       <strong style={{ color: tone }}>
-        <DashboardCount value={value} mountDelay={summaryRollDelay} />
+        <DashboardCount value={value} />
       </strong>
       <span>
         <b>{title}</b>

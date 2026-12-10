@@ -1,101 +1,120 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { type CSSProperties, useState } from "react";
 import { useReducedMotion } from "../hooks/useReducedMotion";
 
-const rollTiming = { duration: 300, easing: "cubic-bezier(.2,.8,.2,1)" };
+export const countRevealOffset = 60;
 
-/** Rolls the whole number once on entry, then only the digits that change. */
+function RollTrack({
+  digit,
+  from,
+  through,
+  down,
+  delay,
+  centerWidth,
+}: {
+  digit: string;
+  from: string;
+  through?: string;
+  down?: boolean;
+  delay?: number;
+  centerWidth?: number;
+}) {
+  return (
+    <span
+      className="rolling-track"
+      data-from={from}
+      data-through={through}
+      data-down={down || undefined}
+      data-entry={delay !== undefined || undefined}
+      data-centered={centerWidth !== undefined || undefined}
+      style={
+        delay === undefined && centerWidth === undefined
+          ? undefined
+          : ({
+              "--roll-delay": delay === undefined ? undefined : `${delay}ms`,
+              "--roll-digits": centerWidth,
+            } as CSSProperties)
+      }
+    >
+      {digit}
+    </span>
+  );
+}
+
 export function RollingCount({
   value,
   animateOnMount = false,
-  mountDelay = 80,
+  mountDelay = 24,
+  centered = false,
 }: {
   value: number;
   animateOnMount?: boolean;
   mountDelay?: number;
+  centered?: boolean;
 }) {
-  const number = useRef<HTMLSpanElement>(null);
-  const previous = useRef<number | null>(null);
   const reduceMotion = useReducedMotion();
-  const [entryValue, setEntryValue] = useState(
-    animateOnMount && value > 0 && !reduceMotion ? value : null,
-  );
-  if (entryValue !== null && (value !== entryValue || reduceMotion))
-    setEntryValue(null);
-  const entering = entryValue !== null;
-  const digits = String(value).split("");
-  useLayoutEffect(() => {
-    const before = previous.current ?? value;
-    previous.current = value;
-    if (!number.current || before === value || reduceMotion) return;
-    const oldDigits = String(before);
-    const direction = value > before ? 1 : -1;
-    const cleanups: (() => void)[] = [];
-    for (const [index, digit] of [...number.current.children].entries()) {
-      const current = digit.firstElementChild as HTMLSpanElement;
-      const oldDigit =
-        oldDigits[oldDigits.length - String(value).length + index];
-      if (oldDigit === current.textContent) continue;
-      const outgoing = document.createElement("span");
-      outgoing.className = "rolling-count-outgoing";
-      outgoing.textContent = oldDigit ?? "";
-      digit.append(outgoing);
-      const enter = current.animate(
-        [
-          {
-            transform: `translateY(${direction * 100}%)`,
-            opacity: 0,
-          },
-          { transform: "translateY(0)", opacity: 1 },
-        ],
-        rollTiming,
-      );
-      const exit = outgoing.animate(
-        [
-          { transform: "translateY(0)", opacity: 1 },
-          {
-            transform: `translateY(${-direction * 100}%)`,
-            opacity: 0,
-          },
-        ],
-        { ...rollTiming, fill: "forwards" },
-      );
-      void exit.finished.then(
-        () => outgoing.remove(),
-        () => {},
-      );
-      cleanups.push(() => {
-        enter.cancel();
-        exit.cancel();
-        outgoing.remove();
-      });
-    }
-    return () => cleanups.forEach((clean) => clean());
-  }, [value, reduceMotion]);
+  const [roll, setRoll] = useState<{
+    value: number;
+    from: number | "entry" | null;
+  }>(() => ({
+    value,
+    from: animateOnMount && value > 0 && !reduceMotion ? "entry" : null,
+  }));
+  if (roll.value !== value || (reduceMotion && roll.from !== null)) {
+    setRoll({ value, from: reduceMotion ? null : roll.value });
+  }
+
+  const label = String(value);
+  const from = reduceMotion ? null : roll.from;
+  const oldDigits = typeof from === "number" ? String(from) : "";
+  const down = typeof from === "number" && value < from;
+  const direction = down ? -1 : 1;
+
   return (
-    <span
-      ref={number}
-      className="rolling-count"
-      data-entering={entering || undefined}
-      aria-hidden="true"
-    >
-      {digits.map((digit, index) => (
-        <span className="rolling-digit" key={digits.length - index}>
-          <span>{digit}</span>
-        </span>
-      ))}
-      {entering && (
-        <span
-          className="rolling-count-entry"
-          style={{
-            animationDelay: `${mountDelay}ms`,
-            animationDuration: `${rollTiming.duration}ms`,
-            animationTimingFunction: rollTiming.easing,
-          }}
-          onAnimationEnd={() => setEntryValue(null)}
-        >
-          <span>{entryValue - 1}</span>
-          <span>{entryValue}</span>
-        </span>
+    <span className="rolling-count" aria-hidden="true">
+      {from === null ? (
+        label
+      ) : from === "entry" ? (
+        <RollTrack
+          digit={label}
+          from={String(Math.max(0, value - 12))}
+          through={value > 1 ? String(Math.max(1, value - 4)) : undefined}
+          delay={mountDelay}
+          centerWidth={centered ? label.length : undefined}
+        />
+      ) : centered && oldDigits.length !== label.length ? (
+        <RollTrack
+          key={label}
+          digit={label}
+          from={oldDigits}
+          down={down}
+          centerWidth={Math.max(oldDigits.length, label.length)}
+        />
+      ) : (
+        Array.from(label, (digit, index) => {
+          const place = label.length - index;
+          const oldDigit = oldDigits[oldDigits.length - place];
+          const start = oldDigit === undefined ? 0 : Number(oldDigit);
+          const distance = ((Number(digit) - start) * direction + 10) % 10;
+          const middle =
+            distance > 1
+              ? String((start + direction * Math.floor(distance / 2) + 10) % 10)
+              : undefined;
+          return (
+            <span className="rolling-digit" key={place}>
+              {oldDigit !== digit && Number.isFinite(distance) ? (
+                <RollTrack
+                  key={digit}
+                  digit={digit}
+                  from={oldDigit ?? ""}
+                  through={middle}
+                  down={down}
+                />
+              ) : (
+                digit
+              )}
+            </span>
+          );
+        })
       )}
     </span>
   );

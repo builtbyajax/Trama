@@ -1566,44 +1566,69 @@ button.board-area-heading:hover {
 
 .rolling-count {
   display: inline-flex;
-  position: relative;
   overflow: hidden;
   line-height: inherit;
   font-variant-numeric: tabular-nums;
 }
+.rolling-count:has(.rolling-track) {
+  mask-image: linear-gradient(
+    to bottom,
+    transparent,
+    black 10%,
+    black 90%,
+    transparent
+  );
+}
 .rolling-digit {
-  display: block;
-  position: relative;
   overflow: hidden;
 }
-.rolling-digit > span {
+.rolling-track {
+  --roll-step: 100%;
+  --roll-distance: var(--roll-step);
   display: block;
+  position: relative;
+  animation: rolling-count var(--roll-duration, 440ms)
+    cubic-bezier(0.35, 0.25, 0.45, 1) var(--roll-delay, 0ms) backwards;
 }
-.rolling-count[data-entering] > .rolling-digit {
-  visibility: hidden;
+.rolling-track[data-down] {
+  --roll-step: -100%;
 }
-.rolling-count-entry {
+.rolling-track[data-through] {
+  --roll-distance: calc(2 * var(--roll-step));
+  animation-duration: var(--roll-duration, 560ms);
+}
+.column-head .rolling-track {
+  animation-duration: 320ms;
+}
+.column-head .rolling-track[data-through] {
+  animation-duration: 420ms;
+}
+.rolling-track::before,
+.rolling-track[data-through]::after {
   position: absolute;
-  inset: 0 0 auto;
+  inset-inline: 0;
   text-align: end;
-  animation-name: rolling-count-entry;
-  animation-fill-mode: both;
 }
-.rolling-count-entry > span {
-  display: block;
+.rolling-track[data-centered],
+.rolling-track[data-centered]::before,
+.rolling-track[data-centered]::after {
+  text-align: center;
 }
-@keyframes rolling-count-entry {
+.rolling-track::before {
+  content: attr(data-from);
+  inset-block-start: calc(-1 * var(--roll-distance));
+}
+.rolling-track[data-through]::after {
+  content: attr(data-through);
+  inset-block-start: calc(-1 * var(--roll-step));
+}
+@keyframes rolling-count {
   from {
-    transform: translateY(0);
+    transform: translateY(var(--roll-distance));
   }
   to {
-    transform: translateY(-50%);
+    transform: translateY(0);
   }
-}
-.rolling-count-outgoing {
-  position: absolute;
-  top: 0;
-  left: 0;
 }
 
 .board-pan-cursor {

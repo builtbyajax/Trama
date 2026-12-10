@@ -29,9 +29,10 @@ import {
 } from "../lib/types";
 import { laneSections } from "../lib/lanes";
 import { stageName } from "../lib/flow";
+import { pageRevealTiming } from "../lib/pageReveal";
 import { boardColumnBasis, type BoardColumnWidth } from "../lib/boardWidth";
 import { Icon, StatusIcon } from "./Icon";
-import { RollingCount } from "./RollingCount";
+import { countRevealOffset, RollingCount } from "./RollingCount";
 import {
   BranchesContext,
   GoalNamesContext,
@@ -43,6 +44,9 @@ import { t } from "../lib/i18n";
 import { ariaKeys, shortcutLabel, shortcuts } from "../lib/shortcuts";
 
 const columnPageSize = 48;
+// Start rolling as each column becomes readable during the staggered reveal.
+const columnCountDelay = (index: number) =>
+  Math.min(index, 6) * pageRevealTiming.stagger + countRevealOffset;
 
 interface BoardProps {
   previewLimit?: number;
@@ -616,13 +620,14 @@ export function Board({
                 } as CSSProperties
               }
             >
-              {columns.map((column) => {
+              {columns.map((column, index) => {
                 const preview =
                   keyboard.move?.column === column.id ? keyboard.move : null;
                 return (
                   <Column
                     key={column.id}
                     column={column}
+                    countDelay={columnCountDelay(index)}
                     previewLimit={previewLimit}
                     matches={matches}
                     bodyRef={(node) => {
@@ -671,6 +676,7 @@ export function Board({
               {concluded && (
                 <DoneColumn
                   tasks={concluded}
+                  countDelay={columnCountDelay(columns.length)}
                   previewLimit={previewLimit}
                   empty={empty}
                   over={Boolean(drag) && drop?.status === "done"}
@@ -761,6 +767,7 @@ export function Board({
 
 function Column({
   column,
+  countDelay,
   previewLimit,
   matches,
   bodyRef,
@@ -782,6 +789,7 @@ function Column({
   onOpen,
 }: {
   column: Lane;
+  countDelay: number;
   previewLimit?: number;
   matches?: (task: Task) => boolean;
   bodyRef: (node: HTMLDivElement | null) => void;
@@ -960,7 +968,11 @@ function Column({
           aria-label={taskCountLabel(tasks.length)}
           data-filtered={shown !== tasks.length ? "" : undefined}
         >
-          <RollingCount value={shown} />
+          <RollingCount
+            value={shown}
+            animateOnMount={previewLimit === undefined}
+            mountDelay={countDelay}
+          />
           {shown !== tasks.length && (
             <>
               {" "}
@@ -1028,6 +1040,7 @@ export const doneShown = 30;
  */
 function DoneColumn({
   tasks,
+  countDelay,
   previewLimit,
   empty,
   over,
@@ -1039,6 +1052,7 @@ function DoneColumn({
   onArchive,
 }: {
   tasks: Task[];
+  countDelay: number;
   previewLimit?: number;
   empty: boolean;
   over: boolean;
@@ -1062,7 +1076,11 @@ function DoneColumn({
         <StatusIcon status="done" />
         <h2 className="name">{title}</h2>
         <span className="count" aria-label={taskCountLabel(tasks.length)}>
-          <RollingCount value={tasks.length} />
+          <RollingCount
+            value={tasks.length}
+            animateOnMount={previewLimit === undefined}
+            mountDelay={countDelay}
+          />
         </span>
       </header>
       <div ref={attachScrollFade} className="column-body scroll">
