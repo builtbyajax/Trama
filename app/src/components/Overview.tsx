@@ -445,10 +445,6 @@ export function Overview({
     setDetailStack((stack) => [...stack, value]);
   };
   const close = () => setDetailStack([]);
-  const openTask = (task: Task) => {
-    close();
-    onOpenTask(task);
-  };
   const withProject = (id: string, label: string) =>
     [label, projectById.get(id)?.name].filter(Boolean).join(" · ");
   const taskRow = (task: Task): Row => ({
@@ -458,7 +454,7 @@ export function Overview({
     project: projectById.get(task.projectId)?.name,
     mark: { status: task.status },
     time: task.status === "done" ? deliveredAt(task) : undefined,
-    open: () => openTask(task),
+    open: () => onOpenTask(task),
   });
   const goalRow = (goal: Goal): Row => ({
     id: goal.id,
@@ -842,7 +838,7 @@ export function Overview({
                         ? t("Last update {0}", [dateTime(task.updatedAt)])
                         : undefined
                     }
-                    onClick={() => openTask(task)}
+                    onClick={() => onOpenTask(task)}
                   >
                     <small className="dashboard-agent-step-label">
                       {t(active ? "Now" : "Up next")}

@@ -214,6 +214,7 @@ export function App() {
   const [selected, setSelected] = useState<{
     id: string;
     cardPreview?: boolean;
+    entryMotion?: "list" | "overview";
     activityEntry?: { id: string; openedAt: number };
   } | null>(null);
   const taskPreviewOrigin = useRef<HTMLElement | null>(null);
@@ -563,13 +564,13 @@ export function App() {
         return true;
       }
     }
-    if (
-      motion &&
-      selectedTask &&
-      (sheetMode === "page" || (mode === "board" && boardView === "list"))
-    ) {
+    const closeMotion =
+      sheetMode === "page"
+        ? "task-dismiss"
+        : selected?.entryMotion && `task-${selected.entryMotion}-close`;
+    if (motion && selectedTask && closeMotion) {
       startTransition(() => {
-        addTransitionType("task-dismiss");
+        addTransitionType(closeMotion);
         setSelected(null);
         setSheetMode("sheet");
       });
@@ -840,13 +841,31 @@ export function App() {
     taskPreviewOrigin.current = null;
     setGitFocus(null);
     if (destination.kind === "overview") {
-      startTransition(() => {
+      const showTask = () => {
         visit({
           destination: { kind: "project", id: task.projectId },
           mode: "board",
         });
-        setSelected({ id: task.id, activityEntry: activity });
-      });
+        setSelected({
+          id: task.id,
+          activityEntry: activity,
+          entryMotion: "overview",
+        });
+      };
+      if (
+        typeof document.startViewTransition !== "function" ||
+        matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        showTask();
+      } else {
+        const drawerOpen = document.querySelector(".dashboard-drawer[open]");
+        startTransition(() => {
+          addTransitionType(
+            drawerOpen ? "task-overview-handoff" : "task-overview-open",
+          );
+          showTask();
+        });
+      }
       return;
     }
     visit({
@@ -875,6 +894,12 @@ export function App() {
       setSelected({
         id: task.id,
         activityEntry: activity,
+        entryMotion:
+          mode === "board" &&
+          boardView === "list" &&
+          project?.id === task.projectId
+            ? "list"
+            : undefined,
       });
     }
   }
@@ -1412,7 +1437,7 @@ export function App() {
     return selectedIndex >= 0 && target
       ? () => {
           rememberSearchItem(data.databasePath, "task", target.id);
-          setSelected({ id: target.id });
+          setSelected({ id: target.id, entryMotion: selected?.entryMotion });
         }
       : undefined;
   };
@@ -2004,6 +2029,7 @@ export function App() {
                 }}
                 mode={sheetMode}
                 cardPreview={selected?.cardPreview}
+                entryMotion={selected?.entryMotion}
                 backLabel={
                   !project && destination.kind === "archive"
                     ? t("Archive")

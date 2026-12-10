@@ -468,3 +468,185 @@ test("overview distributes open statuses within each project", async ({
     ),
   ).toEqual(["0.228s", "0.276s"]);
 });
+
+test("task panels animate according to where they were opened", async ({
+  page,
+  request,
+}) => {
+  await command(request, "create_workspace", { name: "Task panel motion" });
+  const project = await command<Project>(request, "save_project", {
+    name: "Motion project",
+  });
+  const goal = await command<Goal>(request, "save_goal", {
+    projectId: project.id,
+    name: "Motion goal",
+  });
+  const { categories } = await command<Snapshot>(request, "load_snapshot");
+  await command(request, "save_task", {
+    input: {
+      projectId: project.id,
+      goalId: goal.id,
+      title: "Motion task",
+      assignee: "user",
+      status: "todo",
+      category: categories.find((item) => item.projectId === project.id)!.name,
+    },
+  });
+  await command(request, "save_task", {
+    input: {
+      projectId: project.id,
+      title: "Direct motion task",
+      assignee: "agent",
+      status: "inProgress",
+      category: categories.find((item) => item.projectId === project.id)!.name,
+    },
+  });
+  await page.addInitScript(() => {
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = (options) => {
+      const transition = start(options);
+      void transition.ready.then(
+        () => {
+          const types = typeof options === "object" ? options.types : undefined;
+          const type = types?.find((entry) => entry.startsWith("task-"));
+          if (!type) return;
+          const root = document.documentElement;
+          root.dataset.taskMotion = type;
+          root.dataset.taskExit = getComputedStyle(
+            root,
+            "::view-transition-old(task-preview)",
+          ).animationName;
+          const scrim = document.querySelector(".sheet-scrim");
+          if (scrim) {
+            const name = getComputedStyle(scrim).viewTransitionName;
+            const backdrop = getComputedStyle(
+              root,
+              `::view-transition-new(${name})`,
+            );
+            root.dataset.taskBackdrop = backdrop.animationName;
+            root.dataset.taskBackdropTiming = `${backdrop.animationDuration}/${backdrop.animationTimingFunction}`;
+            root.dataset.taskBackdropOpacity = getComputedStyle(scrim).opacity;
+          }
+          const panel = getComputedStyle(
+            root,
+            "::view-transition-new(task-preview)",
+          );
+          root.dataset.taskPanel = panel.animationName;
+          root.dataset.taskPanelTiming = `${panel.animationDuration}/${panel.animationTimingFunction}`;
+          if (
+            type === "task-overview-open" ||
+            type === "task-overview-handoff"
+          ) {
+            root.dataset.taskLayers = [
+              getComputedStyle(root, "::view-transition-group(root)").zIndex,
+              getComputedStyle(root, "::view-transition-group(task-preview)")
+                .zIndex,
+            ].join("/");
+            root.dataset.taskSurface = getComputedStyle(
+              root,
+              "::view-transition-image-pair(task-preview)",
+            ).backgroundColor;
+          }
+        },
+        () => {},
+      );
+      return transition;
+    };
+  });
+  await page.goto("/");
+  const root = page.locator("html");
+  const sheet = page.locator(".sheet");
+  const scrim = page.locator(".sheet-scrim");
+  const close = sheet.getByRole("button", { name: "Close task", exact: true });
+  const openFromOverview = async () => {
+    await page
+      .getByRole("navigation", { name: "Navigation" })
+      .getByRole("button", { name: "Overview", exact: true })
+      .click();
+    await page
+      .locator(".overview-dashboard")
+      .getByRole("button", { name: /^Motion goal/ })
+      .click();
+    await page
+      .getByRole("dialog", { name: "Motion goal" })
+      .getByRole("button", { name: /^Motion task/ })
+      .click();
+    await expect(sheet).toHaveAttribute("data-entry-motion", "overview");
+    await expect(root).toHaveAttribute(
+      "data-task-motion",
+      "task-overview-handoff",
+    );
+    await expect(root).toHaveAttribute("data-task-panel", "task-card-fade");
+    await expect(root).toHaveAttribute("data-task-layers", "0/3");
+    await expect(root).toHaveAttribute(
+      "data-task-surface",
+      await sheet.evaluate(
+        (element) => getComputedStyle(element).backgroundColor,
+      ),
+    );
+    await expect(root).toHaveAttribute(
+      "data-task-panel-timing",
+      "0.3s/ease-in-out",
+    );
+    await expect(root).toHaveAttribute("data-task-backdrop", "none");
+    await expect(root).toHaveAttribute("data-task-backdrop-opacity", "1");
+    await expect(scrim).toHaveCSS("animation-name", "none");
+    await close.click();
+    await expect(root).toHaveAttribute(
+      "data-task-motion",
+      "task-overview-close",
+    );
+    await expect(root).toHaveAttribute("data-task-exit", "task-card-fade");
+    await expect(sheet).toHaveCount(0);
+  };
+
+  await openFromOverview();
+  const card = page.locator(".board .card").filter({ hasText: /^Motion task/ });
+  await card.click();
+  await expect(sheet).toHaveAttribute("data-skip-entry", "true");
+  await expect(root).toHaveAttribute("data-task-motion", "task-open");
+  await expect(root).toHaveAttribute("data-task-backdrop", "task-card-fade");
+  await expect(root).toHaveAttribute("data-task-backdrop-opacity", "1");
+  await close.click();
+  await expect(root).toHaveAttribute("data-task-motion", "task-close");
+  await expect(sheet).toHaveCount(0);
+
+  await page
+    .getByRole("radiogroup", { name: "Board view" })
+    .getByRole("radio", { name: /^List/ })
+    .click();
+  const row = page
+    .locator(".board-list")
+    .getByRole("button", { name: /^Motion task/ });
+  await row.click();
+  await expect(row).toHaveCSS("transition-property", "background-color");
+  await expect(sheet).toHaveAttribute("data-entry-motion", "list");
+  await expect(sheet).toHaveCSS("animation-name", "task-list-sheet-in");
+  await expect(scrim).toHaveCSS("animation-name", "task-card-fade");
+  await expect(scrim).toHaveCSS("animation-duration", "0.22s");
+  await close.click();
+  await expect(root).toHaveAttribute("data-task-motion", "task-list-close");
+  await expect(root).toHaveAttribute("data-task-exit", "task-list-sheet-in");
+  await expect(sheet).toHaveCount(0);
+
+  await openFromOverview();
+  await expect(row).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Navigation" })
+    .getByRole("button", { name: "Overview", exact: true })
+    .click();
+  await page
+    .locator(".dashboard-agent")
+    .getByRole("button", { name: /Direct motion task/ })
+    .click();
+  await expect(root).toHaveAttribute("data-task-motion", "task-overview-open");
+  await expect(root).toHaveAttribute("data-task-layers", "0/3");
+  await expect(root).toHaveAttribute(
+    "data-task-panel-timing",
+    "0.3s/ease-in-out",
+  );
+  await expect(root).toHaveAttribute(
+    "data-task-backdrop-timing",
+    "0.3s/ease-in-out",
+  );
+});

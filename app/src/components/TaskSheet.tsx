@@ -111,6 +111,7 @@ export function TaskSheet({
   onOpenNote,
   mode,
   cardPreview,
+  entryMotion,
   backLabel,
   position,
   closeGuard,
@@ -135,6 +136,7 @@ export function TaskSheet({
   onOpenNote: (path: string) => void;
   mode: SheetMode;
   cardPreview?: boolean;
+  entryMotion?: "list" | "overview";
   /** Where the page's back button returns to. */
   backLabel: string;
   position?: { index: number; total: number };
@@ -152,7 +154,11 @@ export function TaskSheet({
   const page = mode === "page";
   const [hasExpanded, setHasExpanded] = useState(page);
   if (page && !hasExpanded) setHasExpanded(true);
-  const skipEntry = cardPreview || hasExpanded;
+  const skipEntry =
+    cardPreview ||
+    hasExpanded ||
+    (entryMotion === "overview" &&
+      typeof document.startViewTransition === "function");
   const save = useTaskAutosave(task, onChanged);
   const { value } = save;
   const activity = useTaskDetails(task);
@@ -251,6 +257,8 @@ export function TaskSheet({
           default="none"
           enter={{
             "task-open": "task-scrim",
+            "task-overview-open": "task-scrim",
+            "task-overview-handoff": "task-scrim",
             "task-collapse": "task-scrim",
             default: "none",
           }}
@@ -258,6 +266,8 @@ export function TaskSheet({
             "task-close": "task-scrim",
             "task-expand": "task-scrim",
             "task-dismiss": "task-scrim",
+            "task-list-close": "task-scrim",
+            "task-overview-close": "task-scrim",
             default: "none",
           }}
         >
@@ -265,6 +275,7 @@ export function TaskSheet({
             type="button"
             className="sheet-scrim"
             data-skip-entry={skipEntry || undefined}
+            data-entry-motion={entryMotion}
             aria-label={t("Close task")}
             tabIndex={-1}
             onClick={onClose}
@@ -275,6 +286,7 @@ export function TaskSheet({
         ref={sheet}
         className={`sheet ${page ? "page" : ""}`}
         data-skip-entry={skipEntry || undefined}
+        data-entry-motion={entryMotion}
         aria-label={t("Task: {0}", [task.title])}
         tabIndex={-1}
         onKeyDown={keyDown}
@@ -747,10 +759,17 @@ function TaskSheetFrame(props: ComponentProps<"section">) {
     <ViewTransition
       name="task-preview"
       default="none"
-      enter={{ "task-open": "preview-zoom", default: "none" }}
+      enter={{
+        "task-open": "preview-zoom",
+        "task-overview-open": "task-overview-enter",
+        "task-overview-handoff": "task-overview-enter",
+        default: "none",
+      }}
       exit={{
         "task-close": "preview-zoom",
         "task-dismiss": "task-preview",
+        "task-list-close": "task-list-exit",
+        "task-overview-close": "task-overview-exit",
         default: "none",
       }}
       update={{

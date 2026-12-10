@@ -1,4 +1,8 @@
 /* The close and task navigation controls stay above the scrolling content. */
+:root {
+  --task-sheet-fade-duration: 220ms;
+  --task-overview-enter-fade: task-card-fade 300ms ease-in-out both;
+}
 .sheet-scrim {
   position: fixed;
   inset: 0;
@@ -6,11 +10,14 @@
   border: 0;
   padding: 0;
   background: var(--scrim);
-  animation: fade-in 0.16s both;
+  animation: task-card-fade var(--task-sheet-fade-duration) ease-out both;
 }
 /* The window-wide scrim also covers the navigation while the sheet is open. */
 .window:has(.sheet-scrim) :is(.topbar, .sidebar) {
   z-index: 19;
+}
+.island:has(> .sheet-scrim[data-entry-motion="overview"]) > .project-body {
+  isolation: isolate;
 }
 .sheet {
   --sheet-action-size: 28px;
@@ -40,6 +47,22 @@
     transform: translate(-50%, calc(-50% - 10px));
   }
 }
+.sheet[data-entry-motion="list"] {
+  animation: task-list-sheet-in var(--task-sheet-fade-duration) var(--ease) both;
+}
+:is(.sheet, .sheet-scrim)[data-entry-motion="overview"] {
+  animation: var(--task-overview-enter-fade);
+}
+@keyframes task-list-sheet-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
 .sheet.page {
   position: absolute;
   inset: 0;
@@ -64,19 +87,27 @@ html:active-view-transition-type(task-open, task-close):not(:has(.sheet))
 }
 html:active-view-transition-type(
     task-open,
+    task-overview-open,
+    task-overview-handoff,
     task-close,
     task-expand,
     task-collapse,
-    task-dismiss
+    task-dismiss,
+    task-list-close,
+    task-overview-close
   )::view-transition-old(root) {
   display: none;
 }
 html:active-view-transition-type(
     task-open,
+    task-overview-open,
+    task-overview-handoff,
     task-close,
     task-expand,
     task-collapse,
-    task-dismiss
+    task-dismiss,
+    task-list-close,
+    task-overview-close
   )::view-transition-new(root) {
   animation: none;
 }
@@ -88,10 +119,75 @@ html:active-view-transition-type(
 ::view-transition-group(.task-preview) {
   z-index: 1;
 }
-html:active-view-transition-type(task-open, task-close)::view-transition-group(
+html:active-view-transition-type(
+    task-open,
+    task-overview-open,
+    task-overview-handoff
+  )::view-transition-group(.task-scrim) {
+  z-index: 2;
+  animation: none;
+}
+html:active-view-transition-type(task-open)::view-transition-new(.task-scrim) {
+  animation: task-card-fade var(--task-sheet-fade-duration) ease-out both;
+}
+html:active-view-transition-type(task-overview-open)::view-transition-new(
+    .task-scrim
+  ),
+::view-transition-new(.task-overview-enter) {
+  animation: var(--task-overview-enter-fade);
+}
+/* The Overview drawer already dimmed the old page. Carry that shade to the board. */
+html:active-view-transition-type(task-overview-handoff)::view-transition-new(
+    .task-scrim
+  ) {
+  animation: none;
+}
+::view-transition-group(.task-overview-enter) {
+  animation: none;
+  z-index: 3;
+}
+html:active-view-transition-type(
+    task-overview-open,
+    task-overview-handoff
+  )::view-transition-group(root) {
+  z-index: 0;
+}
+/* Fade the task content above an opaque surface so the board never shows through. */
+::view-transition-image-pair(.task-overview-enter) {
+  background: var(--bg-sheet);
+  border-radius: 14px;
+}
+::view-transition-group(.task-list-exit),
+::view-transition-group(.task-overview-exit) {
+  animation-duration: var(--task-sheet-fade-duration);
+  z-index: 1;
+}
+::view-transition-old(.task-list-exit) {
+  animation: task-list-sheet-in var(--task-sheet-fade-duration) ease-in reverse
+    both;
+}
+::view-transition-old(.task-overview-exit),
+html:active-view-transition-type(
+    task-list-close,
+    task-overview-close
+  )::view-transition-old(.task-scrim) {
+  animation: task-card-fade var(--task-sheet-fade-duration) ease-in reverse both;
+}
+html:active-view-transition-type(
+    task-list-close,
+    task-overview-close
+  )::view-transition-group(.task-scrim) {
+  animation-duration: var(--task-sheet-fade-duration);
+}
+html:active-view-transition-type(task-close)::view-transition-group(
     .preview-zoom
   ) {
   z-index: 1;
+}
+html:active-view-transition-type(task-open)::view-transition-group(
+    .preview-zoom
+  ) {
+  z-index: 3;
 }
 html:active-view-transition-type(task-open)::view-transition-image-pair(
     .preview-zoom
