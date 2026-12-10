@@ -80,9 +80,10 @@ export function BoardPreferences({
     boardColumnMin,
     Math.min(max, (available - boardColumnGap * (target - 1)) / target),
   );
+  const laneRatio = (width + boardColumnGap) / (available + boardColumnGap);
   const fullyVisible = Math.min(
     sample.length,
-    Math.floor((available + boardColumnGap) / (width + boardColumnGap) + 1e-9),
+    Math.floor(1 / laneRatio + 1e-9),
   );
   return (
     <section className="settings-group board-preferences">
@@ -162,7 +163,7 @@ export function BoardPreferences({
           className="board-width-preview-lanes"
           style={
             {
-              "--sample-lane-width": `${((width + boardColumnGap) / (available + boardColumnGap)) * 100}%`,
+              "--sample-lane-ratio": laneRatio,
             } as CSSProperties
           }
         >

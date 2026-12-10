@@ -1472,7 +1472,6 @@ button.pulse-title:hover {
 .board-width-preview {
   display: flex;
   padding: var(--sp-2);
-  border: 1px solid var(--line-subtle);
   border-radius: var(--radius-panel);
   background: var(--bg-window);
 }
@@ -1491,7 +1490,6 @@ button.pulse-title:hover {
 .board-width-preview-sidebar-content {
   height: 100%;
   padding-inline: 0 var(--sp-1);
-  border-right: 1px solid var(--line-subtle);
   opacity: 0;
   transform: translateX(-8px);
   transition:
@@ -1549,14 +1547,22 @@ button.pulse-title:hover {
   background: var(--accent);
 }
 .board-width-preview-lanes {
+  --sample-lane-gap: 4px;
   flex: 1;
   min-width: 0;
   display: flex;
-  gap: 4px;
+  gap: var(--sample-lane-gap);
   overflow: hidden;
 }
 .board-width-preview-lane {
-  flex: 0 0 max(0px, calc(var(--sample-lane-width) - 4px));
+  flex: 0 0
+    max(
+      0px,
+      calc(
+        (100% + var(--sample-lane-gap)) * var(--sample-lane-ratio) -
+          var(--sample-lane-gap)
+      )
+    );
   min-width: 0;
   min-height: 106px;
   padding: 6px;
