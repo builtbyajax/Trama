@@ -990,18 +990,34 @@ html:is(
     display: none;
   }
 }
-/* In the top bar the badges hang below their buttons, centred; the forward button's leans right,
-   clear of the back button's. A disabled button shows none, since its shortcut does nothing. */
+/* Hang the badges under the controls without moving the buttons or extending their hit areas. */
 .topbar .icon-button .key-hint {
+  --hint-offset: 0px;
   top: auto;
   bottom: -14px;
   right: 50%;
   padding-inline: 4px;
-  transform: translateX(50%);
+  pointer-events: none;
+  transform: translateX(calc(50% + var(--hint-offset)));
 }
-.topbar .forward-button .key-hint {
-  right: -5px;
-  transform: none;
+/* Ctrl labels are wider than the 32px between button centres. Give them 43px in the same row. */
+:root:not([data-platform="mac"])
+  .topbar-leading
+  > :nth-child(1 of .window-button)
+  .key-hint {
+  --hint-offset: -2px;
+}
+:root:not([data-platform="mac"])
+  .topbar-leading
+  > :nth-child(2 of .window-button)
+  .key-hint {
+  --hint-offset: 9px;
+}
+:root:not([data-platform="mac"])
+  .topbar-leading
+  > :nth-child(3 of .window-button)
+  .key-hint {
+  --hint-offset: 20px;
 }
 .topbar .icon-button:disabled .key-hint {
   display: none;
