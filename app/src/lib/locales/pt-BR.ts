@@ -411,8 +411,9 @@ export const ptBR = {
   "Branch doesn't exist": "Branch não existe",
   "Change repository…": "Alterar repositório…",
   "Changed files": "Arquivos alterados",
-  "Filter files": "Filtrar arquivos",
-  "No files match “{0}”.": "Nenhum arquivo com “{0}”.",
+  "Search files": "Buscar arquivos",
+  "No files with that name or path.":
+    "Nenhum arquivo com esse nome ou caminho.",
   "switch files": "muda de arquivo",
   "Show full message": "Mostrar mensagem inteira",
   "Show file": "Mostrar arquivo",
@@ -425,6 +426,9 @@ export const ptBR = {
   "{0} unchanged lines": "{0} linhas iguais",
   "1 unchanged line above": "1 linha acima sem mudança",
   "{0} unchanged lines above": "{0} linhas acima sem mudança",
+  "Loading unchanged lines…": "Carregando linhas sem mudança…",
+  "Couldn't load unchanged lines. Try again.":
+    "Não foi possível carregar as linhas sem mudança. Tente novamente.",
   new: "novo",
   "Choose another repository": "Escolher outro repositório",
   Closed: "Fechado",
@@ -462,8 +466,9 @@ export const ptBR = {
   Main: "Principal",
   Merged: "Mesclado",
   "No changes available.": "Nenhuma diferença disponível.",
-  "No commits match “{0}”. Search by title, task, author or the first characters of the hash.":
-    "Nenhum commit com “{0}”. Busque pelo título, pela tarefa, pelo autor ou pelas primeiras letras do hash.",
+  "No commits match “{0}”.": "Nenhum commit com “{0}”.",
+  "Search by title, task, author or the first characters of the hash.":
+    "Busque pelo título, pela tarefa, pelo autor ou pelas primeiras letras do hash.",
   "No commits of its own in the loaded history.":
     "Nenhum commit próprio no histórico carregado.",
   "No files changed.": "Nenhum arquivo alterado.",

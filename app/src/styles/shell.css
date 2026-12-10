@@ -760,6 +760,49 @@ html:is(
     transform: translateX(var(--tab-slide-distance));
   }
 }
+::view-transition-group(.sidebar-tab-forward),
+::view-transition-group(.sidebar-tab-back) {
+  animation: none;
+}
+::view-transition-image-pair(.sidebar-tab-forward),
+::view-transition-image-pair(.sidebar-tab-back) {
+  overflow: clip;
+  background: var(--bg-window);
+}
+::view-transition-old(.sidebar-tab-forward),
+::view-transition-new(.sidebar-tab-forward),
+::view-transition-old(.sidebar-tab-back),
+::view-transition-new(.sidebar-tab-back) {
+  --sidebar-tab-distance: 12px;
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+  mix-blend-mode: normal;
+}
+::view-transition-old(.sidebar-tab-back),
+::view-transition-new(.sidebar-tab-back) {
+  --sidebar-tab-distance: -12px;
+}
+::view-transition-old(.sidebar-tab-forward),
+::view-transition-old(.sidebar-tab-back) {
+  animation: sidebar-tab-out 180ms ease-out both;
+}
+::view-transition-new(.sidebar-tab-forward),
+::view-transition-new(.sidebar-tab-back) {
+  animation: sidebar-tab-in 250ms var(--ease) both;
+}
+@keyframes sidebar-tab-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--sidebar-tab-distance)));
+  }
+}
+@keyframes sidebar-tab-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--sidebar-tab-distance));
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-old(.tab-slide-forward),
   ::view-transition-old(.tab-slide-back),

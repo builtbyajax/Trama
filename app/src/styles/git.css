@@ -20,6 +20,35 @@
 .git-split.list-hidden {
   grid-template-columns: minmax(0, 1fr);
 }
+.history-pane,
+.history-skeleton {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+.history-pane {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+}
+.history-skeleton.exiting {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--history-loading-surface, var(--bg-canvas));
+  animation: history-skeleton-fade 360ms ease-out both;
+}
+@keyframes history-skeleton-fade {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .history-skeleton.exiting {
+    visibility: hidden;
+    animation-duration: 1ms;
+  }
+}
 .empty-actions {
   display: flex;
   gap: var(--sp-2);
@@ -78,12 +107,15 @@
   border-right: 1px solid var(--line-subtle);
 }
 .history-loading-local {
+  min-height: 18px;
+}
+.history-loading-branch {
   display: grid;
-  gap: var(--sp-2);
-  padding: var(--sp-2);
-  margin-inline: var(--sp-2);
-  background: var(--bg-raised);
-  border-radius: 8px;
+  place-items: center;
+  width: min(168px, 60%);
+  height: var(--h-chip);
+  border-radius: 999px;
+  background: var(--field-fill);
 }
 .history-loading-commits {
   position: relative;
@@ -93,24 +125,47 @@
   content: "";
   position: absolute;
   background: var(--line);
-  inset: 23px auto 23px 11px;
+  inset: 23px auto 23px 7px;
   width: 1px;
+}
+.history-loading-commits .skeleton-row {
+  grid-template-columns: 15px minmax(0, 1fr) 54px;
+  gap: 4px;
+  padding-inline: 0 8px;
 }
 .history-loading-commits .skeleton-icon {
   position: relative;
   width: 7px;
   height: 7px;
   border-radius: 50%;
+  justify-self: center;
 }
 .history-loading-commits .skeleton-row:first-child .skeleton-icon {
   background: var(--accent);
 }
 .history-loading-title {
-  display: grid;
-  gap: var(--sp-3);
+  align-items: center;
 }
-.history-loading-title .skeleton-line:first-child {
+.history-loading-title > .skeleton-line {
   height: 14px;
+}
+.history-loading-meta {
+  min-height: calc(var(--fs-sm) * 1.45);
+}
+.route-name:has(.skeleton-line),
+.route-caption:has(.skeleton-line) {
+  display: grid;
+  align-items: center;
+  max-width: 100%;
+}
+.route-name:has(.skeleton-line) {
+  min-height: calc(var(--fs-sm) * 1.45);
+}
+.route-caption:has(.skeleton-line) {
+  min-height: calc(var(--fs-sm) * 1.35);
+}
+.route .skeleton-line {
+  max-width: 100%;
 }
 .history-loading-files {
   --skeleton-row-height: 30px;
@@ -141,6 +196,12 @@
   flex: 1;
   min-width: 0;
   margin: 0 4px 0 0;
+}
+.history-tools .notes-search input {
+  padding-inline-end: 10px;
+}
+.history-tools .notes-search input:placeholder-shown {
+  text-overflow: ellipsis;
 }
 .history-list {
   flex: 1;
@@ -298,8 +359,13 @@
 }
 .history-note {
   margin: 4px 10px;
+  margin-inline-start: 8px;
   font-size: var(--fs-sm);
   color: var(--ink-3);
+}
+.history-search-miss {
+  display: block;
+  margin-bottom: 4px;
 }
 
 /* the graph, one commit per row */
@@ -535,7 +601,7 @@
   align-items: flex-start;
   gap: 10px;
 }
-.detail-top h2 {
+.git-heading {
   flex: 1;
   min-width: 0;
   font-size: var(--fs-title);
@@ -749,6 +815,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: calc(var(--h-sm) + 16px);
   padding: 10px 8px 6px;
   background: var(--bg-canvas);
   font-size: var(--fs-sm);
@@ -761,9 +828,13 @@
 .detail-files-head .button {
   margin-left: auto;
 }
-.detail-files > .section-empty,
-.detail-files > .form-error {
+.history-file-content > .section-empty,
+.history-file-content > .form-error {
   padding: 4px 8px;
+}
+.history-file-content .history-skeleton.exiting {
+  z-index: 0;
+  background: transparent;
 }
 .diff-blocks {
   flex: none;
@@ -774,7 +845,7 @@
   width: 8px;
   height: 8px;
   border-radius: 2px;
-  background: var(--control);
+  background: color-mix(in srgb, var(--control) 62%, var(--ink-3));
 }
 .diff-blocks i.add {
   background: var(--s-done);
@@ -933,6 +1004,10 @@
   flex: 1;
   min-height: 0;
   min-width: 0;
+  --history-loading-surface: var(--bg-window);
+}
+.sidebar-history > .history-pane {
+  flex: 1;
 }
 .sidebar-history .history-nav {
   flex: 1;
@@ -943,6 +1018,7 @@
 }
 .sidebar-history .history-tools {
   padding-inline: 0;
+  padding-block-end: 6px;
   border-bottom: 0;
 }
 .sidebar-history .history-list {
@@ -952,4 +1028,13 @@
 }
 .sidebar-history .history-section-head {
   background: var(--bg-window);
+}
+.sidebar-history .history-section:first-child > h3 {
+  min-height: var(--h-sm);
+}
+.sidebar-history .history-section:first-child > :is(h3, .history-section-head) {
+  margin-block-start: 0;
+}
+.sidebar-history .history-section:first-child > .history-section-head {
+  padding-block-start: 0;
 }

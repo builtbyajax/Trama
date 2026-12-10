@@ -387,7 +387,7 @@ export function App() {
   const reading = panel === "git" && diffTitle !== null;
   const { sidebarExpanded, sidebarWidth, setSidebarWidth, toggleSidebar } =
     useSidebarLayout();
-  // Notes and History swap the sidebar's contents and use the same open state.
+  // Notes, History and the diff swap the sidebar's contents and share its open state.
   const [unavailableNotesFolder, setUnavailableNotesFolder] = useState<Pick<
     Project,
     "id" | "documentsFolder"
@@ -418,12 +418,12 @@ export function App() {
     !repositoryUnavailable
       ? project
       : null;
-  const sidebarVisible = !reading && sidebarExpanded;
+  const sidebarVisible = sidebarExpanded;
   const inPreferences = destination.kind === "preferences";
   const [sidebarPreview, setSidebarPreview] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const pointerOutsidePreview = useRef(false);
-  const canPreviewSidebar = !inPreferences && !reading && !sidebarVisible;
+  const canPreviewSidebar = !inPreferences && !sidebarVisible;
   const previewingSidebar = canPreviewSidebar && sidebarPreview;
   useEffect(() => {
     setSidebarPreview(false);
@@ -1618,69 +1618,79 @@ export function App() {
                 )
               }
             />
-          ) : !reading ? (
-            <Sidebar
-              projects={data.projects}
-              reviewCounts={Object.fromEntries(
-                data.projects.map((project) => [
-                  project.id,
-                  data.tasks.filter(
-                    (task) =>
-                      task.projectId === project.id && task.status === "review",
-                  ).length,
-                ]),
-              )}
-              agentCounts={Object.fromEntries(
-                data.projects.map((project) => [
-                  project.id,
-                  data.tasks.filter(
-                    (task) =>
-                      task.projectId === project.id && isAgentWorking(task),
-                  ).length,
-                ]),
-              )}
-              workingCount={data.tasks.filter(isAgentWorking).length}
-              updateAvailable={updater.updateNoticeDismissed}
-              destination={destination}
-              onNavigate={(next) => navigate(next, true)}
-              onAddProject={() => setProjectComposer({})}
-              onEditProject={(project) => setProjectComposer({ project })}
-              onDeleteProject={setProjectDelete}
-              onMoveProject={setProjectMove}
-              workspace={
-                workspaces.list && (
-                  <WorkspaceButton
-                    list={workspaces.list}
-                    rail={false}
-                    onSwitch={workspaces.switchTo}
-                    onEdit={(workspace) =>
-                      workspaces.setComposer({ workspace })
-                    }
-                    onCreate={() => workspaces.setComposer({})}
-                    onOpen={workspaces.open}
-                    onManage={() => navigate({ kind: "preferences" }, true)}
-                    onMenuOpenChange={setWorkspaceMenuOpen}
-                  />
-                )
-              }
-              onShortcuts={() => setShortcutsOpen(true)}
-              rail={false}
-              collapsed={!sidebarVisible}
-              preview={previewingSidebar}
-              historyHost={historyAside ? setHistoryHost : undefined}
-              width={sidebarWidth}
-              onWidth={setSidebarWidth}
-              notes={
-                notesAside
-                  ? {
-                      project: notesAside,
-                      host: setNotesHost,
-                      onBack: () => setProjectMode("project"),
-                    }
-                  : undefined
-              }
-            />
-          ) : null}
+          ) : (
+            <ViewTransition
+              default="none"
+              update={{
+                "tab-slide-forward": "sidebar-tab-forward",
+                "tab-slide-back": "sidebar-tab-back",
+                default: "none",
+              }}
+            >
+              <Sidebar
+                projects={data.projects}
+                reviewCounts={Object.fromEntries(
+                  data.projects.map((project) => [
+                    project.id,
+                    data.tasks.filter(
+                      (task) =>
+                        task.projectId === project.id &&
+                        task.status === "review",
+                    ).length,
+                  ]),
+                )}
+                agentCounts={Object.fromEntries(
+                  data.projects.map((project) => [
+                    project.id,
+                    data.tasks.filter(
+                      (task) =>
+                        task.projectId === project.id && isAgentWorking(task),
+                    ).length,
+                  ]),
+                )}
+                workingCount={data.tasks.filter(isAgentWorking).length}
+                updateAvailable={updater.updateNoticeDismissed}
+                destination={destination}
+                onNavigate={(next) => navigate(next, true)}
+                onAddProject={() => setProjectComposer({})}
+                onEditProject={(project) => setProjectComposer({ project })}
+                onDeleteProject={setProjectDelete}
+                onMoveProject={setProjectMove}
+                workspace={
+                  workspaces.list && (
+                    <WorkspaceButton
+                      list={workspaces.list}
+                      rail={false}
+                      onSwitch={workspaces.switchTo}
+                      onEdit={(workspace) =>
+                        workspaces.setComposer({ workspace })
+                      }
+                      onCreate={() => workspaces.setComposer({})}
+                      onOpen={workspaces.open}
+                      onManage={() => navigate({ kind: "preferences" }, true)}
+                      onMenuOpenChange={setWorkspaceMenuOpen}
+                    />
+                  )
+                }
+                onShortcuts={() => setShortcutsOpen(true)}
+                rail={false}
+                collapsed={!sidebarVisible}
+                preview={previewingSidebar}
+                historyHost={historyAside ? setHistoryHost : undefined}
+                width={sidebarWidth}
+                onWidth={setSidebarWidth}
+                notes={
+                  notesAside
+                    ? {
+                        project: notesAside,
+                        host: setNotesHost,
+                        onBack: () => setProjectMode("project"),
+                      }
+                    : undefined
+                }
+              />
+            </ViewTransition>
+          )}
           <main className="island">
             <div className="project-body">
               <ViewTransition
@@ -1838,7 +1848,6 @@ export function App() {
                         listHost={historyAside ? historyHost : undefined}
                         listHidden={!sidebarExpanded}
                         diffOpen={diffTitle !== null}
-                        diffFilesHidden={!sidebarExpanded}
                         onDiff={setDiffTitle}
                         onUnavailableRepository={setUnavailableRepository}
                         notify={notify}

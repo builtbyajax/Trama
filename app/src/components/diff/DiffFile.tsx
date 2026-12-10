@@ -25,7 +25,7 @@ function estimate(file: FileDiff, layout: "side" | "inline") {
     rows +=
       1 +
       (layout === "side" ? pairLines(hunk.lines).length : hunk.lines.length);
-  return rows * ROW + 8;
+  return rows * ROW;
 }
 
 /**
@@ -34,6 +34,7 @@ function estimate(file: FileDiff, layout: "side" | "inline") {
  * opens at once.
  */
 export function DiffFile({
+  projectId,
   file,
   index,
   layout,
@@ -45,6 +46,7 @@ export function DiffFile({
   copied,
   onCopy,
 }: {
+  projectId: string;
   file: FileDiff;
   index: number;
   layout: "side" | "inline";
@@ -58,6 +60,8 @@ export function DiffFile({
 }) {
   const ref = useRef<HTMLElement>(null);
   const [near, setNear] = useState(eager);
+  const [retainBody, setRetainBody] = useState(!collapsed);
+  if (!collapsed && !retainBody) setRetainBody(true);
   useEffect(() => {
     if (near || !ref.current) return;
     const observer = new IntersectionObserver(
@@ -134,26 +138,38 @@ export function DiffFile({
           <CopyIcon copied={copied} size={13} />
         </button>
       </header>
-      {!collapsed && (
-        <div
-          className={`diff-file-body ${layout}`}
-          style={near ? undefined : { height: estimate(file, layout) }}
-        >
-          {!near ? null : file.isBinary ? (
-            <p className="diff-placeholder">
-              {t("Binary file, or too large to preview.")}
-            </p>
-          ) : file.hunks.length === 0 ? (
-            <p className="diff-placeholder">
-              {file.change === "renamed"
-                ? t("File renamed with no content changes.")
-                : t("No text changes in this file.")}
-            </p>
-          ) : (
-            <DiffHunks file={file} layout={layout} />
-          )}
-        </div>
-      )}
+      <div
+        className="diff-file-content"
+        inert={collapsed}
+        onTransitionEnd={(event) => {
+          if (
+            collapsed &&
+            event.target === event.currentTarget &&
+            event.propertyName === "opacity"
+          )
+            setRetainBody(false);
+        }}
+      >
+        {retainBody && (
+          <div className={`diff-file-body ${layout}`}>
+            {!near ? (
+              <div style={{ height: estimate(file, layout) }} />
+            ) : file.isBinary ? (
+              <p className="diff-placeholder">
+                {t("Binary file, or too large to preview.")}
+              </p>
+            ) : file.hunks.length === 0 ? (
+              <p className="diff-placeholder">
+                {file.change === "renamed"
+                  ? t("File renamed with no content changes.")
+                  : t("No text changes in this file.")}
+              </p>
+            ) : (
+              <DiffHunks projectId={projectId} file={file} layout={layout} />
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

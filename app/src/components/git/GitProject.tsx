@@ -1,6 +1,13 @@
 import { createPortal } from "react-dom";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { LoadingMark, SkeletonLine, SkeletonRows } from "../Loading";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { SkeletonLine, SkeletonRows } from "../Loading";
 import {
   copyText,
   errorMessage,
@@ -34,8 +41,13 @@ import { DiffViewer, type DiffContext } from "../diff/DiffViewer";
 import { Icon } from "../Icon";
 import { ContextMenu, type MenuItem } from "../Sidebar";
 import { MoreMenu } from "../Topbar";
-import { HistoryDetail, type Selected } from "./HistoryDetail";
+import {
+  HistoryDetail,
+  HistoryDetailLoading,
+  type Selected,
+} from "./HistoryDetail";
 import { HistoryNav } from "./HistoryNav";
+import { HistorySkeleton } from "./HistorySkeleton";
 import { frontTitle, useLoad } from "./parts";
 import { t } from "../../lib/i18n";
 
@@ -52,7 +64,6 @@ export function GitProject({
   listHidden,
   listHost,
   diffOpen,
-  diffFilesHidden,
   notify,
   onDiff,
   onUnavailableRepository,
@@ -70,7 +81,6 @@ export function GitProject({
   listHost?: HTMLElement | null;
   /** The diff shows while the app keeps it open: the topbar's Back closes it from there. */
   diffOpen: boolean;
-  diffFilesHidden: boolean;
   notify: (text: string, error?: boolean) => void;
   /** Tells the app the title of the diff that opened, or null when it closed. */
   onDiff: (title: string | null) => void;
@@ -286,7 +296,7 @@ export function GitProject({
           }
         : selected.kind === "front"
           ? { project: project.name, task: selected.front.task }
-          : { project: project.name };
+          : { project: project.name, localChanges: true };
     showDiff({ files: list, title, initialFile: path, context });
   };
 
@@ -419,7 +429,11 @@ export function GitProject({
       </div>
     );
   if (!data || !fronts || !reach)
-    return <GitLoading listHost={listHost} listHidden={listHidden} />;
+    return (
+      <>
+        <GitHistoryLayout listHost={listHost} listHidden={listHidden} />
+      </>
+    );
 
   const tools = (
     <>
@@ -500,14 +514,15 @@ export function GitProject({
   );
   return (
     <>
-      {!reading && listHost && createPortal(historyNav, listHost)}
-      <div className="git-page" hidden={Boolean(reading)}>
-        <div
-          className={`git-split ${listHidden || listHost !== undefined ? "list-hidden" : ""}`}
-        >
-          {!listHidden && listHost === undefined && historyNav}
+      <GitHistoryLayout
+        listHost={listHost}
+        listHidden={listHidden}
+        hidden={Boolean(reading)}
+        nav={historyNav}
+        detail={
           <HistoryDetail
             key={picked}
+            visible={!reading}
             selected={selected}
             data={data}
             fronts={fronts}
@@ -522,12 +537,13 @@ export function GitProject({
               onCopyHash: copyHash,
             }}
           />
-        </div>
-      </div>
+        }
+      />
       {reading && (
         <DiffViewer
           {...diff}
-          filesHidden={diffFilesHidden}
+          projectId={project.id}
+          filesHost={listHost ?? null}
           notify={notify}
           onOpenTask={(task) => {
             showDiff(null);
@@ -555,15 +571,52 @@ export function GitProject({
   );
 }
 
-/** Commits reachable from `branch`, in the loaded order; every commit without one. */
-function GitLoading({
+function GitHistoryLayout({
   listHost,
   listHidden,
+  hidden = false,
+  nav,
+  detail,
 }: {
   listHost?: HTMLElement | null;
   listHidden: boolean;
+  hidden?: boolean;
+  nav?: ReactNode;
+  detail?: ReactNode;
 }) {
+  const loading = detail === undefined;
   const list = (
+    <div className="history-pane">
+      {nav}
+      <HistorySkeleton loading={loading}>
+        <GitLoadingNav />
+      </HistorySkeleton>
+    </div>
+  );
+  return (
+    <>
+      {!hidden && listHost && createPortal(list, listHost)}
+      <div className="git-page" hidden={hidden}>
+        <div
+          className={`git-split ${listHidden || listHost !== undefined ? "list-hidden" : ""}`}
+        >
+          {!listHidden && listHost === undefined && list}
+          <div className="history-pane">
+            {detail}
+            <HistorySkeleton loading={loading}>
+              <HistoryDetailLoading
+                showStatus={listHidden || listHost === null}
+              />
+            </HistorySkeleton>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function GitLoadingNav() {
+  return (
     <nav className="history-nav" aria-label={t("History")}>
       <div className="history-tools">
         <label className="notes-search">
@@ -574,55 +627,63 @@ function GitLoading({
             placeholder={t("Search commits, tasks or branches")}
           />
         </label>
+        <button
+          type="button"
+          className="icon-button"
+          disabled
+          aria-label={t("Refresh")}
+        >
+          <Icon name="refresh" size={14} />
+        </button>
+        <button
+          type="button"
+          className="icon-button"
+          disabled
+          aria-label={t("Repository actions")}
+        >
+          <Icon name="more" size={16} />
+        </button>
       </div>
       <div className="history-list scroll">
         <section className="history-section">
           <h3>{t("Now")}</h3>
-          <div className="history-loading-local">
-            <span>{t("Local changes")}</span>
-            <SkeletonLine width="88px" />
+          <div className="history-item selected">
+            <span className="history-lead">
+              <span className="skeleton-icon" />
+            </span>
+            <span className="history-main">
+              <span className="history-title">{t("Local changes")}</span>
+              <span className="history-sub history-loading-local">
+                <SkeletonLine width="88px" />
+                <SkeletonLine width="28px" />
+              </span>
+            </span>
           </div>
         </section>
         <section className="history-section">
-          <div className="history-section-head loading-head">
+          <div className="history-section-head">
             <h3>{t("Timeline")}</h3>
-            <LoadingMark label={t("Loading Git history…")} />
+            <span className="history-loading-branch" aria-hidden="true">
+              <SkeletonLine width="70%" />
+            </span>
+            <span
+              className="sr-only"
+              role="status"
+              aria-label={t("Loading Git history…")}
+            />
           </div>
-          <SkeletonRows count={6} detail className="history-loading-commits" />
+          <SkeletonRows
+            count={6}
+            detail
+            className="history-loading-commits search-skeleton"
+          />
         </section>
       </div>
     </nav>
   );
-  return (
-    <>
-      {listHost && createPortal(list, listHost)}
-      <div className="git-page">
-        <div
-          className={`git-split ${listHidden || listHost !== undefined ? "list-hidden" : ""}`}
-        >
-          {!listHidden && listHost === undefined && list}
-          <section className="history-detail" aria-label={t("Details")}>
-            <header className="detail-head history-loading-title">
-              <SkeletonLine width="64%" />
-              <SkeletonLine width="28%" />
-              <SkeletonLine width="78%" />
-            </header>
-            <div className="detail-files scroll">
-              <div className="detail-files-head loading-head">
-                <strong>{t("Files")}</strong>
-                {(listHidden || listHost === null) && (
-                  <LoadingMark label={t("Loading Git history…")} />
-                )}
-              </div>
-              <SkeletonRows className="history-loading-files" />
-            </div>
-          </section>
-        </div>
-      </div>
-    </>
-  );
 }
 
+/** Commits reachable from `branch`, in the loaded order; every commit without one. */
 function filterByBranch(data: GitSnapshot, branch: string | null) {
   if (!branch) return data.commits;
   const head = data.branches.find((b) => b.name === branch)?.commitId;

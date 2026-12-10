@@ -1,6 +1,7 @@
 import {
   memo,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   type KeyboardEvent,
@@ -9,6 +10,7 @@ import {
 } from "react";
 import type { Front, Fronts, Reach } from "../../lib/fronts";
 import { commitGraph, type GraphRow, type Segment } from "../../lib/graph";
+import { animateVisiblePageReveal } from "../../lib/pageReveal";
 import type { FileDiff, GitCommit, GitSnapshot, Task } from "../../lib/types";
 import { Glyph } from "../BoardFilters";
 import { Icon } from "../Icon";
@@ -157,7 +159,16 @@ export function HistoryNav({
   /** A commit's changed files, for the count in its card. */
   commitFiles: (id: string) => Promise<FileDiff[]>;
 }) {
+  const nav = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  useLayoutEffect(
+    () =>
+      animateVisiblePageReveal(
+        nav.current,
+        ".history-tools, .history-section > h3, .history-item, .history-section-head, .history-row, .history-note",
+      ),
+    [],
+  );
   const graph = useMemo(() => commitGraph(commits), [commits]);
   const lanes = Math.min(
     maxLanes,
@@ -235,7 +246,7 @@ export function HistoryNav({
   }
 
   return (
-    <nav className="history-nav" aria-label={t("History")}>
+    <nav ref={nav} className="history-nav" aria-label={t("History")}>
       <div className="history-tools">
         <label className="notes-search">
           <Icon name="search" size={13} />
@@ -362,12 +373,20 @@ export function HistoryNav({
           </div>
           {commits.length === 0 && (
             <p className="history-note">
-              {searching
-                ? t(
-                    "No commits match “{0}”. Search by title, task, author or the first characters of the hash.",
-                    [query.trim()],
-                  )
-                : t("The history shows up here after the first commit.")}
+              {searching ? (
+                <>
+                  <span className="history-search-miss truncate">
+                    {t("No commits match “{0}”.", [query.trim()])}
+                  </span>
+                  <span>
+                    {t(
+                      "Search by title, task, author or the first characters of the hash.",
+                    )}
+                  </span>
+                </>
+              ) : (
+                t("The history shows up here after the first commit.")
+              )}
             </p>
           )}
           <div

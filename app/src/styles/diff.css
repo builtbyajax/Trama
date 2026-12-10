@@ -1,4 +1,4 @@
-/* The diff opens in the project's island, under the app's topbar and beside its rail. Both
+/* The diff opens in the project's island, under the topbar and beside the app sidebar. Both
    layouts wrap long lines, so a file never scrolls sideways. */
 .diff-screen {
   flex: 1;
@@ -18,32 +18,16 @@
 .diff-screen:focus {
   outline: none;
 }
-.diff-files[hidden] {
-  display: none;
-}
 .diff-files {
-  flex: none;
-  width: 240px;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--line-subtle);
-  overflow: hidden;
 }
 .diff-files-head {
   flex: none;
-  display: grid;
-  gap: 10px;
-  padding: 14px 14px 8px;
-}
-.diff-files-head .section-head {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-  padding: 0 4px;
-}
-.diff-files-head h3 {
-  font-size: var(--fs-md);
-  font-weight: 600;
+  padding: 10px 0 8px;
 }
 .diff-files-head .notes-search {
   margin: 0;
@@ -53,7 +37,8 @@
   min-height: 0;
   overflow-y: scroll;
   overscroll-behavior: contain;
-  padding: 4px calc(8px - var(--bar)) 12px 8px;
+  margin-inline-end: calc(-1 * var(--sidebar-inset));
+  padding: 4px calc(var(--sidebar-inset) - var(--bar)) 12px 0;
 }
 /* Folders close with everything below; each level steps in 12px. */
 .diff-folder {
@@ -120,28 +105,6 @@
   color: var(--ink-3);
   font-size: var(--fs-sm);
 }
-.diff-files-foot {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 10px 14px;
-  border-top: 1px solid var(--line-subtle);
-  color: var(--ink-3);
-  font-size: var(--fs-xs);
-}
-.diff-files-foot kbd {
-  padding: 3px 5px;
-  border: 1px solid var(--line-subtle);
-  border-radius: 4px;
-  background: var(--control);
-  font-size: 10px;
-  line-height: 1;
-}
-.diff-files-foot span {
-  margin-left: 2px;
-}
-
 /* the change and its files, in one scroll */
 .diff-main {
   position: relative;
@@ -165,16 +128,6 @@
   align-items: flex-start;
   gap: 12px;
 }
-.diff-context h1 {
-  flex: 1;
-  min-width: 0;
-  font-size: var(--fs-title);
-  font-weight: 600;
-  line-height: 1.35;
-  text-wrap: balance;
-  user-select: text;
-}
-/* The commit's node, as on the history line. */
 .diff-mark {
   flex: none;
   width: 22px;
@@ -183,7 +136,8 @@
   display: grid;
   place-items: center;
 }
-.diff-mark::before {
+/* A solid node for changes already recorded in Git. */
+.diff-mark:empty::before {
   content: "";
   width: 10px;
   height: 10px;
@@ -280,7 +234,6 @@
 /* The section clips its head, so a head pushed to the end of the file keeps the rounded corners.
    Clip, unlike hidden, doesn't make a scroll box, so the head still sticks. */
 .diff-file {
-  border: 1px solid var(--line-subtle);
   border-radius: 10px;
   background: var(--bg-raised);
   overflow: clip;
@@ -295,10 +248,7 @@
   gap: 10px;
   padding: 0 8px 0 10px;
   border-radius: 10px 10px 0 0;
-  background: var(--bg-raised);
-  /* A shadow, not a border: pushed to the end of the file it falls under the section's border,
-     which clips it, so the two lines never stack. */
-  box-shadow: 0 1px 0 var(--line-subtle);
+  background: var(--control);
 }
 .diff-letter {
   flex: none;
@@ -328,8 +278,8 @@
 .diff-new {
   flex: none;
   padding: 1px 6px;
-  border: 1px solid color-mix(in srgb, var(--s-done) 30%, transparent);
   border-radius: 5px;
+  background: color-mix(in srgb, var(--s-done) 13%, transparent);
   color: var(--s-done);
   font-size: var(--fs-xs);
 }
@@ -345,19 +295,18 @@
 .diff-file-head .segmented {
   margin-left: 4px;
 }
-.diff-file.collapsed .diff-file-head {
-  box-shadow: none;
-  border-radius: 10px;
-}
-/* Stuck over the code, the head is square, so the lines under it don't show past its corners. */
+/* The section clips the corners when the header is stuck over the code. */
 .diff-file[data-stuck] .diff-file-head {
   border-radius: 0;
 }
 .diff-chevron .icon {
-  transition: transform 0.18s var(--ease);
+  transition:
+    transform 180ms var(--ease),
+    translate 180ms var(--ease);
 }
 .diff-file.collapsed .diff-chevron .icon {
   transform: rotate(-90deg);
+  translate: 0 -2px;
 }
 .diff-path {
   flex: 1;
@@ -374,37 +323,72 @@
 .diff-path span {
   color: var(--ink-3);
 }
+.diff-file-content {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 160ms var(--ease),
+    opacity 160ms ease;
+}
+.diff-file.collapsed .diff-file-content {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
 .diff-file-body {
+  min-height: 0;
   overflow: hidden;
   border-radius: 0 0 10px 10px;
   font: var(--fs-sm) / 20px var(--mono);
   user-select: text;
 }
-.diff-hunks {
-  padding-bottom: 8px;
+.diff-row-group {
+  position: relative;
+  overflow: clip;
+}
+.diff-layout-snapshot {
+  position: absolute;
+  inset: 0 0 auto;
+  background: var(--bg-raised);
+  overflow-anchor: none;
+  pointer-events: none;
 }
 .hunk-gap {
   height: 30px;
   display: flex;
   align-items: center;
-  border-block: 1px solid var(--line-subtle);
+  gap: 10px;
+  padding-inline: 12px;
   background: var(--bg-canvas);
   color: var(--ink-3);
   font: var(--fs-xs) / 1 var(--font);
 }
-.diff-hunk:first-child .hunk-gap {
-  border-top: 0;
-}
-.hunk-gap > span {
+.hunk-gap-toggle {
+  flex: none;
   min-width: 0;
+  max-width: 100%;
+  height: 100%;
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 0 12px;
-  white-space: nowrap;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
 }
-.hunk-gap .icon {
+.hunk-gap-toggle .icon {
+  flex: none;
   color: var(--ink-off);
+}
+.hunk-gap-toggle:hover:not([aria-disabled="true"]),
+.hunk-gap-toggle:focus-visible {
+  color: var(--ink);
+}
+.hunk-gap-toggle:hover:not([aria-disabled="true"]) > span,
+.hunk-gap-toggle:focus-visible > span {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .hunk-gap code {
   min-width: 0;
@@ -412,6 +396,27 @@
   text-overflow: ellipsis;
   font-family: var(--mono);
   color: var(--ink-2);
+}
+.hunk-context {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 160ms var(--ease),
+    opacity 160ms ease;
+}
+.hunk-context[data-expanded="true"] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+.hunk-context-rows {
+  min-height: 0;
+  overflow: hidden;
+}
+.hunk-context-error {
+  padding-inline: 12px;
+  color: var(--danger);
+  font-size: var(--fs-xs);
 }
 .diff-pair {
   display: grid;
@@ -422,8 +427,8 @@
   display: flex;
   min-width: 0;
 }
-.diff-cell + .diff-cell {
-  border-left: 1px solid var(--line-subtle);
+.diff-cell:where(:last-child) {
+  background: var(--card);
 }
 .diff-cell code,
 .diff-inline code {
@@ -446,8 +451,7 @@
 .line-number {
   flex: none;
   width: var(--num-w, 6ch);
-  padding-right: 8px;
-  text-align: right;
+  text-align: center;
   color: var(--ink-3);
   font-variant-numeric: tabular-nums;
   user-select: none;
@@ -485,7 +489,7 @@
   color: color-mix(in srgb, var(--danger) 75%, transparent);
 }
 .diff-cell.blank {
-  background: repeating-linear-gradient(
+  background-image: repeating-linear-gradient(
     135deg,
     transparent 0 6px,
     rgba(255, 255, 255, 0.018) 6px 7px
@@ -515,9 +519,6 @@
   font-family: var(--font);
 }
 @container diff (max-width: 980px) {
-  .diff-files {
-    width: 200px;
-  }
   .diff-file-stats .diff-blocks {
     display: none;
   }

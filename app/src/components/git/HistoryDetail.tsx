@@ -6,6 +6,7 @@ import {
   type Reach,
 } from "../../lib/fronts";
 import { totals } from "../../lib/diff";
+import { animateVisiblePageReveal } from "../../lib/pageReveal";
 import {
   dateTime,
   statusTitle,
@@ -16,9 +17,10 @@ import {
   type Task,
 } from "../../lib/types";
 import { FormError } from "../FormError";
-import { LoadingMark, SkeletonRows } from "../Loading";
+import { LoadingMark, SkeletonLine, SkeletonRows } from "../Loading";
 import { Glyph } from "../BoardFilters";
 import { Icon, StatusIcon } from "../Icon";
+import { HistorySkeleton } from "./HistorySkeleton";
 import {
   CommitPeek,
   FileRows,
@@ -206,9 +208,13 @@ function stops(
   ];
 }
 
-function Route({ list }: { list: Stop[] }) {
+function Route({ list, loading = false }: { list: Stop[]; loading?: boolean }) {
   return (
-    <ol className="route" aria-label={t("Where it is")}>
+    <ol
+      className="route"
+      aria-label={t("Where it is")}
+      aria-hidden={loading || undefined}
+    >
       {list.map((stop) => (
         <li key={stop.name} className={`route-stop ${stop.state}`}>
           <span className="route-rail" aria-hidden="true">
@@ -216,11 +222,53 @@ function Route({ list }: { list: Stop[] }) {
             <span className="route-dot" />
             <span className="route-line after" />
           </span>
-          <span className="route-name">{stop.name}</span>
-          <span className="route-caption">{stop.caption}</span>
+          <span className="route-name">
+            {loading ? <SkeletonLine width="40px" /> : stop.name}
+          </span>
+          <span className="route-caption">
+            {loading ? <SkeletonLine width="52px" /> : stop.caption}
+          </span>
         </li>
       ))}
     </ol>
+  );
+}
+
+const loadingStops: Stop[] = [
+  "local",
+  "commit",
+  "remote",
+  "review",
+  "main",
+].map((name) => ({ name, state: "", caption: "" }));
+
+export function HistoryDetailLoading({ showStatus }: { showStatus: boolean }) {
+  return (
+    <section
+      className="history-detail"
+      aria-label={t("Details")}
+      aria-busy="true"
+    >
+      <header className="detail-head">
+        <div className="detail-top history-loading-title" aria-hidden="true">
+          <span className="detail-mark">
+            <span className="skeleton-icon" />
+          </span>
+          <SkeletonLine width="clamp(100px, 25%, 180px)" />
+        </div>
+        <div className="detail-meta history-loading-meta">
+          <SkeletonLine width="128px" />
+        </div>
+        <Route list={loadingStops} loading />
+      </header>
+      <div className="detail-files scroll">
+        <div className="detail-files-head loading-head">
+          <strong>{t("Files")}</strong>
+          {showStatus && <LoadingMark label={t("Loading Git history…")} />}
+        </div>
+        <SkeletonRows className="history-loading-files" />
+      </div>
+    </section>
   );
 }
 
@@ -266,6 +314,7 @@ function AgentSummary({ text }: { text: string }) {
  * changed, as a list to scan; the changed text opens over the whole window.
  */
 export function HistoryDetail({
+  visible,
   selected,
   data,
   fronts,
@@ -273,6 +322,7 @@ export function HistoryDetail({
   files,
   actions,
 }: {
+  visible: boolean;
   selected: Selected;
   data: GitSnapshot;
   fronts: Fronts;
@@ -280,6 +330,20 @@ export function HistoryDetail({
   files: { value?: FileDiff[]; error: string; loading: boolean };
   actions: DetailActions;
 }) {
+  const header = useRef<HTMLElement>(null);
+  const fileList = useRef<HTMLDivElement>(null);
+  const filesReady =
+    !files.loading && !files.error && files.value !== undefined;
+  useLayoutEffect(() => {
+    if (visible) return animateVisiblePageReveal(header.current, ":scope > *");
+  }, [visible]);
+  useLayoutEffect(() => {
+    if (visible && filesReady)
+      return animateVisiblePageReveal(
+        fileList.current,
+        ".file-list > li, .section-empty",
+      );
+  }, [visible, filesReady]);
   const list = files.value ?? [];
   const sum = totals(list);
   let mark, title, action, meta, summary;
@@ -410,17 +474,17 @@ export function HistoryDetail({
   }
   return (
     <section className="history-detail" aria-label={t("Details")}>
-      <header className="detail-head">
+      <header ref={header} className="detail-head">
         <div className="detail-top">
           {mark}
-          <h2>{title}</h2>
+          <h2 className="git-heading">{title}</h2>
           {action}
         </div>
         <div className="detail-meta">{meta}</div>
         <Route list={stops(selected, data, fronts, reach)} />
         {summary}
       </header>
-      <div className="detail-files scroll">
+      <div ref={fileList} className="detail-files scroll">
         <div className="detail-files-head loading-head">
           <strong>
             {files.loading
@@ -437,7 +501,7 @@ export function HistoryDetail({
               </span>
               <button
                 type="button"
-                className="button small"
+                className="button ghost small"
                 data-tooltip={t("Files next to the changed text  {0}", [
                   shortcutLabel(["enter"]),
                 ])}
@@ -449,35 +513,41 @@ export function HistoryDetail({
             </>
           )}
         </div>
-        {files.error ? (
-          <FormError message={files.error} />
-        ) : files.loading ? (
-          <SkeletonRows
-            count={
-              selected.kind === "working"
-                ? Math.min(data.workingChanges.length, 3)
-                : undefined
-            }
-            className="history-loading-files"
-          />
-        ) : list.length ? (
-          <FileRows
-            files={list}
-            onOpen={(path) => actions.onExpand(list, path)}
-          />
-        ) : (
-          <p className="section-empty">
-            {selected.kind === "working"
-              ? t("No local changes.")
-              : selected.kind === "front" && selected.front.commits.length === 0
-                ? selected.front.gone
-                  ? t("The branch {0} no longer exists in the repository.", [
-                      selected.front.branch,
-                    ])
-                  : t("No commits of its own in the loaded history.")
-                : t("No files changed.")}
-          </p>
-        )}
+        <div className="history-pane history-file-content">
+          {!files.loading &&
+            (files.error ? (
+              <FormError message={files.error} />
+            ) : list.length ? (
+              <FileRows
+                files={list}
+                onOpen={(path) => actions.onExpand(list, path)}
+              />
+            ) : (
+              <p className="section-empty">
+                {selected.kind === "working"
+                  ? t("No local changes.")
+                  : selected.kind === "front" &&
+                      selected.front.commits.length === 0
+                    ? selected.front.gone
+                      ? t(
+                          "The branch {0} no longer exists in the repository.",
+                          [selected.front.branch],
+                        )
+                      : t("No commits of its own in the loaded history.")
+                    : t("No files changed.")}
+              </p>
+            ))}
+          <HistorySkeleton loading={files.loading}>
+            <SkeletonRows
+              count={
+                selected.kind === "working"
+                  ? Math.min(data.workingChanges.length, 3)
+                  : undefined
+              }
+              className="history-loading-files"
+            />
+          </HistorySkeleton>
+        </div>
       </div>
     </section>
   );
