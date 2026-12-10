@@ -333,10 +333,9 @@ function ListHead() {
   );
 }
 
-/**
- * The project's stages as dots: those the task has left filled, the one it is in drawn in the
- * color of whoever has it, the ones still to come hollow.
- */
+const stageTrailLimit = 42;
+
+/** Shows completed stages in green and the current stage in its holder's color. */
 export function StageTrail({
   task,
   stages,
@@ -348,6 +347,8 @@ export function StageTrail({
   const current = taskStage(task, stages);
   const label = current ? stageName(current) : statusTitle[task.status];
   const at = stages.findIndex((stage) => stage.id === current?.id);
+  const start =
+    at >= stageTrailLimit ? at - Math.floor(stageTrailLimit / 2) : 0;
   const color =
     task.assignee === "agent"
       ? (agentColor(profile) ?? "var(--agent)")
@@ -359,10 +360,16 @@ export function StageTrail({
         style={{ "--who": color } as CSSProperties}
         aria-hidden="true"
       >
-        {stages.map((stage, index) => (
+        {stages.slice(start, start + stageTrailLimit).map((stage, offset) => (
           <i
             key={stage.id}
-            className={index < at ? "past" : index === at ? "now" : "next"}
+            className={
+              task.status === "done" || start + offset < at
+                ? "past"
+                : stage.id === current?.id
+                  ? "now"
+                  : "next"
+            }
             data-tooltip={stageName(stage)}
           />
         ))}

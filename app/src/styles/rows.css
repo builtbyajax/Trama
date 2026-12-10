@@ -471,7 +471,7 @@
   display: grid;
   grid-template-columns: fit-content(60%) minmax(0, 1fr);
   align-items: center;
-  gap: var(--sp-2);
+  gap: var(--sp-3);
   min-width: 0;
   color: var(--ink-2);
   font-size: var(--fs-sm);
@@ -481,6 +481,9 @@
   flex-wrap: wrap;
   align-items: center;
   min-width: 0;
+  max-inline-size: 248px;
+  max-block-size: 20px;
+  overflow: clip;
   gap: 4px;
 }
 .stage-trail > i {
@@ -491,7 +494,7 @@
   background: var(--control-active);
 }
 .stage-trail > i.past {
-  background: var(--ink-off);
+  background: var(--s-done);
 }
 .stage-trail > i.now {
   background: var(--who);
