@@ -97,6 +97,14 @@ test("overview shows real workspace activity and filters projects and periods", 
       }
       return animate.call(this, frames, options);
     };
+    document.addEventListener("animationstart", (event) => {
+      if (
+        event.animationName === "rolling-count-entry" &&
+        event.target instanceof Element &&
+        event.target.closest(".dashboard-tile")
+      )
+        document.documentElement.dataset.tileRoll = "up";
+    });
     document.addEventListener("transitionrun", (event) => {
       if (!(event.target instanceof Element)) return;
       if (
@@ -137,7 +145,7 @@ test("overview shows real workspace activity and filters projects and periods", 
   const calendar = dashboard.getByRole("group", { name: "Daily activity" });
   const filters = page.getByRole("group", { name: "Overview filters" });
 
-  await expect(calendar.getByRole("button")).toHaveCount(14);
+  await expect(calendar.getByRole("button")).toHaveCount(40);
   await expect(calendar.locator('[aria-current="date"]')).toHaveText("3");
   await expect(page.locator("html")).toHaveAttribute("data-tile-roll", "up");
   await expect(page.locator("html")).toHaveAttribute(
@@ -154,11 +162,11 @@ test("overview shows real workspace activity and filters projects and periods", 
     summary.getByRole("button", { name: /^2 Open tasks/ }),
   ).toBeVisible();
   await expect(
-    summary.getByRole("button", { name: /^1 Tasks completed/ }),
+    summary.getByRole("button", { name: /^1 Tasks delivered/ }),
   ).toBeVisible();
   await expect(
     dashboard.getByRole("button", {
-      name: /Ship the first version.*1 of 2 tasks completed/,
+      name: /Ship the first version.*1 of 2 tasks delivered/,
     }),
   ).toBeVisible();
   await calendar.locator('[aria-current="date"]').click();
@@ -168,15 +176,15 @@ test("overview shows real workspace activity and filters projects and periods", 
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
-  await filters.getByRole("combobox", { name: "Project", exact: true }).click();
+  await filters.getByRole("button", { name: "Project", exact: true }).click();
   await page
-    .getByRole("option", { name: "Other overview project", exact: true })
+    .getByRole("menuitemradio", { name: "Other overview project", exact: true })
     .click();
   await expect(
     summary.getByRole("button", { name: /^1 Open tasks/ }),
   ).toBeVisible();
   await expect(
-    summary.getByRole("button", { name: /^0 Tasks completed/ }),
+    summary.getByRole("button", { name: /^0 Tasks delivered/ }),
   ).toBeVisible();
   await expect(calendar.locator('[aria-current="date"]')).toHaveText("0");
   await expect(page.locator("html")).toHaveAttribute("data-tile-roll", "down");

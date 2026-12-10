@@ -63,6 +63,8 @@ const paths = {
   target:
     "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM8 5a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM8 7.9v.2",
   goalEmpty: "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2z",
+  circleDot: "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM8 7.9v.2",
+  clock: "M8 2a6 6 0 1 0 0 12A6 6 0 0 0 8 2zM8 5v3h3",
   flag: "M4 14V2.5M4 3h7.5L10 5.5 11.5 8H4",
   calendar: "M3 4h10v9.5H3zM3 7h10M5.5 2v3M10.5 2v3",
   board: "M2.5 3.5h11v9h-11zM6.2 3.5v9M9.8 3.5v9",

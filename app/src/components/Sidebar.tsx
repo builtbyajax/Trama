@@ -1,4 +1,5 @@
 import { useOverlayExit } from "../hooks/useOverlayExit";
+import { attachScrollFade } from "../hooks/scrollFade";
 import {
   Fragment,
   useEffect,
@@ -693,6 +694,7 @@ export function NavItem({
 }
 
 export interface MenuItem {
+  id?: string;
   label: string;
   /** Left out, the row keeps the icon's room so labels stay aligned. */
   icon?: IconName;
@@ -739,6 +741,7 @@ export function ContextMenu({
   width,
   align = "start",
   search,
+  fadeRows = false,
   className = "",
 }: {
   x: number;
@@ -758,11 +761,13 @@ export function ContextMenu({
     empty: (query: string) => string;
     create?: (query: string) => MenuItem;
   };
+  fadeRows?: boolean;
   className?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const overlayRef = useOverlayExit(ref);
   const field = useRef<HTMLInputElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const needle = fold(query.trim());
   // Narrowed, the rows lose their groups: a heading or line would stand for rows left out.
@@ -778,6 +783,10 @@ export function ContextMenu({
     !items.some((item) => !item.pinned && fold(item.label) === needle)
   )
     rows.push(search.create(query.trim()));
+  const showRows = rows.length > 0 || Boolean(search);
+  useLayoutEffect(() => {
+    if (fadeRows && showRows) return attachScrollFade(scroll.current);
+  }, [fadeRows, showRows]);
   const [position, setPosition] = useState({ left: x, top: y });
   // With a search, the width found on opening stays, so narrowing the rows doesn't shrink it.
   const [opened, setOpened] = useState<number>();
@@ -886,7 +895,7 @@ export function ContextMenu({
         </div>
       ),
       <button
-        key={item.label}
+        key={item.id ?? item.label}
         type="button"
         role={item.checked === undefined ? "menuitem" : "menuitemradio"}
         aria-checked={item.checked}
@@ -949,8 +958,8 @@ export function ContextMenu({
           />
         </div>
       )}
-      {(rows.length > 0 || search) && (
-        <div className="popover-rows menu-rows">
+      {showRows && (
+        <div ref={scroll} className="popover-rows menu-rows">
           {rows.map(row)}
           {rows.length === 0 && search && (
             <p className="menu-empty">{search.empty(query.trim())}</p>

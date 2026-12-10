@@ -69,7 +69,7 @@ import {
   readNavigationGestures,
 } from "./lib/navigationGestures";
 import { Overview, OverviewFilters } from "./components/Overview";
-import type { OverviewPeriod } from "./lib/overview";
+import { defaultOverviewPeriod, type OverviewPeriod } from "./lib/overview";
 import {
   Sidebar,
   projectHues,
@@ -217,7 +217,9 @@ export function App() {
     [snapshot?.agentProfiles],
   );
   const [filters, setFilters] = useState<Record<string, BoardFilter>>({});
-  const [overviewPeriod, setOverviewPeriod] = useState<OverviewPeriod>("14");
+  const [overviewPeriod, setOverviewPeriod] = useState<OverviewPeriod>(
+    defaultOverviewPeriod,
+  );
   const [overviewScope, setOverviewScope] = useState<{
     database: string;
     id: string;
@@ -824,6 +826,23 @@ export function App() {
       mode === "project" &&
       destination.kind === "project" &&
       destination.id === task.projectId;
+    const activity = activityEntry
+      ? { id: activityEntry, openedAt: performance.now() }
+      : undefined;
+    const card = document.activeElement;
+    taskPreviewOrigin.current?.removeAttribute("data-task-preview-origin");
+    taskPreviewOrigin.current = null;
+    setGitFocus(null);
+    if (destination.kind === "overview") {
+      startTransition(() => {
+        visit({
+          destination: { kind: "project", id: task.projectId },
+          mode: "board",
+        });
+        setSelected({ id: task.id, activityEntry: activity });
+      });
+      return;
+    }
     visit({
       destination:
         destination.kind === "archive" && task.status === "done"
@@ -831,10 +850,6 @@ export function App() {
           : { kind: "project", id: task.projectId },
       mode: onPage ? "project" : "board",
     });
-    setGitFocus(null);
-    const card = document.activeElement;
-    taskPreviewOrigin.current?.removeAttribute("data-task-preview-origin");
-    taskPreviewOrigin.current = null;
     if (
       mode === "board" &&
       project?.id === task.projectId &&
@@ -853,9 +868,7 @@ export function App() {
     } else {
       setSelected({
         id: task.id,
-        activityEntry: activityEntry
-          ? { id: activityEntry, openedAt: performance.now() }
-          : undefined,
+        activityEntry: activity,
       });
     }
   }

@@ -1,10 +1,20 @@
-import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
+import { agentColor, presenceTitle, useAgentProfiles } from "../lib/agents";
 import { errorMessage, handoffEvents } from "../lib/api";
 import { locale, t } from "../lib/i18n";
+import { pageRevealTiming } from "../lib/pageReveal";
 import {
+  defaultOverviewPeriod,
   deliveredAt,
   overviewActivity,
   overviewDays,
+  recentOverviewProjects,
   type OverviewActivity,
   type OverviewPeriod,
 } from "../lib/overview";
@@ -18,14 +28,18 @@ import {
   type Project,
   type Task,
   type TaskEvent,
+  type TaskStatus,
 } from "../lib/types";
+import { AgentBot } from "./AgentBot";
+import { FilterPill } from "./FilterPill";
 import { goalDay } from "./Goals";
-import { Icon } from "./Icon";
+import { Icon, StatusIcon } from "./Icon";
+import { SkeletonLine } from "./Loading";
 import { Modal } from "./Modal";
 import { ProjectMark } from "./ProjectMark";
 import { RollingCount } from "./RollingCount";
 import { Select } from "./Select";
-import { projectColor } from "./Sidebar";
+import { ContextMenu, projectColor } from "./Sidebar";
 import "../styles/overview.css";
 
 const shortDay = new Intl.DateTimeFormat(locale, {
@@ -33,10 +47,33 @@ const shortDay = new Intl.DateTimeFormat(locale, {
   month: "short",
 });
 const weekday = new Intl.DateTimeFormat(locale, { weekday: "short" });
+const fullDay = new Intl.DateTimeFormat(locale, {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+});
 const date = (time: number) => new Date(time * 1000);
 const sortUpdated = (a: Task, b: Task) => b.updatedAt - a.updatedAt;
 const listPage = 50;
+const wideCalendarColumns = 8;
+// The projects and goals row enters one stagger after the summary.
+const summaryRollDelay =
+  pageRevealTiming.stagger + pageRevealTiming.duration * 0.6;
 const [openCountPrefix, openCountSuffix] = t("{0} open", ["{0}"]).split("{0}");
+const openStatuses = boardStatuses.filter((status) => status !== "done");
+const periodLabels = {
+  "7": "Last 7 days",
+  "14": "Last 14 days",
+  "21": "Last 21 days",
+  "30": "Last 30 days",
+  "40": "Last 40 days",
+} as const;
+const periodOptions = (Object.keys(periodLabels) as OverviewPeriod[]).map(
+  (value) => ({ value, label: t(periodLabels[value]) }),
+);
+const maxOverviewDays = Math.max(
+  ...periodOptions.map(({ value }) => Number(value)),
+);
 
 export function OverviewFilters({
   projects,
@@ -57,45 +94,132 @@ export function OverviewFilters({
       role="group"
       aria-label={t("Overview filters")}
     >
-      <Select
-        className="filter-select overview-project-filter"
-        size="sm"
-        align="end"
-        popupMinWidth={288}
-        popupMaxHeight={360}
-        label={t("Project")}
-        search={t("Find project…")}
-        value={projectId}
-        onChange={onProject}
-        options={[
-          { value: "", label: t("All projects") },
-          ...projects.map((project) => ({
-            value: project.id,
-            label: project.name,
-            icon: <ProjectMark project={project} plain />,
-          })),
-        ]}
+      <OverviewProjectFilter
+        projects={projects}
+        projectId={projectId}
+        onProject={onProject}
       />
       <Select<OverviewPeriod>
-        className="filter-select"
+        filterPill={{
+          label: t("Activity and delivery period"),
+          onClear:
+            period !== defaultOverviewPeriod
+              ? () => onPeriod(defaultOverviewPeriod)
+              : undefined,
+        }}
         size="sm"
         align="end"
         popupMinWidth={220}
         label={t("Activity and delivery period")}
         value={period}
         onChange={onPeriod}
-        options={[
-          { value: "7", label: t("Last 7 days") },
-          { value: "14", label: t("Last 14 days") },
-        ]}
+        options={periodOptions}
       />
     </div>
   );
 }
 
+function OverviewProjectFilter({
+  projects,
+  projectId,
+  onProject,
+}: {
+  projects: Project[];
+  projectId: string;
+  onProject: (id: string) => void;
+}) {
+  const anchor = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [position, setPosition] = useState<{ x: number; y: number } | null>(
+    null,
+  );
+  const label = t("Project");
+  const all = t("All projects");
+  const selected = projects.find((project) => project.id === projectId);
+  const choose = (id: string) => {
+    setPosition(null);
+    onProject(id);
+    trigger.current?.focus();
+  };
+
+  return (
+    <FilterPill
+      ref={anchor}
+      className="overview-project-filter"
+      label={label}
+      open={position !== null}
+      onClear={selected ? () => choose("") : undefined}
+    >
+      <button
+        ref={trigger}
+        type="button"
+        className="filter-pick-button"
+        aria-haspopup="menu"
+        aria-expanded={position !== null}
+        aria-label={label}
+        onClick={() => {
+          if (position) {
+            setPosition(null);
+            return;
+          }
+          const bounds = anchor.current?.getBoundingClientRect();
+          if (bounds) setPosition({ x: bounds.right, y: bounds.bottom + 6 });
+        }}
+      >
+        {selected && <ProjectMark project={selected} plain />}
+        <span className="truncate">{selected?.name ?? all}</span>
+        {!selected && <Icon name="chevronDown" size={11} />}
+      </button>
+      {position && (
+        <ContextMenu
+          {...position}
+          anchor={anchor}
+          align="end"
+          className="topbar-popover overview-project-menu"
+          fadeRows
+          label={label}
+          onClose={(restoreFocus) => {
+            setPosition(null);
+            if (restoreFocus) trigger.current?.focus();
+          }}
+          search={{ label: t("Find project…"), empty: () => t("No results.") }}
+          items={[
+            {
+              id: "all",
+              label: all,
+              checked: !selected,
+              leading: <Icon name="layoutGrid" size={14} />,
+              onSelect: () => choose(""),
+            },
+            ...projects.map((project) => ({
+              id: project.id,
+              label: project.name,
+              checked: project.id === projectId,
+              leading: <ProjectMark project={project} plain />,
+              onSelect: () => choose(project.id),
+            })),
+          ]}
+        />
+      )}
+    </FilterPill>
+  );
+}
+
 type Details =
   | { kind: "activity"; day?: number }
-  | { kind: "working" | "queue" | "open" | "delivered" | "goals" };
+  | { kind: "open"; status?: OpenStatus; projectId?: string }
+  | { kind: "project" | "goal"; id: string }
+  | {
+      kind:
+        | "working"
+        | "queue"
+        | "delivered"
+        | "goals"
+        | "completedGoals"
+        | "projects";
+    };
+type OpenStatus = Exclude<TaskStatus, "done">;
+type StatusCounts = Partial<Record<OpenStatus, number>>;
 interface Row {
   id: string;
   title: string;
@@ -159,12 +283,13 @@ export function Overview({
   const [events, setEvents] = useState<TaskEvent[] | null>(null);
   const [failure, setFailure] = useState("");
   const [retry, setRetry] = useState(0);
-  const [details, setDetails] = useState<Details | null>(null);
+  const [detailStack, setDetailStack] = useState<Details[]>([]);
   const [limit, setLimit] = useState(listPage);
+  const details = detailStack.at(-1);
   const bounds = overviewDays(today, Number(period));
   const first = bounds[0];
   const end = bounds[bounds.length - 1];
-  const since = overviewDays(today, 14)[0];
+  const since = overviewDays(today, maxOverviewDays)[0];
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -193,11 +318,15 @@ export function Overview({
     };
   }, [since, revision, retry]);
 
-  const scopedProjects = projectId
-    ? projects.filter((project) => project.id === projectId)
-    : projects;
-  const projectNames = useMemo(
-    () => new Map(projects.map((project) => [project.id, project.name])),
+  const scopedProjects = useMemo(
+    () =>
+      projectId
+        ? projects.filter((project) => project.id === projectId)
+        : projects,
+    [projectId, projects],
+  );
+  const projectById = useMemo(
+    () => new Map(projects.map((project) => [project.id, project])),
     [projects],
   );
   const scopedTasks = useMemo(
@@ -210,6 +339,10 @@ export function Overview({
       projectId ? goals.filter((goal) => goal.projectId === projectId) : goals,
     [projectId, goals],
   );
+  const recentProjects = useMemo(
+    () => recentOverviewProjects(scopedProjects, scopedTasks, scopedGoals),
+    [scopedProjects, scopedTasks, scopedGoals],
+  );
   const activity = useMemo(
     () =>
       events
@@ -217,12 +350,23 @@ export function Overview({
         : [],
     [events, scopedTasks, scopedGoals, first, end],
   );
-  const days = bounds.slice(0, -1).map((start, index) => ({
-    start,
-    count: activity.filter(
-      (entry) => entry.at >= start && entry.at < bounds[index + 1],
-    ).length,
-  }));
+  const days = useMemo(() => {
+    const boundaries = overviewDays(today, Number(period));
+    let next = activity.length - 1;
+    return boundaries.slice(0, -1).map((start, index) => {
+      const firstEntry = next;
+      while (next >= 0 && activity[next].at < boundaries[index + 1]) next--;
+      return { start, count: firstEntry - next };
+    });
+  }, [today, period, activity]);
+  // Align a partial first row with the full rows below it.
+  const firstDayColumn = (7 - (days.length % 7)) % 7;
+  const firstWideColumn =
+    (wideCalendarColumns - (days.length % wideCalendarColumns)) %
+    wideCalendarColumns;
+  const peak = days.reduce((best, day) =>
+    day.count > best.count ? day : best,
+  );
   const openTasks = scopedTasks.filter((task) => task.status !== "done");
   const working = openTasks.filter(isAgentWorking).sort(sortUpdated);
   const queue = openTasks
@@ -248,13 +392,15 @@ export function Overview({
     )
     .sort((a, b) => b.completedAt! - a.completedAt!);
 
-  const projectCounts = new Map<string, Record<string, number>>();
+  const projectCounts = new Map<string, StatusCounts>();
+  const openCounts: StatusCounts = {};
   const progress = new Map<string, { total: number; done: number }>();
   for (const task of scopedTasks) {
     if (task.status !== "done") {
       const counts = projectCounts.get(task.projectId) ?? {};
       counts[task.status] = (counts[task.status] ?? 0) + 1;
       projectCounts.set(task.projectId, counts);
+      openCounts[task.status] = (openCounts[task.status] ?? 0) + 1;
     }
     if (task.goalId) {
       const count = progress.get(task.goalId) ?? { total: 0, done: 0 };
@@ -263,21 +409,38 @@ export function Overview({
       progress.set(task.goalId, count);
     }
   }
+  const deliveriesByProject = new Map<string, number>();
+  for (const task of delivered) {
+    deliveriesByProject.set(
+      task.projectId,
+      (deliveriesByProject.get(task.projectId) ?? 0) + 1,
+    );
+  }
+  const activeGoalsByProject = new Map<string, number>();
+  for (const goal of activeGoals) {
+    activeGoalsByProject.set(
+      goal.projectId,
+      (activeGoalsByProject.get(goal.projectId) ?? 0) + 1,
+    );
+  }
+  const projectsWithTasks = new Set(scopedTasks.map((task) => task.projectId));
+  const projectScale = recentProjects.reduce(
+    (max, project) =>
+      Math.max(max, countOpen(projectCounts.get(project.id) ?? {})),
+    1,
+  );
 
   const open = (value: Details) => {
     setLimit(listPage);
-    setDetails(value);
+    setDetailStack((stack) => [...stack, value]);
   };
+  const close = () => setDetailStack([]);
   const openTask = (task: Task) => {
-    setDetails(null);
+    close();
     onOpenTask(task);
   };
-  const openGoal = (goal: Goal) => {
-    setDetails(null);
-    onOpenGoal(goal);
-  };
   const withProject = (id: string, label: string) =>
-    [label, projectNames.get(id)].filter(Boolean).join(" · ");
+    [label, projectById.get(id)?.name].filter(Boolean).join(" · ");
   const taskRow = (task: Task): Row => ({
     id: task.id,
     title: task.title,
@@ -294,7 +457,7 @@ export function Overview({
       goal.targetDate ? goalDay(goal.targetDate) : "",
     ),
     time: goal.completedAt ?? undefined,
-    open: () => openGoal(goal),
+    open: () => open({ kind: "goal", id: goal.id }),
   });
   const activityRow = (entry: OverviewActivity): Row => {
     if ("goal" in entry)
@@ -329,6 +492,7 @@ export function Overview({
 
   let detailTitle = "";
   let groups: Group[] = [];
+  let openDestination: (() => void) | undefined;
   if (details) {
     switch (details.kind) {
       case "activity": {
@@ -356,305 +520,497 @@ export function Overview({
           { rows: (details.kind === "working" ? working : queue).map(taskRow) },
         ];
         break;
-      case "open":
-        detailTitle = t("Open tasks");
-        groups = boardStatuses.map((status) => ({
-          title: statusTitle[status],
-          rows: openTasks.filter((task) => task.status === status).map(taskRow),
-        }));
+      case "open": {
+        const { status, projectId: project } = details;
+        const items = project
+          ? openTasks.filter((task) => task.projectId === project)
+          : openTasks;
+        detailTitle = status ? statusTitle[status] : t("Open tasks");
+        if (project) detailTitle = withProject(project, detailTitle);
+        groups = status
+          ? [
+              {
+                rows: items
+                  .filter((task) => task.status === status)
+                  .map(taskRow),
+              },
+            ]
+          : openStatuses.map((key) => ({
+              title: statusTitle[key],
+              rows: items.filter((task) => task.status === key).map(taskRow),
+            }));
         break;
+      }
       case "delivered":
-        detailTitle = t("Deliveries");
-        groups = [
-          { title: t("Tasks completed"), rows: delivered.map(taskRow) },
-          { title: t("Goals completed"), rows: completedGoals.map(goalRow) },
-        ];
+        detailTitle = t("Tasks delivered");
+        groups = [{ rows: delivered.map(taskRow) }];
+        break;
+      case "completedGoals":
+        detailTitle = t("Goals completed");
+        groups = [{ rows: completedGoals.map(goalRow) }];
         break;
       case "goals":
-        detailTitle = t("Goals");
+        detailTitle = t("Active goals");
+        groups = [{ rows: activeGoals.map(goalRow) }];
+        break;
+      case "projects":
+        detailTitle = t("Projects");
         groups = [
-          { title: t("Active goals"), rows: activeGoals.map(goalRow) },
-          { title: t("Goals completed"), rows: completedGoals.map(goalRow) },
+          {
+            rows: scopedProjects.map((project) => ({
+              id: project.id,
+              title: project.name,
+              meta: t("{0} open", [
+                countOpen(projectCounts.get(project.id) ?? {}),
+              ]),
+              tone: projectColor(project),
+              open: () => open({ kind: "project", id: project.id }),
+            })),
+          },
         ];
         break;
+      case "project": {
+        const id = details.id;
+        detailTitle = projectById.get(id)?.name ?? t("Project");
+        openDestination = () => {
+          close();
+          onOpenProject(id);
+        };
+        groups = [
+          {
+            title: t("Active goals"),
+            rows: activeGoals
+              .filter((goal) => goal.projectId === id)
+              .map(goalRow),
+          },
+          {
+            title: t("Open tasks"),
+            rows: openTasks
+              .filter((task) => task.projectId === id)
+              .map(taskRow),
+          },
+          {
+            title: t("Tasks delivered"),
+            rows: delivered
+              .filter((task) => task.projectId === id)
+              .map(taskRow),
+          },
+        ];
+        break;
+      }
+      case "goal": {
+        const goal = scopedGoals.find((item) => item.id === details.id);
+        detailTitle = goal?.name ?? t("Goals");
+        if (goal) {
+          openDestination = () => {
+            close();
+            onOpenGoal(goal);
+          };
+          const { done, total } = progress.get(goal.id) ?? {
+            done: 0,
+            total: 0,
+          };
+          groups = [
+            {
+              title: t("{0} of {1} tasks delivered", [done, total]),
+              rows: scopedTasks
+                .filter((task) => task.goalId === goal.id)
+                .map(taskRow),
+            },
+          ];
+        }
+        break;
+      }
     }
   }
   const groupCount = groups.reduce((sum, group) => sum + group.rows.length, 0);
   let remaining = limit;
-  const last = working[0];
+  const current = working[0];
   const next = queue[0];
+  const loadingActivity = events === null && !failure;
+
+  const activityPanel = (
+    <section
+      className="dashboard-panel dashboard-activity"
+      aria-labelledby="overview-activity"
+      data-loading={loadingActivity || undefined}
+    >
+      <header className="dashboard-heading">
+        <h2 id="overview-activity">{t("Recent activity")}</h2>
+        <button
+          type="button"
+          className="button small ghost dashboard-activity-action"
+          disabled={!events}
+          onClick={() => open({ kind: "activity" })}
+        >
+          {t("View activity")} <Icon name="chevronRight" size={12} />
+          {loadingActivity && <SkeletonLine width="calc(100% - 20px)" />}
+        </button>
+      </header>
+      {failure && (
+        <div className="dashboard-error" role="status">
+          {t("Couldn't read the tasks' history.")} {failure}
+          <button
+            type="button"
+            className="button small"
+            onClick={() => {
+              setFailure("");
+              setRetry((value) => value + 1);
+            }}
+          >
+            {t("Retry")}
+          </button>
+        </div>
+      )}
+      {loadingActivity && (
+        <span className="sr-only" role="status">
+          {t("Loading…")}
+        </span>
+      )}
+      {(events || loadingActivity) && (
+        <div className="dashboard-activity-body">
+          <div
+            className="dashboard-activity-figure"
+            data-extended-calendar={Number(period) >= 30 || undefined}
+            aria-hidden={loadingActivity || undefined}
+          >
+            <div className="dashboard-total">
+              <strong
+                style={
+                  {
+                    "--activity-total-width":
+                      (loadingActivity ? 2 : String(activity.length).length) *
+                      0.75,
+                  } as CSSProperties
+                }
+              >
+                {loadingActivity ? (
+                  <span className="dashboard-total-skeleton">
+                    <SkeletonLine width="2ch" />
+                  </span>
+                ) : (
+                  <DashboardCount value={activity.length} />
+                )}
+              </strong>
+              <div className="dashboard-total-copy">
+                <small>{t("Changes in the period")}</small>
+                {loadingActivity ? (
+                  <p className="dashboard-peak">
+                    <SkeletonLine width="min(100%, 8em)" />
+                  </p>
+                ) : peak.count > 0 ? (
+                  <p className="dashboard-peak">
+                    {t("Peak: {0} on {1}", [
+                      peak.count,
+                      shortDay.format(date(peak.start)),
+                    ])}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+            <div
+              className="dashboard-calendar"
+              role="group"
+              aria-label={t("Daily activity")}
+            >
+              <span className="dashboard-weekday" />
+              {days.slice(-7).map(({ start }) => (
+                <small className="dashboard-weekday" key={start}>
+                  {weekday.format(date(start))}
+                </small>
+              ))}
+              {days.map(({ start, count }, index) => {
+                const isToday = index === days.length - 1;
+                const day = shortDay.format(date(start));
+                const label = t(
+                  count === 1 ? "{0} · 1 change" : "{0} · {1} changes",
+                  [fullDay.format(date(start)), count],
+                );
+                return (
+                  <CalendarDay
+                    key={start}
+                    label={label}
+                    day={day}
+                    isToday={isToday}
+                    index={index}
+                    firstDayColumn={firstDayColumn}
+                    firstWideColumn={firstWideColumn}
+                    count={count}
+                    peak={peak.count}
+                    loading={loadingActivity}
+                    selected={
+                      details?.kind === "activity" && details.day === start
+                    }
+                    onOpen={() => open({ kind: "activity", day: start })}
+                  />
+                );
+              })}
+              <div className="dashboard-calendar-key" aria-hidden="true">
+                <span>{t("Less")}</span>
+                {[0, 1, 2, 3, 4].map((level) => (
+                  <i
+                    className="dashboard-tile"
+                    key={level}
+                    data-level={level}
+                  />
+                ))}
+                <span>{t("More")}</span>
+              </div>
+            </div>
+          </div>
+          {events && activity.length === 0 && (
+            <p className="dashboard-empty">{t("No changes in this period.")}</p>
+          )}
+        </div>
+      )}
+    </section>
+  );
+  const agentPanel = (
+    <section
+      className="dashboard-panel dashboard-agent"
+      aria-labelledby="overview-agent"
+    >
+      <header className="dashboard-heading">
+        <div className="dashboard-heading-title">
+          <h2 id="overview-agent">{t("With the agent")}</h2>
+          <AgentPreview tasks={openTasks} />
+        </div>
+      </header>
+      <AgentMeter working={working.length} queued={queue.length} />
+      <div className="dashboard-agent-counts">
+        <button
+          type="button"
+          className="button small ghost"
+          onClick={() => open({ kind: "working" })}
+        >
+          <strong>
+            <DashboardCount value={working.length} />
+          </strong>{" "}
+          {t("in progress|overview")} <Icon name="chevronRight" size={12} />
+        </button>
+        <button
+          type="button"
+          className="button small ghost"
+          onClick={() => open({ kind: "queue" })}
+        >
+          <strong>
+            <DashboardCount value={queue.length} />
+          </strong>{" "}
+          {t("in queue")} <Icon name="chevronRight" size={12} />
+        </button>
+      </div>
+      {current || next ? (
+        <ol className="dashboard-agent-steps" role="list">
+          {[
+            { task: current, active: true },
+            { task: next, active: false },
+          ].map(
+            ({ task, active }) =>
+              task && (
+                <li key={task.id} data-active={active || undefined}>
+                  <span className="dashboard-agent-step-icon">
+                    <Icon name={active ? "circleDot" : "clock"} size={16} />
+                  </span>
+                  <button
+                    type="button"
+                    className="dashboard-row dashboard-agent-step"
+                    data-tooltip={
+                      active
+                        ? t("Last update {0}", [dateTime(task.updatedAt)])
+                        : undefined
+                    }
+                    onClick={() => openTask(task)}
+                  >
+                    <small className="dashboard-agent-step-label">
+                      {t(active ? "Now" : "Up next")}
+                    </small>
+                    <strong>{task.title}</strong>
+                    <small>{projectById.get(task.projectId)?.name}</small>
+                  </button>
+                </li>
+              ),
+          )}
+        </ol>
+      ) : (
+        <p className="dashboard-empty">{t("The agent has no task.")}</p>
+      )}
+    </section>
+  );
 
   return (
     <div className="page scroll">
       <div className="page-inner wide overview-dashboard">
-        <div className="dashboard-grid">
-          <section
-            className="dashboard-panel dashboard-activity"
-            aria-labelledby="overview-activity"
-          >
-            <header className="dashboard-heading">
-              <h2 id="overview-activity">{t("Recent activity")}</h2>
-              <button
-                type="button"
-                className="button small"
-                disabled={!events}
-                onClick={() => open({ kind: "activity" })}
-              >
-                {t("View activity")} <Icon name="chevronRight" size={12} />
-              </button>
-            </header>
-            {failure && (
-              <div className="dashboard-error" role="status">
-                {t("Couldn't read the tasks' history.")} {failure}
-                <button
-                  type="button"
-                  className="button small"
-                  onClick={() => setRetry((value) => value + 1)}
-                >
-                  {t("Retry")}
-                </button>
-              </div>
-            )}
-            {!events ? (
-              <p className="dashboard-empty">{!failure && t("Loading…")}</p>
-            ) : (
-              <>
-                <div className="dashboard-activity-figure">
-                  <div className="dashboard-total">
-                    <strong>
-                      <DashboardCount value={activity.length} />
-                    </strong>
-                    <small>{t("Changes in the period")}</small>
-                  </div>
-                  <div
-                    className="dashboard-calendar"
-                    role="group"
-                    aria-label={t("Daily activity")}
-                  >
-                    <span />
-                    {days.slice(0, 7).map(({ start }) => (
-                      <small key={start}>{weekday.format(date(start))}</small>
-                    ))}
-                    {days.map(({ start, count }, index) => {
-                      const isToday = index === days.length - 1;
-                      const day = shortDay.format(date(start));
-                      const label = t(
-                        count === 1 ? "{0} · 1 change" : "{0} · {1} changes",
-                        [day, count],
-                      );
-                      return (
-                        <CalendarDay
-                          key={start}
-                          label={label}
-                          day={day}
-                          isToday={isToday}
-                          weekStart={index % 7 === 0}
-                          count={count}
-                          onOpen={() => open({ kind: "activity", day: start })}
-                        />
-                      );
-                    })}
-                  </div>
-                  <div className="dashboard-calendar-key" aria-hidden="true">
-                    <span>{t("Less")}</span>
-                    {[0, 1, 2, 3, 4].map((level) => (
-                      <i
-                        className="dashboard-tile"
-                        key={level}
-                        data-level={level}
-                      />
-                    ))}
-                    <span>{t("More")}</span>
-                  </div>
-                </div>
-                {activity[0] ? (
-                  <DashboardRow row={activityRow(activity[0])} />
-                ) : (
-                  <p className="dashboard-empty">
-                    {t("No changes in this period.")}
-                  </p>
-                )}
-              </>
-            )}
-          </section>
-          <section
-            className="dashboard-panel dashboard-agent"
-            aria-labelledby="overview-agent"
-          >
-            <header className="dashboard-heading">
-              <h2 id="overview-agent">
-                <i className="dashboard-agent-mark" aria-hidden="true" />
-                {t("With the agent")}
-              </h2>
-            </header>
-            <AgentMeter working={working.length} queued={queue.length} />
-            <div className="dashboard-agent-counts">
-              <button
-                type="button"
-                className="dashboard-link"
-                onClick={() => open({ kind: "working" })}
-              >
-                <strong>
-                  <DashboardCount value={working.length} />
-                </strong>{" "}
-                {t("in progress|overview")}{" "}
-                <Icon name="chevronRight" size={12} />
-              </button>
-              <button
-                type="button"
-                className="dashboard-link"
-                onClick={() => open({ kind: "queue" })}
-              >
-                <strong>
-                  <DashboardCount value={queue.length} />
-                </strong>{" "}
-                {t("in queue")} <Icon name="chevronRight" size={12} />
-              </button>
-            </div>
-            {last && (
-              <div className="dashboard-agent-task">
-                <small>
-                  {t("Last update {0}", [dateTime(last.updatedAt)])}
-                </small>
-                <DashboardRow
-                  row={{
-                    ...taskRow(last),
-                    meta: projectNames.get(last.projectId) ?? "",
-                    tone: undefined,
-                  }}
-                />
-              </div>
-            )}
-            {next && (
-              <div className="dashboard-agent-task">
-                <small>{t("Next in the agent's queue")}</small>
-                <DashboardRow
-                  row={{
-                    ...taskRow(next),
-                    meta: projectNames.get(next.projectId) ?? "",
-                    tone: undefined,
-                  }}
-                />
-              </div>
-            )}
-            {!last && !next && (
-              <p className="dashboard-empty">{t("The agent has no task.")}</p>
-            )}
-          </section>
-        </div>
         <section
           className="dashboard-metrics"
           aria-label={t("Workspace summary")}
         >
-          <Metric
-            value={openTasks.length}
-            title={t("Open tasks")}
-            note={t("{0} in review", [
-              openTasks.filter((task) => task.status === "review").length,
-            ])}
-            tone="var(--accent)"
-            onOpen={() => open({ kind: "open" })}
-          />
-          <Metric
-            value={delivered.length}
-            title={t("Tasks completed")}
-            note={t(
-              completedGoals.length === 1
-                ? "1 goal completed"
-                : "{0} goals completed",
-              [completedGoals.length],
-            )}
-            tone="var(--success)"
-            onOpen={() => open({ kind: "delivered" })}
-          />
-          <Metric
-            value={activeGoals.length}
-            title={t("Active goals")}
-            note={t(
-              activeProjectCount === 1
-                ? "Across 1 project"
-                : "Across {0} projects",
-              [activeProjectCount],
-            )}
-            tone="var(--agent-ink)"
-            onOpen={() => open({ kind: "goals" })}
-          />
+          <div className="dashboard-stat">
+            <Metric
+              value={scopedProjects.length}
+              title={t("Projects")}
+              onOpen={() => open({ kind: "projects" })}
+            />
+          </div>
+          <div className="dashboard-stat dashboard-stat-open">
+            <Metric
+              value={openTasks.length}
+              title={t("Open tasks")}
+              tone="var(--accent)"
+              onOpen={() => open({ kind: "open" })}
+            />
+            <div className="dashboard-status-summary">
+              <StatusStrip counts={openCounts} scale={openTasks.length || 1} />
+              <div
+                className="dashboard-statuses"
+                style={{
+                  gridTemplateColumns: openStatuses
+                    .map(
+                      (status) =>
+                        `minmax(max-content, ${openCounts[status] ?? 0}fr)`,
+                    )
+                    .join(" "),
+                }}
+              >
+                {openStatuses.map((status) => {
+                  const count = openCounts[status] ?? 0;
+                  const label = statusTitle[status] + ": " + count;
+                  return (
+                    <button
+                      type="button"
+                      key={status}
+                      className="dashboard-chip"
+                      aria-label={label}
+                      data-tooltip={label}
+                      onClick={() => open({ kind: "open", status })}
+                    >
+                      <StatusIcon status={status} />
+                      <strong>
+                        <RollingCount
+                          value={count}
+                          animateOnMount
+                          mountDelay={summaryRollDelay}
+                        />
+                      </strong>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+          <div className="dashboard-stat dashboard-stat-completed">
+            <Metric
+              value={delivered.length}
+              title={t("Tasks delivered")}
+              tone="var(--success)"
+              onOpen={() => open({ kind: "delivered" })}
+            />
+          </div>
+          <div className="dashboard-stat dashboard-stat-completed">
+            <Metric
+              value={completedGoals.length}
+              title={t("Goals completed")}
+              tone="var(--success)"
+              onOpen={() => open({ kind: "completedGoals" })}
+            />
+          </div>
+          <div className="dashboard-stat">
+            <Metric
+              value={activeGoals.length}
+              title={t("Active goals")}
+              note={t(
+                activeProjectCount === 1
+                  ? "Across 1 project"
+                  : "Across {0} projects",
+                [activeProjectCount],
+              )}
+              onOpen={() => open({ kind: "goals" })}
+            />
+          </div>
         </section>
-        <div className="dashboard-grid">
+        <div className="dashboard-grid dashboard-work">
           <section
             className="dashboard-panel"
             aria-labelledby="overview-projects"
           >
             <header className="dashboard-heading">
               <h2 id="overview-projects">{t("Projects")}</h2>
-              <small>{scopedProjects.length}</small>
+              {recentProjects.length < scopedProjects.length && (
+                <button
+                  type="button"
+                  className="button small ghost"
+                  onClick={() => open({ kind: "projects" })}
+                >
+                  {t("View all projects")}{" "}
+                  <Icon name="chevronRight" size={12} />
+                </button>
+              )}
             </header>
             <p className="dashboard-subtitle">{t("Open tasks by status")}</p>
             <div className="dashboard-projects">
-              {scopedProjects.map((project) => {
+              {recentProjects.map((project) => {
                 const counts = projectCounts.get(project.id) ?? {};
-                const total = boardStatuses.reduce(
-                  (sum, status) => sum + (counts[status] ?? 0),
-                  0,
-                );
-                let offset = 0;
+                const total = countOpen(counts);
+                const deliveryCount = deliveriesByProject.get(project.id) ?? 0;
+                const goalCount = activeGoalsByProject.get(project.id) ?? 0;
                 return (
-                  <button
-                    type="button"
-                    className="dashboard-project"
-                    key={project.id}
-                    onClick={() => onOpenProject(project.id)}
-                  >
-                    <span className="dashboard-project-name">
-                      <i
-                        className="dashboard-swatch"
-                        style={{ background: projectColor(project) }}
-                        aria-hidden="true"
-                      />
-                      <strong className="truncate" title={project.name}>
-                        {project.name}
-                      </strong>
-                    </span>
-                    <span
-                      className="dashboard-strip"
-                      role="img"
-                      aria-label={boardStatuses
-                        .map(
-                          (status) =>
-                            statusTitle[status] + ": " + (counts[status] ?? 0),
-                        )
-                        .join(", ")}
+                  <div className="dashboard-project" key={project.id}>
+                    <button
+                      type="button"
+                      className="dashboard-project-name"
+                      onClick={() => open({ kind: "project", id: project.id })}
                     >
-                      {boardStatuses.map((status) => {
-                        const count = counts[status] ?? 0;
-                        const start = offset;
-                        offset += count;
-                        return (
-                          <span
-                            key={status}
-                            title={statusTitle[status] + ": " + count}
-                            style={
-                              {
-                                "--start": (start / (total || 1)) * 100 + "%",
-                                "--end": (offset / (total || 1)) * 100 + "%",
-                                background: statusTone[status],
-                              } as CSSProperties
-                            }
-                          />
-                        );
-                      })}
-                    </span>
-                    <small>
+                      <ProjectMark project={project} plain />
+                      <span className="dashboard-row-copy">
+                        <strong className="truncate" title={project.name}>
+                          {project.name}
+                        </strong>
+                        <small>
+                          {t(
+                            deliveryCount === 1
+                              ? "1 delivery"
+                              : "{0} deliveries|overview",
+                            [deliveryCount],
+                          )}
+                          {" · "}
+                          {t(
+                            goalCount === 1
+                              ? "1 active goal"
+                              : "{0} active goals",
+                            [goalCount],
+                          )}
+                        </small>
+                      </span>
+                    </button>
+                    {total ? (
+                      <StatusStrip
+                        counts={counts}
+                        scale={projectScale}
+                        onStatus={(status) =>
+                          open({ kind: "open", status, projectId: project.id })
+                        }
+                      />
+                    ) : (
+                      <span
+                        className="dashboard-strip"
+                        role="img"
+                        aria-label={t(
+                          projectsWithTasks.has(project.id)
+                            ? "No open tasks"
+                            : "Empty project",
+                        )}
+                      />
+                    )}
+                    <small className="dashboard-project-total">
                       {openCountPrefix}
                       <DashboardCount value={total} />
                       {openCountSuffix}
                     </small>
-                  </button>
+                  </div>
                 );
               })}
             </div>
             <div className="dashboard-legend">
-              {boardStatuses.map((status) => (
+              {openStatuses.map((status) => (
                 <span key={status}>
                   <i
                     className="dashboard-swatch"
@@ -666,12 +1022,20 @@ export function Overview({
               ))}
             </div>
           </section>
-          <section className="dashboard-panel" aria-labelledby="overview-goals">
+          <section
+            className="dashboard-panel dashboard-goals"
+            aria-labelledby="overview-goals"
+          >
             <header className="dashboard-heading">
-              <h2 id="overview-goals">{t("Active goals")}</h2>
+              <div className="dashboard-heading-title">
+                <h2 id="overview-goals">{t("Active goals")}</h2>
+                <small className="dashboard-section-count">
+                  {activeGoals.length}
+                </small>
+              </div>
               <button
                 type="button"
-                className="button small"
+                className="button small ghost"
                 onClick={() => open({ kind: "goals" })}
               >
                 {t("View all goals")} <Icon name="chevronRight" size={12} />
@@ -680,7 +1044,7 @@ export function Overview({
             {activeGoals.length === 0 && (
               <p className="dashboard-empty">{t("No active goals.")}</p>
             )}
-            {activeGoals.slice(0, 5).map((goal) => {
+            {activeGoals.slice(0, 6).map((goal) => {
               const { total, done } = progress.get(goal.id) ?? {
                 total: 0,
                 done: 0,
@@ -690,21 +1054,23 @@ export function Overview({
                   type="button"
                   key={goal.id}
                   className="dashboard-goal"
-                  onClick={() => openGoal(goal)}
+                  onClick={() => open({ kind: "goal", id: goal.id })}
                 >
                   <span className="dashboard-row-copy">
-                    <strong className="truncate" title={goal.name}>
-                      {goal.name}
-                    </strong>
+                    <span className="dashboard-goal-title">
+                      <Icon name="target" size={14} />
+                      <strong className="truncate" title={goal.name}>
+                        {goal.name}
+                      </strong>
+                    </span>
                     <small>{goalRow(goal).meta}</small>
                   </span>
-                  <span
-                    className="dashboard-goal-progress"
-                    aria-label={t("{0} of {1} tasks completed", [done, total])}
-                  >
+                  <span className="dashboard-goal-progress">
+                    <span className="sr-only">
+                      {t("{0} of {1} tasks delivered", [done, total])}
+                    </span>
                     <span aria-hidden="true">
-                      <RollingCount value={done} animateOnMount />/
-                      <RollingCount value={total} animateOnMount />
+                      {t("{0} of {1}", [done, total])}
                     </span>
                     <span className="dashboard-progress">
                       <i
@@ -722,13 +1088,34 @@ export function Overview({
             })}
           </section>
         </div>
+        <div className="dashboard-grid dashboard-activity-agent">
+          {activityPanel}
+          {agentPanel}
+        </div>
         {details && (
           <Modal
             title={detailTitle}
-            onClose={() => setDetails(null)}
-            className="dashboard-modal"
+            onClose={close}
+            className="dashboard-drawer"
+            headerActions={
+              detailStack.length > 1 && (
+                <button
+                  type="button"
+                  className="button small"
+                  onClick={() => {
+                    setLimit(listPage);
+                    setDetailStack((stack) => stack.slice(0, -1));
+                  }}
+                >
+                  {t("Back")}
+                </button>
+              )
+            }
           >
-            <div className="modal-body dashboard-modal-body">
+            <div
+              className="modal-body dashboard-modal-body"
+              key={detailStack.length + detailTitle}
+            >
               {groupCount === 0 ? (
                 <p className="dashboard-empty">{t("Nothing to show here.")}</p>
               ) : (
@@ -757,6 +1144,18 @@ export function Overview({
                 </button>
               )}
             </div>
+            {openDestination && (
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="button"
+                  onClick={openDestination}
+                >
+                  {t(details.kind === "project" ? "Open project" : "Open goal")}
+                  <Icon name="chevronRight" size={12} />
+                </button>
+              </div>
+            )}
           </Modal>
         )}
       </div>
@@ -772,39 +1171,179 @@ const statusTone = {
   done: "var(--s-done)",
 };
 
+function countOpen(counts: StatusCounts) {
+  return openStatuses.reduce((sum, status) => sum + (counts[status] ?? 0), 0);
+}
+
+function StatusStrip({
+  counts,
+  scale,
+  onStatus,
+}: {
+  counts: StatusCounts;
+  scale: number;
+  onStatus?: (status: OpenStatus) => void;
+}) {
+  let offset = 0;
+  return (
+    <div className="dashboard-strip" aria-hidden={onStatus ? undefined : true}>
+      {openStatuses.map((status) => {
+        const count = counts[status] ?? 0;
+        const start = offset;
+        offset += count;
+        const style = {
+          "--start": (start / scale) * 100 + "%",
+          "--end": (offset / scale) * 100 + "%",
+          background: statusTone[status],
+        } as CSSProperties;
+        const label = statusTitle[status] + ": " + count;
+        return (
+          <span key={status} style={style}>
+            {onStatus && count > 0 && (
+              <button
+                type="button"
+                data-tooltip={label}
+                aria-label={label}
+                onClick={() => onStatus(status)}
+              />
+            )}
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
 function CalendarDay({
   day,
-  weekStart,
   isToday,
   count,
+  index,
+  firstDayColumn,
+  firstWideColumn,
+  peak,
+  loading,
+  selected,
   label,
   onOpen,
 }: {
   day: string;
-  weekStart: boolean;
   isToday: boolean;
   count: number;
+  index: number;
+  firstDayColumn: number;
+  firstWideColumn: number;
+  peak: number;
+  loading: boolean;
+  selected: boolean;
   label: string;
   onOpen: () => void;
 }) {
-  const strength =
-    count >= 4 ? 100 - 26 / (1 + (count - 4) / 14) + "%" : undefined;
+  const column = (index + firstDayColumn) % 7;
+  const wideIndex = index + firstWideColumn;
+  const wideColumn = wideIndex % wideCalendarColumns;
+  const tenDayColumn = index % 10;
+  const weekStart = index === 0 || column === 0;
+  const wideRowStart = index === 0 || wideColumn === 0;
+  const tenDayStart = tenDayColumn === 0;
+  const level = count === 0 ? 0 : Math.ceil((count / peak) * 4);
+  const style = {
+    "--week-column": column + 2,
+    "--wide-column": wideColumn + 1,
+    "--wide-row": Math.floor(wideIndex / wideCalendarColumns) + 1,
+    "--ten-day-column": tenDayColumn + 1,
+    "--ten-day-row": Math.floor(index / 10) + 1,
+    "--tile-digits": String(count).length,
+  } as CSSProperties;
   return (
     <>
-      {weekStart && <small className="dashboard-week">{day}</small>}
-      <button
-        type="button"
-        className="dashboard-tile"
-        data-level={Math.min(count, 4)}
-        style={{ "--tile-strength": strength } as CSSProperties}
-        title={label}
-        aria-label={label}
-        aria-current={isToday ? "date" : undefined}
-        onClick={onOpen}
-      >
-        <RollingCount value={count} animateOnMount />
-      </button>
+      {(weekStart || wideRowStart || tenDayStart) && (
+        <small
+          className="dashboard-week"
+          data-week-start={weekStart}
+          data-wide-row-start={wideRowStart}
+          data-ten-day-start={tenDayStart}
+          style={style}
+        >
+          {day}
+        </small>
+      )}
+      {loading ? (
+        <span
+          className="dashboard-tile skeleton-icon"
+          data-level={isToday ? 2 : wideColumn === 3 && column < 3 ? 1 : 0}
+          style={style}
+        />
+      ) : (
+        <button
+          type="button"
+          className="dashboard-tile"
+          data-level={level}
+          style={style}
+          data-tooltip={label}
+          aria-label={label}
+          aria-current={isToday ? "date" : undefined}
+          aria-pressed={selected}
+          onClick={onOpen}
+        >
+          <RollingCount value={count} animateOnMount />
+        </button>
+      )}
     </>
+  );
+}
+
+function AgentPreview({ tasks }: { tasks: Task[] }) {
+  const profiles = useAgentProfiles();
+  const assigned = new Set(
+    tasks
+      .filter(
+        (task) =>
+          task.assignee === "agent" &&
+          (task.status === "inProgress" || task.status === "todo"),
+      )
+      .map((task) => task.agentProfileId),
+  );
+  const preview = [...profiles.values()]
+    .filter((profile) => !profile.deleted)
+    .sort(
+      (a, b) =>
+        Number(assigned.has(b.id)) - Number(assigned.has(a.id)) ||
+        Number(b.presence !== "offline") - Number(a.presence !== "offline") ||
+        b.activeAt - a.activeAt,
+    )
+    .slice(0, 7);
+
+  if (!preview.length) return null;
+
+  return (
+    <div
+      className="dashboard-agent-preview"
+      role="group"
+      aria-label={t("Agents")}
+    >
+      {preview.map((profile) => {
+        const label =
+          profile.displayName + " · " + presenceTitle[profile.presence];
+        return (
+          <span
+            key={profile.id}
+            className="dashboard-agent-avatar"
+            role="img"
+            tabIndex={0}
+            aria-label={label}
+            data-tooltip={label}
+          >
+            <AgentBot
+              shape={profile.shape}
+              eyes={profile.eyes}
+              color={agentColor(profile)}
+              size={16}
+            />
+          </span>
+        );
+      })}
+    </div>
   );
 }
 
@@ -833,10 +1372,16 @@ function AgentMeter({ working, queued }: { working: number; queued: number }) {
   );
 }
 
-function DashboardCount({ value }: { value: number }) {
+function DashboardCount({
+  value,
+  mountDelay,
+}: {
+  value: number;
+  mountDelay?: number;
+}) {
   return (
     <>
-      <RollingCount value={value} animateOnMount />
+      <RollingCount value={value} animateOnMount mountDelay={mountDelay} />
       <span className="sr-only">{value}</span>
     </>
   );
@@ -851,18 +1396,18 @@ function Metric({
 }: {
   value: number;
   title: string;
-  note: string;
-  tone: string;
+  note?: string;
+  tone?: string;
   onOpen: () => void;
 }) {
   return (
     <button type="button" className="dashboard-metric" onClick={onOpen}>
       <strong style={{ color: tone }}>
-        <DashboardCount value={value} />
+        <DashboardCount value={value} mountDelay={summaryRollDelay} />
       </strong>
       <span>
         <b>{title}</b>
-        <small>{note}</small>
+        {note && <small>{note}</small>}
       </span>
       <Icon name="chevronRight" size={12} />
     </button>

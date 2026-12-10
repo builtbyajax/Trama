@@ -1,6 +1,30 @@
-import type { Goal, Task, TaskEvent, TaskStatus } from "./types";
+import type { Goal, Project, Task, TaskEvent, TaskStatus } from "./types";
 
-export type OverviewPeriod = "7" | "14";
+export type OverviewPeriod = "7" | "14" | "21" | "30" | "40";
+export const defaultOverviewPeriod: OverviewPeriod = "40";
+
+export function recentOverviewProjects(
+  projects: Project[],
+  tasks: Task[],
+  goals: Goal[],
+) {
+  const latest = new Map(
+    projects.map((project) => [project.id, project.createdAt]),
+  );
+  const record = (id: string, at: number) => {
+    const previous = latest.get(id);
+    if (previous !== undefined && at > previous) latest.set(id, at);
+  };
+  for (const task of tasks) record(task.projectId, task.updatedAt);
+  for (const goal of goals)
+    record(goal.projectId, Math.max(goal.createdAt, goal.completedAt ?? 0));
+  return [...projects]
+    .sort(
+      (a, b) =>
+        latest.get(b.id)! - latest.get(a.id)! || b.createdAt - a.createdAt,
+    )
+    .slice(0, 7);
+}
 
 export function overviewDays(now: Date, count: number) {
   return Array.from({ length: count + 1 }, (_, index) => {
