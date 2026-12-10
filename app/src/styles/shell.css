@@ -1390,6 +1390,7 @@ html:is(
   border-radius: 6px;
   background: transparent;
   color: inherit;
+  transition: background-color 0.12s;
 }
 .agent-face:hover {
   background: var(--hover);
@@ -1401,6 +1402,7 @@ html:is(
   background: transparent;
   font-family: inherit;
   text-align: left;
+  transition: color 0.12s;
 }
 .agent-heading:hover {
   color: var(--ink-2);
