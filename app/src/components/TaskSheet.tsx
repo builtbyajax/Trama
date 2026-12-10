@@ -257,6 +257,7 @@ export function TaskSheet({
           exit={{
             "task-close": "task-scrim",
             "task-expand": "task-scrim",
+            "task-dismiss": "task-scrim",
             default: "none",
           }}
         >

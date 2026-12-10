@@ -542,7 +542,11 @@ export function App() {
         return true;
       }
     }
-    if (motion && sheetMode === "page") {
+    if (
+      motion &&
+      selectedTask &&
+      (sheetMode === "page" || (mode === "board" && boardView === "list"))
+    ) {
       startTransition(() => {
         addTransitionType("task-dismiss");
         setSelected(null);
