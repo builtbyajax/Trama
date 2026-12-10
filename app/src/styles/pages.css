@@ -63,6 +63,12 @@
   color: var(--ink-2);
   font-size: var(--fs-sm);
 }
+:is(.vault-tr, .archive-results) mark {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
 
 /* ───── page headings ───── */
 .page-hero {

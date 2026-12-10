@@ -18,6 +18,7 @@ import { ProjectMark } from "./ProjectMark";
 import { menuRequest, type MenuRequest } from "./TaskMenu";
 import { locale, t } from "../lib/i18n";
 import { Segmented } from "./Segmented";
+import { Highlight } from "./notes/textSearch";
 
 export type ArchiveGrouping = "goal" | "month" | "project";
 /** What the Archive shows: a search, one project or all of them, and how rows are grouped. */
@@ -285,7 +286,9 @@ export function ArchivePage({
                 onClick={() => onOpenGoal(goal)}
               >
                 <Icon name="target" size={14} />
-                <span className="truncate">{label}</span>
+                <span className="truncate">
+                  <Highlight text={label} query={search.displayedQuery} />
+                </span>
               </button>
               {goalProject && (
                 <span className="archive-group-meta archive-goal-project">
@@ -318,7 +321,12 @@ export function ArchivePage({
                       className="row-title archive-entry-link"
                       onClick={() => onOpenGoal(completedGoal)}
                     >
-                      <span className="truncate">{completedGoal.name}</span>
+                      <span className="truncate">
+                        <Highlight
+                          text={completedGoal.name}
+                          query={search.displayedQuery}
+                        />
+                      </span>
                     </button>
                     <span className="row-sub">
                       {project ? projectLink(project) : t("Goal")}
@@ -357,26 +365,44 @@ export function ArchivePage({
                         if (request) onMenu(request);
                       }}
                     >
-                      <span className="truncate">{task.title}</span>
+                      <span className="truncate">
+                        <Highlight
+                          text={task.title}
+                          query={search.displayedQuery}
+                        />
+                      </span>
                     </button>
                     <span className="row-sub archive-refs">
                       {project && projectLink(project)}
                       <span className="archive-ref">
                         <Icon name={categoryIcon(task.category)} size={12} />
-                        <span className="truncate">{task.category}</span>
+                        <span className="truncate">
+                          <Highlight
+                            text={task.category}
+                            query={search.displayedQuery}
+                          />
+                        </span>
                       </span>
                       {task.repositoryBranch ? (
                         <span className="archive-ref">
                           <Icon name="branch" size={11} />
                           <code className="truncate">
-                            {task.repositoryBranch}
+                            <Highlight
+                              text={task.repositoryBranch}
+                              query={search.displayedQuery}
+                            />
                           </code>
                         </span>
                       ) : (
                         task.commitHash && (
                           <span className="archive-ref">
                             <Icon name="commit" size={11} />
-                            <code>{task.commitHash.slice(0, 7)}</code>
+                            <code>
+                              <Highlight
+                                text={task.commitHash.slice(0, 7)}
+                                query={search.displayedQuery}
+                              />
+                            </code>
                           </span>
                         )
                       )}
@@ -384,7 +410,10 @@ export function ArchivePage({
                         <span className="archive-ref">
                           <Icon name="pullRequest" size={12} />
                           <span>
-                            {t("PR")} {task.pullRequestNumber}
+                            <Highlight
+                              text={`${t("PR")} ${task.pullRequestNumber}`}
+                              query={search.displayedQuery}
+                            />
                           </span>
                         </span>
                       )}

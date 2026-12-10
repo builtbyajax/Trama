@@ -145,12 +145,6 @@ button.vault-tr:hover {
   font-size: var(--fs-sm);
   font-weight: 400;
 }
-.vault-tr mark {
-  padding: 0 1px;
-  border-radius: 2px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
-}
 .vault-tasks {
   display: flex;
   align-items: center;

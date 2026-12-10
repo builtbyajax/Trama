@@ -2320,6 +2320,79 @@ test("concluding from the board and the list, and reopening from the Archive", a
   await expect.poll(() => status("Alpha"), { timeout: 10000 }).toBe("todo");
 });
 
+test("Archive highlights search matches inside goal and task buttons", async ({
+  page,
+  request,
+}) => {
+  await command(request, "create_workspace", { name: "Archive search" });
+  const project = await command<{ id: string }>(request, "save_project", {
+    name: "Launch project",
+  });
+  const goal = await command<{ id: string }>(request, "save_goal", {
+    projectId: project.id,
+    name: "Lançar o gestor",
+  });
+  const { categories } = await command<Snapshot>(request, "load_snapshot");
+  const task = await command<{ id: string }>(request, "save_task", {
+    input: {
+      projectId: project.id,
+      goalId: goal.id,
+      title: "Validar decisões",
+      assignee: "user",
+      status: "todo",
+      category: categories.find((item) => item.projectId === project.id)!.name,
+    },
+  });
+  await command(request, "move_task", {
+    taskId: task.id,
+    projectId: project.id,
+    status: "done",
+  });
+
+  await page.goto("/");
+  const archive = page
+    .getByRole("navigation", { name: "Navigation" })
+    .getByRole("button", { name: "Archive", exact: true });
+  await archive.click();
+  const search = page.getByRole("searchbox", { name: "Search the Archive" });
+  const goalButton = page.getByRole("button", { name: "Lançar o gestor" });
+  const taskButton = page.getByRole("button", { name: "Validar decisões" });
+  await search.fill("lanca");
+  const goalMatch = goalButton.locator("mark");
+  await expect(goalMatch).toHaveText("Lança");
+  await expect(taskButton.locator("mark")).toHaveCount(0);
+  const highlight = await goalMatch.evaluate((mark) => {
+    const { color, backgroundColor } = getComputedStyle(mark);
+    return { color, backgroundColor };
+  });
+  await goalMatch.hover();
+  await expect(goalButton).not.toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
+  await expect(goalMatch).toHaveCSS("color", highlight.color);
+  await expect(goalMatch).toHaveCSS(
+    "background-color",
+    highlight.backgroundColor,
+  );
+  await expect(goalMatch).toHaveCSS("text-decoration-line", "none");
+  await goalMatch.click();
+  await expect(search).toBeHidden();
+
+  await archive.click();
+  await search.fill("decisoes");
+  const taskMatch = taskButton.locator("mark");
+  await expect(taskMatch).toHaveText("decisões");
+  const bounds = (await taskMatch.boundingBox())!;
+  await page.mouse.click(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2,
+  );
+  await expect(page.locator(".sheet")).toHaveAccessibleName(
+    "Task: Validar decisões",
+  );
+});
+
 test("Archive fits project pills and keeps the remaining projects in the selector", async ({
   page,
   request,
