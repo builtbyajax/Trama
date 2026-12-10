@@ -213,12 +213,8 @@ test("overview shows real workspace activity and filters projects and periods", 
     .getByRole("radiogroup", { name: "Group by" })
     .getByRole("radio", { name: "Project", exact: true })
     .click();
-  const archiveCard = page.locator(".archive-project").first();
-  await expect(archiveCard).toBeVisible();
-  await expect
-    .poll(() =>
-      archiveCard.evaluate((card) => getComputedStyle(card).backgroundColor),
-    )
-    .toBe(panelColors[0]);
+  const archiveGroup = page.locator(".archive-project").first();
+  await expect(archiveGroup).toBeVisible();
+  await expect(archiveGroup).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   expect(new Set(panelColors).size).toBe(1);
 });

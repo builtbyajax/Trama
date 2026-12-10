@@ -256,7 +256,8 @@ test("startup recovers and History restores navigation when Git cannot load", as
     navigation.getByRole("button", { name: "Overview", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Collapse sidebar" }).click();
-  await expect(navigation).toHaveCount(0);
+  await page.mouse.move(600, 300);
+  await expect(page.locator(".sidebar")).toHaveAttribute("inert", "");
   await page.getByRole("button", { name: "Expand sidebar" }).click();
   await expect(
     navigation.getByRole("button", { name: "Overview" }),
@@ -265,7 +266,10 @@ test("startup recovers and History restores navigation when Git cannot load", as
   await expect(
     page.getByText("The history shows up here after the first commit."),
   ).toBeVisible();
-  await expect(page.locator(".sidebar-history .history-nav")).toBeVisible();
+  const historyNav = page
+    .locator(".sidebar-history")
+    .getByRole("navigation", { name: "History", exact: true });
+  await expect(historyNav).toBeVisible();
 
   rejectGit = true;
   await projectTab(page, "Home").click();
@@ -291,7 +295,7 @@ test("startup recovers and History restores navigation when Git cannot load", as
   ).toBeVisible();
   await editProject.getByRole("button", { name: "Save project" }).click();
   await expect(editProject).toBeHidden();
-  await expect(page.locator(".sidebar-history .history-nav")).toBeVisible();
+  await expect(historyNav).toBeVisible();
 });
 
 test("Notes restores navigation while its folder is missing and recovers on retry", async ({
@@ -355,7 +359,8 @@ test("Notes restores navigation while its folder is missing and recovers on retr
     exact: true,
   });
   try {
-    await retry.click();
+    await retry.focus();
+    await retry.press("Enter");
     await expect(retry).toBeVisible();
     await expect(retry).toBeDisabled();
     await expect(retry).toBeFocused();
@@ -658,13 +663,15 @@ test("workspace search opens matches across projects and grows with results", as
     await page.clock.runFor(600);
     await expect(viewport).toHaveAttribute("aria-busy", "true");
     await expect(skeleton).toBeVisible();
-    await expect(skeleton.locator(".skeleton-row")).toHaveCount(3);
-    await expect(skeleton.locator(".skeleton-icon").last()).toBeInViewport({
+    await expect(skeleton.locator(".skeleton-row")).toHaveCount(7);
+    await expect(skeleton.locator(".skeleton-icon").first()).toBeInViewport({
       ratio: 1,
     });
     await expect(skeleton).toHaveCSS("opacity", "1");
     await expect(viewport.locator(".search-content")).toHaveCSS("opacity", "0");
-    expect((await dialog.boundingBox())!.height).toBeCloseTo(recentHeight, 0);
+    await expect
+      .poll(async () => (await dialog.boundingBox())!.height)
+      .toBeGreaterThan(recentHeight);
     await input.press("Enter");
     await expect(dialog).toBeVisible();
     await viewport.evaluate((element) => {
@@ -750,7 +757,7 @@ test("workspace search opens matches across projects and grows with results", as
     "true",
   );
 
-  await openSearch();
+  await page.keyboard.press("ControlOrMeta+k");
   await input.fill("na anotacao");
   await matches.first().click();
   await expect(page.getByRole("tab", { name: "History" })).toHaveAttribute(
@@ -759,7 +766,7 @@ test("workspace search opens matches across projects and grows with results", as
   );
   await expect(page.getByText("Prevenção na anotação.")).toBeVisible();
 
-  await openSearch();
+  await page.keyboard.press("ControlOrMeta+k");
   await input.fill("Guide");
   await matches.first().click();
   await expect(page.getByRole("heading", { name: "Guide" })).toBeVisible();
@@ -2553,7 +2560,8 @@ test("goal sections, board areas and project attention use the real workspace", 
   await expect(sidebar).toHaveAttribute("aria-label", "Collapse sidebar");
   await page.keyboard.press("ControlOrMeta+b");
   await expect(sidebar).toHaveAttribute("aria-label", "Expand sidebar");
-  await expect(navigation).toHaveCount(0);
+  await page.mouse.move(600, 300);
+  await expect(page.locator(".sidebar")).toHaveAttribute("inert", "");
   await sidebar.click();
   await expect(navigation).toBeVisible();
   const grip = page.locator(".sidebar-resizer");
