@@ -1299,7 +1299,7 @@ export const ptBR = {
     "As tarefas que você conclui saem do quadro e ficam aqui.",
   "Completed tasks and goals appear here.":
     "Tarefas e objetivos concluídos aparecem aqui.",
-  "Search the Archive": "Buscar no Arquivo",
+  "Search the Archive": "Buscar no arquivo",
   "Reopen in…": "Reabrir em…",
   "Reopen in stage": "Reabrir na etapa",
   "All projects": "Todos os projetos",

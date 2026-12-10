@@ -442,7 +442,7 @@ export function ArchivePage({
           <>
             <div className="page-filter-bar archive-tools">
               <ClearableSearch
-                className="archive-search"
+                className="page-filter-search"
                 inputRef={searchInput}
                 aria-label={t("Search the Archive")}
                 placeholder={t("Search the Archive")}

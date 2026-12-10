@@ -66,23 +66,6 @@
   flex: 1 1 340px;
   flex-wrap: nowrap;
 }
-.archive-search {
-  position: relative;
-  flex: 0 1 clamp(180px, 28%, 260px);
-  min-width: 180px;
-}
-.archive-search > .icon {
-  position: absolute;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--ink-3);
-  pointer-events: none;
-}
-.archive-search input {
-  width: 100%;
-  padding-left: 30px;
-}
 .archive-projects {
   position: relative;
   display: flex;

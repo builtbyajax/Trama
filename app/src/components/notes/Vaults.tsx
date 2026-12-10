@@ -326,7 +326,7 @@ export function Vaults({
               {projects.length > 0 && (
                 <button
                   type="button"
-                  className="button small"
+                  className="button ghost"
                   onClick={() => onView("folders")}
                 >
                   <span className="button-label">{t("Manage folders")}</span>
@@ -338,8 +338,7 @@ export function Vaults({
               <div className="page-filter-bar vaults-tools">
                 <ClearableSearch
                   inputRef={searchInput}
-                  className="vaults-search"
-                  iconSize={13}
+                  className="page-filter-search"
                   aria-label={t("Search all vaults")}
                   placeholder={t("Search all vaults")}
                   value={query}

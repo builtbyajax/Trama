@@ -9,25 +9,6 @@
 .vaults-tools .filter-select {
   flex: none;
 }
-.vaults-search {
-  position: relative;
-  flex: 0 1 240px;
-  min-width: 160px;
-}
-.vaults-search > .icon {
-  position: absolute;
-  left: 11px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--ink-3);
-  pointer-events: none;
-}
-.vaults-search input {
-  width: 100%;
-  padding-left: 30px;
-  border-radius: 999px;
-}
-
 .page.vaults-page:has(.vault-pages) {
   padding-bottom: 16px;
 }

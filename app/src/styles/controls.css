@@ -740,6 +740,21 @@ textarea::placeholder {
 .page-filter-bar > .clearable-search {
   --search-height: var(--h-md);
 }
+.page-filter-search {
+  flex: none;
+  inline-size: min(240px, 100%);
+}
+.page-filter-search > .icon {
+  position: absolute;
+  inset-inline-start: 10px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.page-filter-search > input {
+  padding-inline-start: 30px;
+}
 .page-filter-actions :is(.chip-button, .segmented.small, .select) {
   height: var(--h-md);
 }

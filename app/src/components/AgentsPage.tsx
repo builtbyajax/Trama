@@ -594,7 +594,7 @@ function EmptyAgents({
           <Icon name="copy" size={13} />
           <span className="button-label">{t("Copy command")}</span>
         </button>
-        <button type="button" className="button" onClick={onSetup}>
+        <button type="button" className="button ghost" onClick={onSetup}>
           <span className="button-label">{t("Open setup")}</span>
         </button>
       </div>
