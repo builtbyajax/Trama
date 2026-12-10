@@ -502,7 +502,9 @@
   color: var(--ink-2);
   text-align: start;
   overflow-wrap: anywhere;
-  transition: background-color 120ms, color 120ms;
+  transition:
+    background-color 120ms,
+    color 120ms;
 }
 .shortcut-sections button:hover {
   background: var(--hover);
