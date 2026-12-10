@@ -277,27 +277,24 @@ export function GoalComposer({
     >
       <form className="modal-form" onSubmit={submit}>
         <div className="modal-body goal-form">
-          <AutoTextarea
+          <input
+            type="text"
             data-autofocus
             required
             maxLength={80}
-            maxRows={3}
-            submitOnEnter
             className="sheet-title"
             aria-label={t("Name")}
             value={name}
-            onChange={(e) => setName(e.target.value.replace(/\n/g, " "))}
+            onChange={(e) => setName(e.target.value)}
             placeholder={t("E.g. Release 1")}
           />
           <div className="prop-chips">
             <label className="prop-chip goal-version-chip">
               <Icon name="package" size={12} />
               <input
-                list={`${versionsId}-versions`}
+                list={versions.length ? versionsId : undefined}
+                size={8}
                 maxLength={24}
-                style={{
-                  width: `${(version || t("Version")).length + 1}ch`,
-                }}
                 autoComplete="off"
                 spellCheck={false}
                 aria-label={t("Version, optional")}
@@ -305,11 +302,13 @@ export function GoalComposer({
                 onChange={(e) => setVersion(e.target.value)}
                 placeholder={t("Version")}
               />
-              <datalist id={`${versionsId}-versions`}>
-                {versions.map((v) => (
-                  <option key={v} value={v} />
-                ))}
-              </datalist>
+              {versions.length > 0 && (
+                <datalist id={versionsId}>
+                  {versions.map((v) => (
+                    <option key={v} value={v} />
+                  ))}
+                </datalist>
+              )}
             </label>
             <DatePicker
               chip
@@ -321,15 +320,16 @@ export function GoalComposer({
               {t("Target date, optional")}
             </span>
           </div>
-          <AutoTextarea
-            className="goal-description"
-            minRows={8}
-            maxRows={18}
-            aria-label={t("Description, optional")}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder={t("What the goal delivers when its tasks are done.")}
-          />
+          <div className="goal-description">
+            <AutoTextarea
+              minRows={8}
+              maxRows={18}
+              aria-label={t("Description, optional")}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder={t("What the goal delivers when its tasks are done.")}
+            />
+          </div>
           <FormError message={error} />
         </div>
         <ModalActions onCancel={onClose}>

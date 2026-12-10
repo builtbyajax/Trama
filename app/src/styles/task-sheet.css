@@ -421,7 +421,7 @@ html:active-view-transition-type(
 .sheet.page .sheet-main-inner {
   gap: 18px;
 }
-.sheet-title {
+:is(input, textarea).sheet-title {
   padding: 7px 8px;
   border-color: transparent;
   background: transparent;
@@ -435,11 +435,11 @@ html:active-view-transition-type(
   line-height: 35px;
   letter-spacing: -0.02em;
 }
-.sheet-title:hover {
+:is(input, textarea).sheet-title:hover {
   background: var(--hover);
   border-color: transparent;
 }
-.sheet-title:focus-visible {
+:is(input, textarea).sheet-title:focus-visible {
   background: var(--field);
 }
 .sheet .sheet-title:focus-visible {

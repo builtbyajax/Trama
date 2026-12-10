@@ -1130,21 +1130,28 @@ html:is(
 .date-popover {
   animation: popover-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 200;
-  display: flex;
-  border-radius: 10px;
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 6px;
+  padding: 8px;
+  border-radius: 16px;
   background: var(--bg-menu);
-  border: 1px solid var(--line);
   box-shadow: var(--shadow-pop);
-  overflow: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .date-presets {
-  flex: none;
-  width: 150px;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 6px;
-  border-right: 1px solid var(--line-subtle);
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+@media (max-width: 460px) {
+  .date-popover {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .date-presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .date-preset {
   display: flex;
@@ -1152,7 +1159,7 @@ html:is(
   gap: 1px;
   padding: 6px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 10px;
   background: transparent;
   color: var(--ink);
   font: inherit;
@@ -1168,16 +1175,14 @@ html:is(
   background: var(--hover);
 }
 .date-preset.clear {
-  margin-top: auto;
   color: var(--ink-2);
 }
 .date-month {
-  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 10px 10px 8px;
+  padding: 2px;
 }
 .date-month-head {
   display: flex;
@@ -1230,7 +1235,8 @@ html:is(
   background: var(--hover);
 }
 .date-day[aria-current="date"] {
-  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--accent-text);
+  font-weight: 650;
 }
 .date-day[aria-pressed="true"] {
   background: var(--accent);
@@ -1244,11 +1250,11 @@ html:is(
 /* The goal form reads like a document: the name on top, version and date as chips, the
    description filling the body. */
 .goal-form {
-  gap: 10px;
+  gap: 12px;
 }
 .goal-form .sheet-title {
-  margin-inline: -8px;
-  width: calc(100% + 16px);
+  height: auto;
+  border-radius: 14px;
 }
 .goal-form .sheet-title:focus-visible {
   border-color: transparent;
@@ -1256,19 +1262,35 @@ html:is(
 }
 .goal-version-chip {
   gap: 6px;
+  cursor: text;
 }
 .goal-version-chip:focus-within {
-  --edge: var(--accent-line);
+  box-shadow: inset 0 0 0 1px var(--focus);
 }
 .prop-chip.goal-version-chip input {
-  height: auto;
+  min-width: 7ch;
+  max-width: 14ch;
+  width: auto;
+  height: 100%;
   padding: 0;
   border: 0;
+  border-radius: 0;
   background: transparent;
   box-shadow: none;
   color: var(--ink);
+  caret-color: var(--ink);
+  cursor: text;
+  field-sizing: content;
   font: inherit;
   outline: none;
+}
+.goal-version-chip input::-webkit-calendar-picker-indicator {
+  appearance: none;
+  width: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 .prop-chip.goal-version-chip input::placeholder {
   color: var(--ink-3);
@@ -1276,17 +1298,17 @@ html:is(
 .prop-chip .date-field-hint {
   font-size: inherit;
 }
-.modal-body .goal-description,
-.modal-body .goal-description:hover,
-.modal-body .goal-description:focus-visible {
-  margin: 6px calc(var(--bar) - 24px) 0 -24px;
-  padding: 16px calc(24px - var(--bar)) 4px 24px;
-  border: 0;
-  border-top: 1px solid var(--line-subtle);
+.goal-description {
+  padding: 12px 16px 14px;
+  border-radius: var(--radius-card);
+  background: var(--bg-canvas);
+}
+.goal-description textarea,
+.goal-description textarea:is(:hover, :focus-visible) {
+  padding: 0;
   border-radius: 0;
   background: transparent;
-  resize: none;
-  font-size: var(--fs-md);
+  caret-color: var(--ink);
   line-height: 1.6;
   box-shadow: none;
 }

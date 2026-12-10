@@ -220,7 +220,7 @@ export function DatePicker({
             role="dialog"
             aria-label={t("Choose a day")}
             className="date-popover"
-            style={{ ...style, maxHeight: undefined }}
+            style={style}
             onKeyDown={keyDown}
           >
             <div className="date-presets">
