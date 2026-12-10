@@ -20,7 +20,7 @@ use rusqlite::{params, Connection, OptionalExtension, Row, Transaction, Transact
 use serde::{Deserialize, Serialize};
 use std::{
     path::{Path, PathBuf},
-    time::{SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use unicode_normalization::{char::is_combining_mark, UnicodeNormalization};
 
@@ -32,6 +32,22 @@ pub const STATUSES: [&str; 5] = ["backlog", "todo", "inProgress", "review", "don
 const TASK_COLUMNS: &str = "t.id,t.project_id,t.title,t.details,t.category,t.assignee,t.status,t.position,t.agent_summary,t.repository_branch,t.commit_hash,t.pull_request_url,t.pull_request_number,t.created_at,t.updated_at,(SELECT COUNT(*) FROM task_checks c WHERE c.task_id=t.id),(SELECT COUNT(*) FROM task_checks c WHERE c.task_id=t.id AND c.is_complete=1),(SELECT COUNT(*) FROM task_messages m WHERE m.task_id=t.id),(SELECT COUNT(*) FROM task_documents d WHERE d.task_id=t.id),t.archived_at,t.goal_id,t.agent_profile_id,t.area,t.flow_stage_id";
 fn sql<T>(r: rusqlite::Result<T>) -> Result<T> {
     r.map_err(|e| e.to_string())
+}
+
+fn retry_open_lock<T>(
+    deadline: Instant,
+    mut operation: impl FnMut() -> rusqlite::Result<T>,
+) -> rusqlite::Result<T> {
+    loop {
+        match operation() {
+            Err(rusqlite::Error::SqliteFailure(error, _))
+                if error.code == rusqlite::ErrorCode::DatabaseBusy && Instant::now() < deadline =>
+            {
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            result => return result,
+        }
+    }
 }
 pub fn now() -> f64 {
     SystemTime::now()
@@ -351,39 +367,31 @@ impl Store {
                 std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
             }
         }
-        let mut db = sql(Connection::open(path))?;
+        let db = sql(Connection::open(path))?;
         // Closing even a rejected connection can checkpoint a newer database's WAL.
         sql(db.set_db_config(
             rusqlite::config::DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE,
             true,
         ))?;
-        let timeout = std::time::Duration::from_secs(5);
-        sql(db.busy_timeout(timeout))?;
+        let timeout = Duration::from_secs(5);
+        // Startup lock upgrades can return BUSY without invoking SQLite's busy handler.
+        let deadline = Instant::now() + timeout;
+        sql(db.busy_timeout(Duration::from_millis(50)))?;
         // Refuse a newer file before even changing its journal mode.
-        let version = migrations::check_version(&db)?;
+        let version = migrations::validate_version(sql(retry_open_lock(deadline, || {
+            migrations::read_version(&db)
+        }))?)?;
         sql(db.execute_batch("PRAGMA foreign_keys=ON;"))?;
-        // Journal-mode lock upgrades can return BUSY without invoking SQLite's busy handler.
-        let deadline = std::time::Instant::now() + timeout;
-        loop {
-            sql(db.busy_timeout(deadline.saturating_duration_since(std::time::Instant::now())))?;
-            match db.execute_batch("PRAGMA journal_mode=WAL;") {
-                Err(rusqlite::Error::SqliteFailure(error, _))
-                    if error.code == rusqlite::ErrorCode::DatabaseBusy
-                        && std::time::Instant::now() < deadline =>
-                {
-                    std::thread::sleep(std::time::Duration::from_millis(10));
-                }
-                result => {
-                    sql(result)?;
-                    break;
-                }
-            }
-        }
-        sql(db.busy_timeout(timeout))?;
+        sql(retry_open_lock(deadline, || {
+            db.execute_batch("PRAGMA journal_mode=WAL;")
+        }))?;
         if version < SCHEMA_VERSION {
             // One immediate transaction for every step: a window and an agent opening an old
             // database together must not both migrate it.
-            let tx = sql(db.transaction_with_behavior(TransactionBehavior::Immediate))?;
+            let tx = sql(retry_open_lock(deadline, || {
+                Transaction::new_unchecked(&db, TransactionBehavior::Immediate)
+            }))?;
+            sql(db.busy_timeout(timeout))?;
             let version = migrations::check_version(&tx)?;
             if version < SCHEMA_VERSION && path != Path::new(":memory:") {
                 let has_tables: bool = sql(tx.query_row(
@@ -397,6 +405,8 @@ impl Store {
             }
             migrations::migrate(&tx)?;
             sql(tx.commit())?;
+        } else {
+            sql(db.busy_timeout(timeout))?;
         }
         sql(db.set_db_config(
             rusqlite::config::DbConfig::SQLITE_DBCONFIG_NO_CKPT_ON_CLOSE,

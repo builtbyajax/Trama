@@ -6,7 +6,14 @@ use super::*;
 const LATEST: i64 = SCHEMA_VERSION;
 
 pub(super) fn check_version(db: &Connection) -> Result<i64> {
-    let version: i64 = sql(db.query_row("PRAGMA user_version", [], |r| r.get(0)))?;
+    validate_version(sql(read_version(db))?)
+}
+
+pub(super) fn read_version(db: &Connection) -> rusqlite::Result<i64> {
+    db.query_row("PRAGMA user_version", [], |r| r.get(0))
+}
+
+pub(super) fn validate_version(version: i64) -> Result<i64> {
     if version < 0 {
         return Err("The database has an invalid schema version.".into());
     }
