@@ -120,13 +120,11 @@ html:active-view-transition-type(goal-overview)::view-transition-new(root) {
   margin-block-start: auto;
   overflow: hidden;
   border-radius: 14px;
-  background: var(--bg-canvas);
-  outline: 1px solid var(--line);
-  outline-offset: -1px;
-  transition: outline-color var(--project-hover-duration) ease;
+  background: var(--bg-raised);
+  transition: background-color var(--project-hover-duration) ease;
 }
 .goal-thumbnail:hover .goal-thumbnail-frame {
-  outline-color: var(--line-strong);
+  background: var(--control);
 }
 .goal-preview-content {
   position: absolute;
@@ -140,7 +138,7 @@ html:active-view-transition-type(goal-overview)::view-transition-new(root) {
   overflow: hidden;
 }
 .goal-preview-content .board {
-  padding-block-start: 8px;
+  padding: 8px;
   overflow: hidden;
 }
 .goal-preview-content .board > .column {
