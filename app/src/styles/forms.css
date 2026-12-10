@@ -59,6 +59,7 @@
   padding-bottom: 12px;
 }
 .modal-head {
+  --modal-header-action-size: 28px;
   flex: none;
   display: flex;
   align-items: center;
