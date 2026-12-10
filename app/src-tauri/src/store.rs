@@ -363,6 +363,7 @@ pub struct Store {
 impl Store {
     pub fn open(path: &Path) -> Result<Self> {
         if path != Path::new(":memory:") {
+            crate::workspaces::check_database_path(path)?;
             if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
                 std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
             }

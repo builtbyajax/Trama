@@ -5,7 +5,6 @@ export const developmentHome = fileURLToPath(
 );
 
 export function developmentEnv(env = process.env) {
-  if (env.TRAMA_HOME || env.TRAMA_DB || env.TRAMA_DEV_PERSONAL === "1")
-    return { ...env };
+  if (env.TRAMA_HOME || env.TRAMA_DB) return { ...env };
   return { ...env, TRAMA_HOME: developmentHome };
 }

@@ -57,12 +57,69 @@ pub struct Workspaces {
     pub workspaces: Vec<Workspace>,
 }
 
-/// Trama's own folder: the workspace list and the workspaces' folders. `TRAMA_HOME` moves it, for
-/// trying the app without touching the real one.
+fn stable_home() -> PathBuf {
+    dirs::data_dir().unwrap_or_default().join("Trama")
+}
+
+pub(crate) fn is_beta() -> bool {
+    matches!(option_env!("TRAMA_BUILD_CHANNEL"), Some("beta"))
+}
+
+fn alternate_channel() -> Option<&'static str> {
+    if is_beta() {
+        Some("Trama Beta")
+    } else if matches!(option_env!("TRAMA_BUILD_CHANNEL"), Some("development"))
+        || cfg!(debug_assertions)
+        || cfg!(feature = "dev-bridge")
+    {
+        Some("Trama Development")
+    } else {
+        None
+    }
+}
+
+/// Resolve existing ancestors too, so an alias to the stable data folder cannot bypass the check.
+fn resolved(path: &Path) -> PathBuf {
+    let Ok(path) = std::path::absolute(path) else {
+        return path.to_owned();
+    };
+    for ancestor in path.ancestors() {
+        if let Ok(real) = ancestor.canonicalize() {
+            return real.join(path.strip_prefix(ancestor).unwrap_or(Path::new("")));
+        }
+    }
+    path
+}
+
+pub(crate) fn check_database_path(path: &Path) -> Result<()> {
+    if alternate_channel().is_none() {
+        return Ok(());
+    }
+    let stable = stable_home();
+    let path = resolved(path);
+    let reserved = Registry::at(stable.clone(), None).load();
+    if path.starts_with(resolved(&stable))
+        || reserved
+            .active
+            .iter()
+            .chain(reserved.workspaces.iter().map(|entry| &entry.path))
+            .any(|entry| path == resolved(Path::new(entry)))
+    {
+        return Err("The workspace is reserved for stable Trama. Open a separate copy.".into());
+    }
+    Ok(())
+}
+
+/// Each channel has its own registry and workspace folder.
 fn home() -> PathBuf {
     std::env::var_os("TRAMA_HOME")
         .map(PathBuf::from)
-        .unwrap_or_else(|| dirs::data_dir().unwrap_or_default().join("Trama"))
+        .filter(|path| check_database_path(path).is_ok())
+        .unwrap_or_else(|| {
+            alternate_channel()
+                .map(|name| dirs::data_dir().unwrap_or_default().join(name))
+                .unwrap_or_else(stable_home)
+        })
 }
 
 fn same(a: &str, b: &Path) -> bool {
@@ -76,6 +133,9 @@ const ICON: &str = "workspace.icon";
 /// migrating, so listing never makes or changes a database; a missing or older file has neither.
 /// Not read-only: a WAL file with no `-shm` beside it can't be opened that way.
 fn look(path: &Path) -> (Option<i64>, Option<String>) {
+    if check_database_path(path).is_err() {
+        return (None, None);
+    }
     let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     let Ok(db) = Connection::open_with_flags(path, flags) else {
         return (None, None);
@@ -306,6 +366,7 @@ impl Registry {
         Ok(self.list())
     }
     pub fn switch(&self, path: &str) -> Result<Workspaces> {
+        check_database_path(Path::new(path))?;
         let mut registry = self.unpinned()?;
         find(&mut registry, path)?;
         if !Path::new(path).is_file() {
@@ -344,6 +405,7 @@ impl Registry {
     /// Removes a workspace from the list and deletes its file with its journal files and its backups,
     /// then its folder once empty: its projects and tasks are gone. The open one too, like removing.
     pub fn delete(&self, path: &str) -> Result<Workspaces> {
+        check_database_path(Path::new(path))?;
         let mut registry = self.unpinned()?;
         self.leave(&mut registry, path)?;
         let backups = crate::store::backups::files(Path::new(path))?;

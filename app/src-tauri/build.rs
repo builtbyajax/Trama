@@ -1,4 +1,5 @@
 fn main() {
+    println!("cargo:rerun-if-env-changed=TRAMA_BUILD_CHANNEL");
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
         println!("cargo:rerun-if-changed=src/relaunch-macos.swift");
         let arch = match std::env::var("CARGO_CFG_TARGET_ARCH").as_deref() {

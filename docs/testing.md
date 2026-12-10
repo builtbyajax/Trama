@@ -4,7 +4,7 @@ The suites live in this repository and use synthetic data. Run commands below fr
 
 ## Data isolation
 
-`npm run dev` and `npm run tauri dev` default to `.trama-local/development/` at the repository root. An explicit `TRAMA_HOME` or `TRAMA_DB` takes precedence. `TRAMA_DEV_PERSONAL=1` opts into the installed app's data and may migrate it; do not use that option for tests.
+`npm run dev` and `npm run tauri dev` default to `.trama-local/development/` at the repository root. Use `TRAMA_HOME` or `TRAMA_DB` to point tests to a separate scratch folder or database. Development builds reject stable Trama's databases.
 
 Rust tests create temporary databases, notes folders and Git repositories. Workspace tests pass their paths to `Registry::at` instead of mutating process environment variables. MCP tests set isolated environment variables on child processes only. Nothing needs a personal database, authenticated GitHub session or network provider.
 

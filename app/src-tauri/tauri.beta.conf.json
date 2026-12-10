@@ -1,0 +1,9 @@
+{
+  "productName": "Trama Beta",
+  "identifier": "dev.trama.beta",
+  "bundle": {
+    "createUpdaterArtifacts": false,
+    "externalBin": ["binaries/trama-agent-beta"]
+  },
+  "plugins": { "updater": { "endpoints": [] } }
+}

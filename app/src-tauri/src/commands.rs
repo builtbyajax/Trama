@@ -94,14 +94,13 @@ pub fn execute(command: &str, args: Value) -> store::Result<Value> {
         "set_keep_awake" => return encoded(workspaces::set_keep_awake(text(&args, "mode")?)),
         // The MCP server ships next to the app's executable, so Preferences can show the command.
         "agent_path" => {
-            let name = if cfg!(windows) {
-                "trama-agent.exe"
-            } else {
-                "trama-agent"
-            };
             return encoded(
                 std::env::current_exe()
-                    .map(|exe| exe.with_file_name(name).to_string_lossy().into_owned())
+                    .map(|exe| {
+                        exe.with_file_name(crate::process::agent_executable())
+                            .to_string_lossy()
+                            .into_owned()
+                    })
                     .map_err(|e| e.to_string()),
             );
         }

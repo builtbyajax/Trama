@@ -77,13 +77,22 @@ pub fn output(command: &mut Command) -> io::Result<Output> {
     })
 }
 
-/// Checks whether the bundled MCP executable is still open by an agent client on Windows.
+pub(crate) fn agent_executable() -> &'static str {
+    match (crate::workspaces::is_beta(), cfg!(windows)) {
+        (true, true) => "trama-agent-beta.exe",
+        (true, false) => "trama-agent-beta",
+        (false, true) => "trama-agent.exe",
+        (false, false) => "trama-agent",
+    }
+}
+
+/// Checks whether this edition's bundled MCP executable is still open on Windows.
 pub fn agent_is_running() -> Result<bool, String> {
     #[cfg(windows)]
     {
         let output = output(Command::new("tasklist").args([
             "/FI",
-            "IMAGENAME eq trama-agent.exe",
+            &format!("IMAGENAME eq {}", agent_executable()),
             "/FO",
             "CSV",
             "/NH",
@@ -92,9 +101,10 @@ pub fn agent_is_running() -> Result<bool, String> {
         if !output.status.success() {
             return Err("couldn't inspect running agent processes".into());
         }
-        Ok(task_list_has_agent(&String::from_utf8_lossy(
-            &output.stdout,
-        )))
+        Ok(task_list_has_agent(
+            &String::from_utf8_lossy(&output.stdout),
+            agent_executable(),
+        ))
     }
     #[cfg(not(windows))]
     {
@@ -103,11 +113,12 @@ pub fn agent_is_running() -> Result<bool, String> {
 }
 
 #[cfg(any(windows, test))]
-fn task_list_has_agent(output: &str) -> bool {
+fn task_list_has_agent(output: &str, executable: &str) -> bool {
     output.lines().any(|line| {
         line.trim_start()
-            .to_ascii_lowercase()
-            .starts_with("\"trama-agent.exe\"")
+            .split('"')
+            .nth(1)
+            .is_some_and(|name| name.eq_ignore_ascii_case(executable))
     })
 }
 
@@ -118,13 +129,19 @@ mod tests {
     #[test]
     fn detects_the_agent_process_in_tasklist_csv() {
         assert!(task_list_has_agent(
-            "\"trama-agent.exe\",\"4312\",\"Console\",\"1\",\"12,340 K\"\n"
+            "\"trama-agent.exe\",\"4312\",\"Console\",\"1\",\"12,340 K\"\n",
+            "trama-agent.exe"
         ));
         assert!(!task_list_has_agent(
-            "INFO: No tasks are running which match the specified criteria.\n"
+            "INFO: No tasks are running which match the specified criteria.\n",
+            "trama-agent.exe"
         ));
         assert!(!task_list_has_agent(
-            "\"Trama.exe\",\"4312\",\"Console\",\"1\",\"12,340 K\"\n"
+            "\"Trama.exe\",\"4312\",\"Console\",\"1\",\"12,340 K\"\n",
+            "trama-agent.exe"
         ));
+        let beta = "\"Trama-Agent-Beta.exe\",\"4312\",\"Console\",\"1\",\"12,340 K\"\n";
+        assert!(task_list_has_agent(beta, "trama-agent-beta.exe"));
+        assert!(!task_list_has_agent(beta, "trama-agent.exe"));
     }
 }

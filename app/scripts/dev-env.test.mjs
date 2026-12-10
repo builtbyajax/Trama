@@ -11,16 +11,15 @@ test("development uses isolated data without changing the parent environment", (
   assert.deepEqual(env, { PATH: "/tools" });
 });
 
-test("explicit database, data folder and personal-data opt-in are preserved", () => {
+test("explicit test paths are preserved and personal mode no longer selects stable data", () => {
   for (const env of [
     { TRAMA_DB: "/selected.sqlite" },
     { TRAMA_HOME: "/sandbox" },
-    { TRAMA_DEV_PERSONAL: "1" },
   ]) {
     assert.deepEqual(developmentEnv(env), env);
   }
   assert.equal(
-    developmentEnv({ TRAMA_DEV_PERSONAL: "0" }).TRAMA_HOME,
+    developmentEnv({ TRAMA_DEV_PERSONAL: "1" }).TRAMA_HOME,
     developmentHome,
   );
 });
