@@ -338,6 +338,10 @@ export function App() {
       : destination.kind === "preferences"
         ? `preferences:${destination.section ?? "general"}`
         : destination.kind;
+  const boardGoalScope =
+    mode === "board" && project
+      ? (filters[project.id]?.goal ?? defaultFilter.goal)
+      : null;
   const hasPage = data !== null;
   const [navigationGestures, setNavigationGestures] = useStoredState(
     "trama.navigation-gestures.v1",
@@ -353,7 +357,9 @@ export function App() {
     reverse: 0,
     used: false,
   });
-  const previousPage = useRef<string | null>(null);
+  const previousPage = useRef<{ key: string; goal: string | null } | null>(
+    null,
+  );
   const pageContent = useRef<HTMLDivElement>(null);
   const navigationTab = destination.kind === "notes" ? vaultView : mode;
   const navigationDrag = useRef<{
@@ -788,13 +794,8 @@ export function App() {
     },
     toggleSidebar: toggleNav,
     reload: () => void refresh(),
-    back: () => {
-      if (!selectedTask && !reading && project && mode === "board")
-        neighboringGoal(-1);
-      else back();
-    },
-    forward: () =>
-      project && mode === "board" ? neighboringGoal(1) : nav.forward(),
+    back,
+    forward: nav.forward,
     toggleFullPage: () => {
       if (selectedTask)
         changeSheetMode(sheetMode === "page" ? "sheet" : "page");
@@ -959,9 +960,25 @@ export function App() {
         )
       )
         return;
-      if (document.querySelector('dialog[open],[role="menu"]') || selectedTask)
+      if (
+        document.querySelector('dialog[open],[role="menu"]:not([inert] *)') ||
+        selectedTask
+      )
         return;
       const mod = isMac ? event.metaKey : event.ctrlKey;
+      if (
+        mode === "board" &&
+        mod &&
+        event.shiftKey &&
+        !event.altKey &&
+        !(isMac ? event.ctrlKey : event.metaKey) &&
+        (event.key === "ArrowLeft" || event.key === "ArrowRight")
+      ) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        neighboringGoal(event.key === "ArrowLeft" ? -1 : 1);
+        return;
+      }
       const out =
         mod &&
         (event.code === "Minus" ||
@@ -1067,8 +1084,13 @@ export function App() {
     const content = pageContent.current;
     if (!content) return;
     const previous = previousPage.current;
-    previousPage.current = pageKey;
-    if (previous === null || previous === pageKey) return;
+    previousPage.current = { key: pageKey, goal: boardGoalScope };
+    if (!previous) return;
+    const goalChanged =
+      previous.goal !== null &&
+      boardGoalScope !== null &&
+      previous.goal !== boardGoalScope;
+    if (previous.key === pageKey && !goalChanged) return;
 
     const blocks = content.querySelectorAll(
       `:scope > .page > .page-inner > :not(.project-goals),
@@ -1077,7 +1099,7 @@ export function App() {
        :scope > .goal-board-surface .work-list > *`,
     );
     return animatePageReveal(blocks.length ? blocks : content.children);
-  }, [hasPage, pageKey, mode]);
+  }, [hasPage, pageKey, mode, boardGoalScope]);
   useEffect(() => {
     if (mode !== "board" || destination.kind !== "project") return;
     const id = filters[destination.id]?.goal;
@@ -1161,13 +1183,21 @@ export function App() {
   /** Another goal closes the open task first, and keeps it when it has unsaved edits. */
   const changeFilter = (patch: Partial<BoardFilter>) => {
     if (!project) return;
+    const goalChanged = patch.goal !== undefined && patch.goal !== filter.goal;
+    if (goalChanged && !closeDetails()) return;
+    const apply = () =>
+      setFilters((v) => ({ ...v, [project.id]: { ...filter, ...patch } }));
     if (
-      patch.goal !== undefined &&
-      patch.goal !== filter.goal &&
-      !closeDetails()
-    )
-      return;
-    setFilters((v) => ({ ...v, [project.id]: { ...filter, ...patch } }));
+      mode === "board" &&
+      goalChanged &&
+      typeof document.startViewTransition === "function" &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      startTransition(() => {
+        addTransitionType("page-switch");
+        apply();
+      });
+    } else apply();
   };
   function openProjectStatus(status: TaskStatus) {
     if (!project || !closeDetails()) return;
@@ -1313,10 +1343,16 @@ export function App() {
     }
   }
   function neighboringGoal(offset: number) {
-    const ordered = openOverviewGoals(projectGoals);
-    const index = ordered.findIndex((goal) => goal.id === storedFilter.goal);
+    const ordered = [
+      "*",
+      ...openOverviewGoals(projectGoals).map(({ id }) => id),
+    ];
+    const index = Math.max(0, ordered.indexOf(filter.goal));
     const next = ordered[index + offset];
-    if (next) enterGoal(next.id);
+    if (!next) return;
+    if (data && next !== "*")
+      rememberSearchItem(data.databasePath, "goal", next);
+    changeFilter({ goal: next });
   }
   // Order the sheet steps through: the visible board, column by column, or the Archive.
   const sequence = project

@@ -87,8 +87,7 @@ export const ptBR = {
   "See all in the Archive": "Ver todos no Arquivo",
   "Due {0}": "até {0}",
   "Agent working on {0} tasks": "Agente trabalhando em {0} tarefas",
-  "Previous and next goal in the board, back and forward elsewhere":
-    "Objetivo anterior e próximo no Quadro, voltar e avançar nas outras telas",
+  "Previous and next goal": "Objetivo anterior e próximo",
   "Tasks without a goal": "Tarefas sem objetivo",
   "No tasks without a goal": "Nenhuma tarefa sem objetivo",
   "Show all goals": "Ver todos os objetivos",
@@ -96,6 +95,7 @@ export const ptBR = {
   "Add project  {0}": "Adicionar projeto  {0}",
   "Add your first project": "Adicionar o primeiro projeto",
   "Back  {0}": "Voltar  {0}",
+  "Back and forward": "Voltar e avançar",
   Close: "Fechar",
   "Edit project…": "Editar projeto…",
   Forward: "Avançar",
@@ -291,9 +291,11 @@ export const ptBR = {
   "Moved to “{0}”.": "Movida para “{0}”.",
   navigate: "navegar",
   Navigation: "Navegação",
-  "Move between tabs horizontally and sidebar items vertically.":
-    "Na horizontal, troque de aba. Na vertical, percorra a barra lateral.",
+  "Set up mouse and trackpad shortcuts to switch views, move through the sidebar, and open or close the goal board.":
+    "Configure atalhos de mouse e touchpad para trocar de aba, navegar pela barra lateral e abrir ou fechar o quadro do objetivo.",
   "Switch pages": "Trocar de página",
+  "Hold the key you choose below and use your gesture. Move left or right to switch tabs, or up or down to move through sidebar items.":
+    "Segure a tecla escolhida abaixo e faça o gesto. Mova para os lados para trocar de aba ou para cima e para baixo para navegar pelos itens da barra lateral.",
   "Navigation modifier": "Tecla de ativação",
   "Navigation gesture": "Gesto de navegação",
   "Click and drag": "Clique e arraste",

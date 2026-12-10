@@ -47,6 +47,11 @@ export function NavigationPreferences({
         aria-labelledby="navigation-pages-heading"
       >
         <h2 id="navigation-pages-heading">{t("Switch pages")}</h2>
+        <p className="muted small">
+          {t(
+            "Hold the key you choose below and use your gesture. Move left or right to switch tabs, or up or down to move through sidebar items.",
+          )}
+        </p>
         <ul className="settings-list">
           <li className="settings-row">
             <span id="navigation-gesture-key" className="settings-text">

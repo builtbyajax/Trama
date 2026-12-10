@@ -90,6 +90,8 @@ export const shortcuts = {
   git: [tab, "3"],
   projectNotes: [tab, "4"],
   boardView: ["shift", "mod", "l"],
+  previousGoal: ["mod", "shift", "left"],
+  nextGoal: ["mod", "shift", "right"],
   goalsOverview: ["mod", "-"],
   enterGoal: ["mod", "+"],
   switchProject: ["mod", "t"],
@@ -151,9 +153,7 @@ export const shortcutGroups: ShortcutGroup[] = [
         keys: [shortcuts.sidebar],
       },
       {
-        label: t(
-          "Previous and next goal in the board, back and forward elsewhere",
-        ),
+        label: t("Back and forward"),
         keys: [shortcuts.back, shortcuts.forward],
       },
     ],
@@ -169,6 +169,10 @@ export const shortcutGroups: ShortcutGroup[] = [
   {
     title: t("Board"),
     items: [
+      {
+        label: t("Previous and next goal"),
+        keys: [shortcuts.previousGoal, shortcuts.nextGoal],
+      },
       {
         label: t("Switch between kanban and list"),
         keys: [shortcuts.boardView],

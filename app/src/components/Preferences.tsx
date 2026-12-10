@@ -24,7 +24,13 @@ import { language, languages, setLanguage, t } from "../lib/i18n";
 import type { AppUpdater } from "../hooks/useAppUpdater";
 
 export type PreferencesSection =
-  "general" | "navigation" | "board" | "cards" | "projects" | "agent" | "updates";
+  | "general"
+  | "navigation"
+  | "board"
+  | "cards"
+  | "projects"
+  | "agent"
+  | "updates";
 
 const sections: { id: PreferencesSection; icon: IconName }[] = [
   { id: "general", icon: "gear" },
@@ -146,7 +152,9 @@ export function Preferences({
     section === "general"
       ? t("The language and where your data lives.")
       : section === "navigation"
-        ? t("Move between tabs horizontally and sidebar items vertically.")
+        ? t(
+            "Set up mouse and trackpad shortcuts to switch views, move through the sidebar, and open or close the goal board.",
+          )
         : section === "projects"
           ? t("The projects of the open workspace, in sidebar order.")
           : section === "agent"

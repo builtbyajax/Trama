@@ -2508,14 +2508,30 @@ test("goal sections, board areas and project attention use the real workspace", 
   await expect(goalRegion).toBeVisible();
   await firstGoal.dispatchEvent("wheel", { deltaY: -90, altKey: true });
   await expect(board.locator(".board-list")).toBeVisible();
-  await page.keyboard.press("ControlOrMeta+]");
+  await page.keyboard.press("ControlOrMeta+Shift+ArrowRight");
   await expect(page.locator(".goal-crumb")).toHaveAccessibleName(
     `Atlas verification · Goal: ${goals[1].name}`,
   );
-  await page.keyboard.press("ControlOrMeta+[");
+  await page.keyboard.press("ControlOrMeta+Shift+ArrowLeft");
   await expect(page.locator(".goal-crumb")).toHaveAccessibleName(
     `Atlas verification · Goal: ${goals[0].name}`,
   );
+  await page.keyboard.press("ControlOrMeta+Shift+ArrowLeft");
+  await expect(page.locator(".goal-crumb")).toHaveAccessibleName(
+    "Atlas verification · Goal: Every task",
+  );
+  await page.keyboard.press("ControlOrMeta+Shift+ArrowLeft");
+  await expect(page.locator(".goal-crumb")).toHaveAccessibleName(
+    "Atlas verification · Goal: Every task",
+  );
+  await page.keyboard.press("ControlOrMeta+Shift+ArrowRight");
+  await expect(page.locator(".goal-crumb")).toHaveAccessibleName(
+    `Atlas verification · Goal: ${goals[0].name}`,
+  );
+  await page.keyboard.press("ControlOrMeta+[");
+  await expect(goalRegion).toBeVisible();
+  await page.keyboard.press("ControlOrMeta+]");
+  await expect(board.locator(".board-list")).toBeVisible();
   const navigation = page.getByRole("navigation", {
     name: "Navigation",
     exact: true,
