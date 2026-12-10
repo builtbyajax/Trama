@@ -10,6 +10,7 @@ export function GoalBoardTransition({
 }) {
   return (
     <ViewTransition
+      key={goalId}
       name={
         goalId === null
           ? undefined
