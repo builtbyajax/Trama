@@ -612,8 +612,10 @@ test("workspace search opens matches across projects and grows with results", as
   await expect(input).toBeFocused();
   await expect(matches).toHaveCount(0);
   await expect(dialog.getByText("No recent items")).toBeVisible();
+  await expect
+    .poll(async () => (await dialog.boundingBox())?.height ?? 0)
+    .toBeGreaterThan(180);
   const empty = (await dialog.boundingBox())!;
-  expect(empty.height).toBeGreaterThan(180);
   expect(empty.height).toBeLessThan(230);
   await input.press("Escape");
   await expect(dialog).toBeHidden();
