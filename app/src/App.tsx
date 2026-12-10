@@ -185,13 +185,7 @@ export function App() {
   const goalZoom = useRef<{ id: string; mode: "project" | "board" } | null>(
     null,
   );
-  const { snapshot, error, revision, refresh } = useSnapshot((loaded) => {
-    if (loaded.projects[0])
-      setPlace({
-        destination: { kind: "project", id: loaded.projects[0].id },
-        mode: "project",
-      });
-  });
+  const { snapshot, error, revision, refresh } = useSnapshot();
   const connectionMessage = error;
   const [noticeHost, setNoticeHost] = useState<HTMLDivElement | null>(null);
   const { data, landedId, setLandedId, move } = useBoardMoves(

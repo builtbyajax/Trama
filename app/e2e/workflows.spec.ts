@@ -66,6 +66,12 @@ const projectTab = (page: Page, name: "Home" | "Board") =>
     .getByRole("radiogroup", { name: "Project view", exact: true })
     .getByRole("radio", { name, exact: true });
 const boardTab = (page: Page) => projectTab(page, "Board").click();
+const openProject = (page: Page, name: string) =>
+  page
+    .getByRole("navigation", { name: "Navigation", exact: true })
+    .getByRole("button", { name })
+    .filter({ has: page.getByText(name, { exact: true }) })
+    .click();
 
 async function openBoard(page: Page) {
   await boardTab(page);
@@ -227,10 +233,11 @@ test("startup recovers and History restores navigation when Git cannot load", as
   recovering = true;
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(
-    page.getByRole("button", { name: "Recovered project", exact: true }),
+    page.getByRole("button", { name: "Overview", exact: true }),
   ).toHaveAttribute("aria-current", "page");
   await expect(startupMark).toBeHidden();
   await page.emulateMedia({ reducedMotion: "reduce" });
+  await openProject(page, "Recovered project");
   await page.getByRole("radio", { name: "History", exact: true }).click();
   try {
     await expect(
@@ -1081,6 +1088,14 @@ test("topbar controls enter and exit while destination titles roll", async ({
       )
       .toBe(false);
 
+  await destination("Topbar motion project").click();
+  await expect(projectTabs).toBeVisible();
+  await finishTransition();
+  await root.evaluate((html) => {
+    delete html.dataset.controlsIn;
+    delete html.dataset.controlsOut;
+    delete html.dataset.titleWidth;
+  });
   await destination("Overview").click();
   await expect(overviewFilters).toBeVisible();
   await expect(root).toHaveAttribute("data-controls-in", "true");
@@ -1261,6 +1276,7 @@ test("project and vault tabs slide and Alt-drag follows project tabs and sidebar
     });
   });
   await page.goto("/");
+  await openProject(page, "Project with sliding tabs");
   const root = page.locator("html");
   const supported = await root.evaluate(() =>
     CSS.supports("selector(:active-view-transition-type(tab-slide-forward))"),
@@ -1438,6 +1454,7 @@ test("navigation preferences resolve scroll conflicts and keep one switch per sw
   await command(request, "save_project", { name: "Second navigation project" });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
+  await openProject(page, "First navigation project");
   const tab = (name: string) =>
     page
       .getByLabel("Project view", { exact: true })
@@ -1487,6 +1504,7 @@ test("navigation preferences resolve scroll conflicts and keep one switch per sw
   await selectSwipe();
   await expect(gesture).toHaveText("Two-finger swipe");
   await page.reload();
+  await openProject(page, "First navigation project");
 
   await expect(tab("Home")).toHaveAttribute("aria-checked", "true");
   const bounds = (await page.locator(".project-page").boundingBox())!;
@@ -1636,6 +1654,7 @@ test("workspace, board, goals, transfer and note conflicts persist through the r
     .last()
     .click();
   await page.reload();
+  await openProject(page, "Flow Project");
   await openBoard(page);
   let data = await command<Snapshot>(request, "load_snapshot");
   expect(data.tasks.find((t) => t.title === "First task")?.status).toBe(
@@ -1653,6 +1672,7 @@ test("workspace, board, goals, transfer and note conflicts persist through the r
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("Space");
   await page.reload();
+  await openProject(page, "Flow Project");
   await openBoard(page);
   data = await command<Snapshot>(request, "load_snapshot");
   expect(data.tasks.find((t) => t.title === "Second task")?.status).toBe(
@@ -1749,6 +1769,7 @@ test("workspace, board, goals, transfer and note conflicts persist through the r
     )
     .toBe("review");
   await page.reload();
+  await openProject(page, "Flow Project");
   await openBoard(page);
   await expect(
     reviewColumn.locator(".card").filter({ hasText: "First task" }),
@@ -1762,6 +1783,7 @@ test("workspace, board, goals, transfer and note conflicts persist through the r
     documentsFolder: home,
   });
   await page.reload();
+  await openProject(page, "Flow Project");
   await page.getByRole("radio", { name: "Notes", exact: true }).click();
   await page.getByRole("button", { name: `note-${run}`, exact: true }).click();
   await page.getByRole("button", { name: /^Edit / }).click();
@@ -2028,7 +2050,7 @@ test("card drags scroll at the board edges and keep the viewport on release", as
     },
   });
   await page.goto("/");
-  await page.getByRole("button", { name: /^Wide Board/ }).click();
+  await openProject(page, "Wide Board");
   await openBoard(page);
 
   const board = page.getByRole("main").locator(".board");
@@ -2396,6 +2418,7 @@ test("goal sections, board areas and project attention use the real workspace", 
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("/");
+  await openProject(page, "Atlas verification");
   const goalRegion = page.getByRole("region", { name: "Goals", exact: true });
   await expect(projectTab(page, "Home")).toHaveAttribute(
     "aria-checked",
