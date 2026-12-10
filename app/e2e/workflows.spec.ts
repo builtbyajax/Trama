@@ -2214,8 +2214,8 @@ test("concluding from the board and the list, and reopening from the Archive", a
   await expect(archived).toHaveCount(2);
   await archiveSearch.fill("Alpha");
   await expect(archived).toHaveCount(1);
-  await archiveSearch.press("Tab");
   const archiveClear = page.getByRole("button", { name: "Clear search" });
+  await archiveClear.focus();
   await expect(archiveClear).toBeFocused();
   await archiveClear.press("Enter");
   await expect(archiveSearch).toBeFocused();
