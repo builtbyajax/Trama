@@ -455,6 +455,8 @@ button.dashboard-tile:hover:not(:disabled) {
 }
 .dashboard-row .dashboard-row-meta > :is(.icon, .status-icon) {
   flex: none;
+}
+.dashboard-row .dashboard-row-meta > .icon {
   color: inherit;
 }
 

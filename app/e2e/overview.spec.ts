@@ -272,11 +272,17 @@ test("overview shows real workspace activity and filters projects and periods", 
   await expect(activityRows.locator(".dashboard-row-meta > svg")).toHaveCount(
     3,
   );
-  await expect(
-    activityRows
-      .filter({ hasText: "Publish release notes" })
-      .locator("small > .status-icon.s-done"),
-  ).toBeVisible();
+  const deliveredRow = activityRows.filter({
+    hasText: "Publish release notes",
+  });
+  await expect(deliveredRow.locator("small > .status-icon.s-done")).toHaveCSS(
+    "color",
+    "rgb(127, 207, 155)",
+  );
+  await expect(deliveredRow.locator("small > span > span")).toHaveCSS(
+    "color",
+    "rgb(127, 207, 155)",
+  );
   await expect(
     activityRows
       .filter({ hasText: "Check the release" })

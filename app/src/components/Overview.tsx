@@ -227,6 +227,7 @@ interface Row {
   id: string;
   title: string;
   meta: string;
+  project?: string;
   mark: { status: TaskStatus } | { icon: IconName };
   time?: number;
   open: () => void;
@@ -249,7 +250,18 @@ function DashboardRow({ row }: { row: Row }) {
           ) : (
             <Icon name={row.mark.icon} size={12} />
           )}
-          <span>{row.meta}</span>
+          <span>
+            <span
+              style={
+                "status" in row.mark
+                  ? { color: `var(--s-${row.mark.status})` }
+                  : undefined
+              }
+            >
+              {row.meta}
+            </span>
+            {row.project && ` · ${row.project}`}
+          </span>
         </small>
       </span>
       {row.time !== undefined && (
@@ -442,7 +454,8 @@ export function Overview({
   const taskRow = (task: Task): Row => ({
     id: task.id,
     title: task.title,
-    meta: withProject(task.projectId, statusTitle[task.status]),
+    meta: statusTitle[task.status],
+    project: projectById.get(task.projectId)?.name,
     mark: { status: task.status },
     time: task.status === "done" ? deliveredAt(task) : undefined,
     open: () => openTask(task),
@@ -478,7 +491,7 @@ export function Overview({
       ...taskRow(entry.task),
       id: entry.id,
       time: entry.at,
-      meta: withProject(entry.task.projectId, label),
+      meta: label,
       mark: { status: "status" in entry ? entry.status : entry.task.status },
     };
   };
