@@ -14,6 +14,7 @@ import { createPortal } from "react-dom";
 import { usePopover } from "../../hooks/usePopover";
 import type { MarkdownDocument } from "../../lib/markdown";
 import { folderOf } from "../../lib/markdown";
+import { animateVisiblePageReveal } from "../../lib/pageReveal";
 import {
   ago,
   statusTitle,
@@ -62,7 +63,7 @@ function Properties({
         type="button"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        className={`note-task note-props-trigger ${open ? "active" : ""}`}
+        className={`note-task ${open ? "active" : ""}`}
         onClick={() => setOpen(!open)}
       >
         <Icon name="list" size={12} />
@@ -262,8 +263,16 @@ export function NotePage({
   onOpenTask: (task: Task) => void;
   onEdit: () => void;
 }) {
+  const article = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!editing)
+      return animateVisiblePageReveal(
+        article.current,
+        ":scope > :not(.md), :scope > .md > *",
+      );
+  }, [file.path, editing]);
   return (
-    <article className="note-page">
+    <article ref={article} className="note-page">
       {!editing && (
         <div className="note-where">
           {folderOf(file.path) && (

@@ -10,6 +10,7 @@ import {
 import { createPortal } from "react-dom";
 import { errorMessage, listDocuments, readDocument } from "../../lib/api";
 import { noteName, parseMarkdown, slug, toggleTodo } from "../../lib/markdown";
+import { animateVisiblePageReveal } from "../../lib/pageReveal";
 import {
   type DocumentFile,
   type DocumentListing,
@@ -114,6 +115,11 @@ export function NotesView({
   const [closed, setClosed] = useState<Record<string, boolean>>({});
   const [treeOpen, setTreeOpen] = useState(false);
   const reader = useRef<HTMLDivElement>(null);
+  const pane = useRef<HTMLElement>(null);
+  useLayoutEffect(
+    () => animateVisiblePageReveal(pane.current, ":scope > .note-tabs"),
+    [],
+  );
   const {
     path,
     setPath,
@@ -515,6 +521,7 @@ export function NotesView({
         />
       )}
       <section
+        ref={pane}
         className="note-pane"
         aria-label={path ? noteName(path) : t("Note")}
       >

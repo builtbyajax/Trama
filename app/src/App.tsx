@@ -1105,6 +1105,8 @@ export function App() {
       boardGoalScope !== null &&
       previous.goal !== boardGoalScope;
     if (previous.key === pageKey && !goalChanged) return;
+    // History and Notes reveal their blocks as their own data becomes available.
+    if (content.querySelector(":scope > :is(.git-page, .notes)")) return;
 
     const blocks = content.querySelectorAll(
       `:scope > .page > .page-inner > :not(.project-goals),

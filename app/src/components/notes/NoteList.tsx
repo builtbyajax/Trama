@@ -1,7 +1,9 @@
 import { LoadingMark, SkeletonRows } from "../Loading";
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
   type MouseEvent,
   type ReactNode,
@@ -9,6 +11,7 @@ import {
 import { searchKey } from "../../hooks/usePopover";
 import { searchDocuments } from "../../lib/api";
 import { folderOf, noteName } from "../../lib/markdown";
+import { animateVisiblePageReveal } from "../../lib/pageReveal";
 import {
   ago,
   type DocumentHit,
@@ -87,6 +90,24 @@ export function NoteList({
   onCreate: (kind: "note" | "folder", folder?: string) => void;
 }) {
   const [hits, setHits] = useState<DocumentHit[] | null>(null);
+  const treeNav = useRef<HTMLElement>(null);
+  const rows = useRef<HTMLDivElement>(null);
+  const ready = listing !== null;
+  useLayoutEffect(
+    () =>
+      animateVisiblePageReveal(
+        treeNav.current,
+        ".note-tree-search, .notes-lists",
+      ),
+    [],
+  );
+  useLayoutEffect(() => {
+    if (ready)
+      return animateVisiblePageReveal(
+        rows.current,
+        ".tree-row, .tree-label, .tree-empty",
+      );
+  }, [ready]);
   // Text search runs in Rust after a short pause; names are matched here at once.
   useEffect(() => {
     const text = query.trim();
@@ -146,6 +167,7 @@ export function NoteList({
   );
   return (
     <nav
+      ref={treeNav}
       className={`notes-tree ${treeOpen ? "open" : ""}`}
       aria-label={t("Notes")}
     >
@@ -190,7 +212,7 @@ export function NoteList({
           ))}
         </div>
       )}
-      <div className="notes-list scroll" aria-busy={!listing}>
+      <div ref={rows} className="notes-list scroll" aria-busy={!listing}>
         {query.trim() || list === "files" ? (
           <>
             {named ? (
@@ -244,7 +266,7 @@ export function NoteList({
                   ))}
                 </>
               ) : hits === null && query.trim().length >= 2 ? (
-                <SkeletonRows detail />
+                <SkeletonRows count={4} detail className="search-skeleton" />
               ) : (
                 <p className="tree-empty">
                   {t("No notes with that name or text.")}
