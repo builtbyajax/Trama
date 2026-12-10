@@ -1991,22 +1991,6 @@ test("workspace, board, goals, transfer and note conflicts persist through the r
 });
 
 /** Presses on the element and moves to the target in steps, as a person drags. */
-async function drag(
-  page: Page,
-  from: { x: number; y: number; width: number; height: number },
-  to: { x: number; y: number },
-) {
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(
-    from.x + from.width / 2 + 12,
-    from.y + from.height / 2,
-    { steps: 3 },
-  );
-  await page.mouse.move(to.x, to.y, { steps: 15 });
-  await page.mouse.up();
-}
-
 test("card drags scroll at the board edges and keep the viewport on release", async ({
   page,
   request,
@@ -2109,7 +2093,7 @@ test("concluding from the board and the list, and reopening from the Archive", a
   page,
   request,
 }, info) => {
-  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.setViewportSize({ width: 1920, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   const run = `${info.project.name}-${info.repeatEachIndex}-${Date.now()}`;
   await command(request, "create_workspace", { name: `Archive ${run}` });
@@ -2158,13 +2142,22 @@ test("concluding from the board and the list, and reopening from the Archive", a
     name: "Delivered",
     exact: true,
   });
-  await card("Alpha").click({ trial: true });
-  await doneColumn.scrollIntoViewIfNeeded();
+  const alpha = card("Alpha");
+  await alpha.click({ trial: true });
+  await expect(doneColumn).toBeInViewport({ ratio: 1 });
+  const source = (await alpha.boundingBox())!;
+  const x = source.x + source.width / 2;
+  const y = source.y + source.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 12, y, { steps: 3 });
+  await expect(page.locator(".drag-overlay")).toBeVisible();
   const zone = (await doneColumn.boundingBox())!;
-  await drag(page, (await card("Alpha").boundingBox())!, {
-    x: zone.x + zone.width / 2,
-    y: zone.y + zone.height / 2,
+  await page.mouse.move(zone.x + zone.width / 2, zone.y + zone.height / 2, {
+    steps: 15,
   });
+  await expect(doneColumn).toHaveClass(/\bdrop-target\b/);
+  await page.mouse.up();
   await expect.poll(() => status("Alpha")).toBe("done");
   await expect(doneColumn.getByText("Alpha", { exact: true })).toBeVisible();
   await card("Beta").click({ button: "right" });
