@@ -88,6 +88,7 @@ async function showGoals(page: Page) {
 test("startup recovers and History restores navigation when Git cannot load", async ({
   page,
 }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const snapshot: Snapshot = {
     source: "database",
     databasePath: "/test/workspace.sqlite",
@@ -236,10 +237,12 @@ test("startup recovers and History restores navigation when Git cannot load", as
     page.getByRole("button", { name: "Overview", exact: true }),
   ).toHaveAttribute("aria-current", "page");
   await expect(startupMark).toBeHidden();
-  await page.emulateMedia({ reducedMotion: "reduce" });
   await openProject(page, "Recovered project");
-  await page.getByRole("radio", { name: "History", exact: true }).click();
+  await expect(projectTab(page, "Home")).toBeChecked();
+  const historyTab = page.getByRole("radio", { name: "History", exact: true });
+  await historyTab.press("Enter");
   try {
+    await expect(historyTab).toBeChecked();
     await expect(
       page.getByRole("status", { name: "Loading Git history…" }),
     ).toBeVisible();
