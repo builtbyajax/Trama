@@ -363,6 +363,8 @@ export const ptBR = {
   "Try again": "Tentar de novo",
   "Couldn't open the workspace": "Não foi possível abrir o workspace",
   "Try loading the workspace again.": "Tente carregar o workspace novamente.",
+  "Create a new workspace or try opening this one again.":
+    "Crie um novo espaço ou tente abrir este novamente.",
   "View diagnostics": "Ver diagnóstico",
   Untracked: "Não rastreado",
   "Use repository": "Usar repositório",

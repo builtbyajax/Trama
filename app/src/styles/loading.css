@@ -33,7 +33,7 @@
   color: var(--ink-2);
 }
 .startup-technical {
-  margin: var(--sp-3) var(--sp-5) var(--sp-5);
+  margin: var(--sp-3) var(--sp-6) var(--sp-5);
   overflow-wrap: anywhere;
 }
 .loading-mark,

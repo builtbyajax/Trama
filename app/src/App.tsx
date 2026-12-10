@@ -1167,7 +1167,36 @@ export function App() {
     const id = filters[destination.id]?.goal;
     if (id !== undefined && id !== "*") store(lastGoalKey(destination.id), id);
   }, [destination, filters, mode]);
-  if (!data) return <Startup error={error} onRetry={refresh} />;
+  const workspaceComposer = workspaces.composer && (
+    <WorkspaceComposer
+      workspace={edited}
+      workspaces={workspaces.list?.workspaces ?? []}
+      onClose={() => workspaces.setComposer(null)}
+      onSubmit={async (name, color, icon) => {
+        if (edited) {
+          workspaces.setList(
+            await editWorkspace(edited.path, name, color, icon),
+          );
+          workspaces.setComposer(null);
+        } else workspaces.enter(await createWorkspace(name, color, icon));
+      }}
+    />
+  );
+  if (!data)
+    return (
+      <>
+        <Startup
+          error={error}
+          onRetry={refresh}
+          onCreateWorkspace={
+            workspaces.list?.pinned
+              ? undefined
+              : () => workspaces.setComposer({})
+          }
+        />
+        {workspaceComposer}
+      </>
+    );
   // A new project gets the color fewest projects use.
   const colorUse = projectHues.map(
     (_, hue) => data.projects.filter((p) => p.color === hue).length,
@@ -2411,22 +2440,7 @@ export function App() {
             }
           />
         )}
-        {workspaces.composer && workspaces.list && (
-          <WorkspaceComposer
-            workspace={edited}
-            workspaces={workspaces.list.workspaces}
-            onClose={() => workspaces.setComposer(null)}
-            onSubmit={async (name, color, icon) => {
-              const editing = workspaces.composer?.workspace;
-              if (editing) {
-                workspaces.setList(
-                  await editWorkspace(editing.path, name, color, icon),
-                );
-                workspaces.setComposer(null);
-              } else workspaces.enter(await createWorkspace(name, color, icon));
-            }}
-          />
-        )}
+        {workspaceComposer}
         {labelsManager && project && (
           <ProjectLabelsManager
             key={`${project.id}:${labelsManager}`}
