@@ -303,9 +303,10 @@ test("startup recovers and History restores navigation when Git cannot load", as
     "Change repository folder",
   );
   await changeRepository.click();
-  await expect(
-    editProject.getByTitle(replacementRepository, { exact: true }),
-  ).toBeVisible();
+  await editProject.getByText("Local repository", { exact: true }).hover();
+  await expect(editProject.locator(".tooltip")).toHaveText(
+    replacementRepository,
+  );
   await editProject.getByRole("button", { name: "Save project" }).click();
   await expect(editProject).toBeHidden();
   await expect(historyNav).toBeVisible();
@@ -1049,6 +1050,7 @@ test("sidebar pages reveal blocks with the project stagger", async ({
     if (staggered) staggers++;
     await expect(root).toHaveAttribute("data-page-staggers", String(staggers));
   };
+  await expectReveal();
   for (const name of [
     "Second transition project",
     "Overview",

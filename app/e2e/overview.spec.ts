@@ -183,7 +183,10 @@ test("overview shows real workspace activity and filters projects and periods", 
   const project = navigation
     .getByRole("button", { name: main.name })
     .filter({ has: page.getByText(main.name, { exact: true }) });
+  const root = page.locator("html");
+  const reveal = "|0,0 8px,210,0|0,0 8px,210,90|0,0 8px,210,180";
   await expect(overview).toHaveAttribute("aria-current", "page");
+  await expect(root).toHaveAttribute("data-overview-reveal", reveal);
   const loadingTile = page
     .locator(".dashboard-calendar > .dashboard-tile")
     .first();
@@ -211,9 +214,7 @@ test("overview shows real workspace activity and filters projects and periods", 
     "aria-label",
     / · 3 changes$/,
   );
-  const root = page.locator("html");
-  const reveal = "|0,0 8px,210,0|0,0 8px,210,90|0,0 8px,210,180";
-  await expect(root).toHaveAttribute("data-overview-reveal", reveal);
+  await expect(root).toHaveAttribute("data-overview-reveal", reveal.repeat(2));
   await expect(root).toHaveAttribute("data-summary-rolled", "entry");
   const metricTracks = summary.locator(".dashboard-metric .rolling-track");
   await expect(metricTracks.nth(0)).toHaveCSS("animation-delay", "0.048s");
