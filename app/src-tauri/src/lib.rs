@@ -49,7 +49,20 @@ fn has_running_agent() -> Result<bool, String> {
     process::agent_is_running()
 }
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(windows)]
+    let builder = builder.on_page_load(|webview, payload| {
+        let window = webview.window();
+        // WebView2 can paint its default canvas before the startup HTML is ready.
+        if payload.event() == tauri::webview::PageLoadEvent::Finished
+            && matches!(window.is_visible(), Ok(false))
+        {
+            if let Err(error) = window.show() {
+                eprintln!("Couldn't show the Trama window: {error}");
+            }
+        }
+    });
+    builder
         .setup(|app| {
             // Before anything opens a database: workspaces left loose by Trama 0.3.0 move into
             // folders of their own. One that can't move now is tried again next time.
