@@ -23,6 +23,7 @@ import {
 } from "../lib/shortcuts";
 import { Icon, type IconName } from "./Icon";
 import { KeyHint } from "./KeyHint";
+import { PopoverSearch } from "./PopoverSearch";
 import { AgentBot } from "./AgentBot";
 import {
   agentColor,
@@ -944,19 +945,14 @@ export function ContextMenu({
         </div>
       )}
       {search && (
-        <div className="menu-search">
-          <Icon name="search" size={13} />
-          <input
-            ref={field}
-            aria-label={search.label}
-            placeholder={search.label}
-            autoComplete="off"
-            spellCheck={false}
-            maxLength={search.create ? 80 : undefined}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </div>
+        <PopoverSearch
+          ref={field}
+          aria-label={search.label}
+          placeholder={search.label}
+          maxLength={search.create ? 80 : undefined}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
       )}
       {showRows && (
         <div ref={scroll} className="popover-rows menu-rows">

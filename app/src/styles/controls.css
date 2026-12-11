@@ -451,6 +451,12 @@ kbd {
 .menu-search + .menu-rows {
   padding-top: 6px;
 }
+.searchable-popover > .menu-search {
+  margin: var(--popover-inset) var(--popover-inset) 0;
+}
+.searchable-popover > .menu-search + .popover-rows {
+  padding-top: 6px;
+}
 .menu-search {
   flex: none;
   display: flex;

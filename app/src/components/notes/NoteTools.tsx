@@ -14,6 +14,7 @@ import { searchKey, usePopover } from "../../hooks/usePopover";
 import { noteName } from "../../lib/markdown";
 import { Icon, type IconName } from "../Icon";
 import { resolveNote } from "../Markdown";
+import { PopoverSearch } from "../PopoverSearch";
 import { locale, t } from "../../lib/i18n";
 
 /** What a line of Markdown is, as far as the toolbar can change it. */
@@ -475,20 +476,18 @@ function NoteLinkMenu({
         createPortal(
           <div
             ref={overlayRef}
-            className="popover-list category-menu note-link-menu"
+            className="popover-list searchable-popover note-link-menu"
             style={style}
           >
-            <input
+            <PopoverSearch
               autoFocus
               role="combobox"
-              aria-label={t("Find in note")}
+              aria-label={t("Search notes…")}
               aria-expanded
               aria-controls={listId}
               aria-activedescendant={
                 active < options.length ? `${listId}-o${active}` : undefined
               }
-              autoComplete="off"
-              spellCheck={false}
               placeholder={t("Search notes…")}
               value={query}
               onChange={(event) => {

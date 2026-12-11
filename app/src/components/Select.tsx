@@ -12,6 +12,7 @@ import { createPortal } from "react-dom";
 import { searchKey, usePopover } from "../hooks/usePopover";
 import { Icon } from "./Icon";
 import { FilterPill } from "./FilterPill";
+import { PopoverSearch } from "./PopoverSearch";
 import { t } from "../lib/i18n";
 
 export interface SelectOption<T extends string> {
@@ -277,11 +278,11 @@ export function Select<T extends string>({
         createPortal(
           <div
             ref={overlayRef}
-            className={`popover-list${searching ? " category-menu" : ""}${trigger.current?.closest(".sidebar") ? " sidebar-popover" : ""}${trigger.current?.closest(".topbar") ? " topbar-popover" : ""}`}
+            className={`popover-list${searching ? " searchable-popover" : ""}${trigger.current?.closest(".sidebar") ? " sidebar-popover" : ""}${trigger.current?.closest(".topbar") ? " topbar-popover" : ""}`}
             style={style}
           >
             {searching && (
-              <input
+              <PopoverSearch
                 autoFocus
                 role="combobox"
                 aria-label={search}
@@ -290,8 +291,6 @@ export function Select<T extends string>({
                 aria-activedescendant={
                   active < shown.length ? optionId(active) : undefined
                 }
-                autoComplete="off"
-                spellCheck={false}
                 placeholder={search}
                 value={query}
                 onChange={(event) => {
