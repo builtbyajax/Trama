@@ -1226,7 +1226,6 @@ export const ptBR = {
   "Edit goal…": "Editar objetivo…",
   "Reopen goal": "Reabrir objetivo",
   "Conclude goal…": "Concluir objetivo…",
-  "Delete agent…": "Excluir agente…",
   "Delete agent?": "Excluir agente?",
   "Delete agent": "Excluir agente",
   "Agent deleted.": "Agente excluído.",

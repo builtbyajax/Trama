@@ -755,9 +755,8 @@
   flex-direction: column;
   min-height: 0;
   background: var(--bg-sheet);
-  border: 1px solid var(--line);
   border-radius: 14px;
-  box-shadow: var(--shadow-sheet);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.6);
   animation: agent-sheet-in 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .agent-sheet.closing {
@@ -792,18 +791,16 @@
   display: flex;
   justify-content: flex-end;
   padding: 10px 12px;
-  border-top: 1px solid var(--line-subtle);
 }
-.agent-delete:hover:not(:disabled) {
+.button.agent-delete:hover:not(:disabled) {
   color: var(--danger);
-  background: var(--danger-soft);
 }
 /* The character, name and tabs stay put; only what the tab shows scrolls, under them. */
 .agent-sheet-body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 16px calc(20px - var(--bar)) 20px 20px;
+  padding: 8px calc(20px - var(--bar)) 10px 20px;
 }
 .agent-stage {
   flex: none;
@@ -811,7 +808,7 @@
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  padding: 24px 20px 0;
+  padding: 20px 20px 0;
   text-align: center;
 }
 .agent-stage > .agent-hop {
@@ -831,7 +828,7 @@
   }
 }
 .agent-tabs {
-  margin-top: 12px;
+  margin-top: 8px;
 }
 .segmented-count {
   color: var(--ink-3);
@@ -911,30 +908,15 @@
     animation: none;
   }
 }
-/* The name reads as a title; hovering shows it can be edited, and the focus ring frames the field. */
 .agent-sheet .agent-name {
-  width: 100%;
-  height: auto;
-  box-shadow: none;
-  padding: 4px 10px;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--ink);
-  font: inherit;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  text-align: center;
-  text-overflow: ellipsis;
-}
-.agent-sheet .agent-name:hover {
-  border-color: var(--line);
-}
-.agent-sheet .agent-name:focus {
-  border-color: var(--accent);
-  box-shadow: none;
+  padding-block: 5px;
+  overflow: hidden;
   outline: none;
+  box-shadow: none;
+  text-align: center;
+}
+.agent-sheet .agent-name:not(:focus) {
+  text-overflow: ellipsis;
 }
 .agent-traits h3 {
   display: flex;

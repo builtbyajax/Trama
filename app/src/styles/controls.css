@@ -662,8 +662,7 @@ textarea:where(:enabled):hover {
     .goal-description textarea,
     .briefing-editor .blk-input,
     .tree-new input,
-    .note-field textarea,
-    .agent-sheet .agent-name
+    .note-field textarea
   )
 ) {
   --field-focus-gap: 0px;

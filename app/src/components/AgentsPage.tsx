@@ -24,6 +24,7 @@ import { FormError } from "./FormError";
 import { PendingButton } from "./PendingButton";
 import { AgentBot, botEyes, botShapes } from "./AgentBot";
 import { AgentBrand } from "./AgentBrand";
+import { AutoTextarea } from "./AutoTextarea";
 import { TraitPicker } from "./AgentProfiles";
 import { ColorPicker } from "./ProjectComposer";
 import { Icon } from "./Icon";
@@ -233,7 +234,7 @@ export function AgentsPage({
               onClick={() => setDeleting(current)}
             >
               <Icon name="trash" size={13} />
-              <span className="button-label">{t("Delete agent…")}</span>
+              <span className="button-label">{t("Delete agent")}</span>
             </button>
           </footer>
         </aside>
@@ -282,6 +283,7 @@ function AgentSheet({
     eyes: profile.eyes,
   });
   const saved = useRef(look);
+  const cancelNameEdit = useRef(false);
   const [tab, setTab] = useState<"look" | "tasks">("look");
   // Each change of the look replays the character's hop. The class is restarted rather than the
   // character remounted, so its bob and blink keep their clock.
@@ -354,20 +356,32 @@ function AgentSheet({
             size={76}
           />
         </span>
-        <input
-          className="agent-name"
+        <AutoTextarea
+          className="sheet-title agent-name"
           aria-label={t("Name")}
           autoComplete="off"
           spellCheck={false}
           maxLength={40}
+          maxRows={1}
+          wrap="off"
           value={look.name}
           placeholder={profile.displayName}
-          onChange={(e) => setLook({ ...look, name: e.target.value })}
-          onBlur={() => save({})}
+          onChange={(e) =>
+            setLook({ ...look, name: e.target.value.replace(/\n/g, " ") })
+          }
+          onBlur={() => {
+            if (!cancelNameEdit.current) save({});
+            cancelNameEdit.current = false;
+          }}
           onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
             if (e.key === "Escape") {
               e.stopPropagation();
+              cancelNameEdit.current = true;
               setLook({ ...look, name: saved.current.name });
               e.currentTarget.blur();
             }
