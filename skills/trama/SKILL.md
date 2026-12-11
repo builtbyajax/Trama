@@ -184,6 +184,13 @@ Goals group a project's tasks around one outcome, such as a version or a front o
 - **Progress** counts every task in the goal, backlog and Archive included: done tasks over the total. Finishing every task doesn't conclude the goal, and the MCP can't conclude or reopen goals: that's done in the app. When all of a goal's tasks are in review or done, you can tell the person.
 - **Not an authorization.** A goal doesn't mean you should implement all its tasks. Follow the person's request and the workflow.
 
+## Project notes
+
+- **Check the link.** `get_context` returns `project.notes_folder`, the linked Markdown folder, or `null`.
+- **Link or change the folder.** When the person asks, call `update_project` with the path to an existing directory. In workspace mode, send `{"project_id":"<UUID>","notes_folder":"C:/Work/Project/Notes"}`. In project mode, send only `notes_folder`. In workspace mode, `create_project` also accepts `notes_folder` alongside `name`.
+- **Keep or disconnect the link.** Omitting `notes_folder` keeps the current link. Sending `"notes_folder": null` disconnects the folder and leaves its files on disk. If the connected MCP schema lacks the field, update the Trama MCP binary and reconnect before trying it.
+- **Attach a note.** Save the `.md` file inside the linked folder, then call `attach_document` with a path relative to the folder or an absolute path inside it. Trama keeps the path and excludes hidden folders. If there is no linked folder and the person hasn't asked to link one, tell them where you saved the file. `detach_document` removes the attachment and leaves the file on disk.
+
 ## Rules
 
 - **Partial edits.** `update_task` is a patch: send only the fields that change. `null` clears `agent_summary`, area, branch, commit and PR; title, briefing, category, assignee and status don't accept `null`.
@@ -191,7 +198,6 @@ Goals group a project's tasks around one outcome, such as a version or a front o
 - **Private annotations.** Personal annotations don't exist for you: no tool reads or searches them. Instructions come through the briefing or the conversation.
 - **Branch.** If you record a branch, it must already exist locally in the project's repository. Create it with Git before recording it. If a recorded branch is renamed or deleted, update the tasks that point to it.
 - **Commits and PRs.** Use Git and your GitHub tools to publish the delivery when the person authorizes it. Record the full hash in `commit_hash` and add the PR URL and number when available. If history is rewritten, update the hashes of the tasks that point to the old commits.
-- **Notes.** The project in `get_context` has `notes_folder`, the project's notes folder (a vault of `.md` files), or `null`. Save the document as `.md` inside it and call `attach_document` with the path, absolute or relative to `notes_folder`. Trama keeps only the path; the person reads and edits the note in the app. It only attaches `.md` files that already exist inside the folder; hidden folders are left out. Without `notes_folder`, don't attach: say where you saved the file. `detach_document` removes the attachment without deleting the file.
 - **Pagination.** `list_tasks`, `search_tasks`, `read_task_messages` and `read_task_events` take `limit` (up to 200) and `offset`. Keep going until `next_offset` is `null`.
 - **Errors.** If the result comes with `isError: true`, the text says what to fix, such as an invalid UUID, an incomplete hash or a category that doesn't exist. Fix it and try again. A task from another project shows up as nonexistent.
 - **Categories.** `delete_category` on a category in use requires `replacement`. Renaming updates every task.
