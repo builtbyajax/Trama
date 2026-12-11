@@ -133,6 +133,7 @@ test("startup recovers and History restores navigation when Git cannot load", as
   let recovering = false;
   let gitFailed = false;
   let rejectGit = false;
+  let retryGit = Promise.resolve();
   const replacementRepository = "/test/replacement-repo";
   let snapshotChanged = false;
   await page.route("**/api/command", async (route) => {
@@ -171,6 +172,7 @@ test("startup recovers and History restores navigation when Git cannot load", as
       });
       return;
     }
+    if (action === "git_snapshot") await retryGit;
     if (action === "save_project") {
       const { repositoryPath } = args;
       expect(repositoryPath).toBe(replacementRepository);
@@ -243,18 +245,18 @@ test("startup recovers and History restores navigation when Git cannot load", as
   await openProject(page, "Recovered project");
   await expect(projectTab(page, "Home")).toBeChecked();
   const historyTab = page.getByRole("radio", { name: "History", exact: true });
-  await historyTab.press("Enter");
-  try {
   const globalNavigation = page.getByRole("button", {
     name: "Toggle global navigation",
   });
   const navigationOverlay = page.locator(".sidebar-navigation[data-open]");
+  await historyTab.press("Enter");
+  try {
     await expect(historyTab).toBeChecked();
-    await expect(
-      page.getByRole("status", { name: "Loading Git history…" }),
     await expect(globalNavigation).toHaveCount(0);
     await page.keyboard.press("ControlOrMeta+Shift+B");
     await expect(navigationOverlay).toHaveCount(0);
+    await expect(
+      page.getByRole("status", { name: "Loading Git history…" }),
     ).toBeVisible();
     await expect(
       page.locator(".history-loading-commits .skeleton-row"),
@@ -268,6 +270,14 @@ test("startup recovers and History restores navigation when Git cannot load", as
   await expect(
     page.getByText("Couldn't read the repository", { exact: true }),
   ).toBeVisible();
+  await expect(globalNavigation).toHaveCount(0);
+  const detail = page.getByRole("img", {
+    name: "Couldn't read a Git repository in this folder.",
+  });
+  await detail.hover();
+  await expect(page.locator(".tooltip")).toHaveText(
+    "Couldn't read a Git repository in this folder.",
+  );
   const navigation = page.getByRole("navigation", {
     name: "Navigation",
     exact: true,
@@ -282,7 +292,19 @@ test("startup recovers and History restores navigation when Git cannot load", as
   await expect(
     navigation.getByRole("button", { name: "Overview" }),
   ).toBeVisible();
-  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  let releaseRetry!: () => void;
+  retryGit = new Promise<void>((resolve) => {
+    releaseRetry = resolve;
+  });
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
+  try {
+    await retry.click();
+    await expect(retry).toHaveAttribute("aria-busy", "true");
+    await expect(retry.locator(".pending-button-dots > span")).toHaveCount(3);
+    await expect(globalNavigation).toHaveCount(0);
+  } finally {
+    releaseRetry();
+  }
   await expect(
     page.getByText("The history shows up here after the first commit."),
   ).toBeVisible();
@@ -290,6 +312,11 @@ test("startup recovers and History restores navigation when Git cannot load", as
     .locator(".sidebar-history")
     .getByRole("navigation", { name: "History", exact: true });
   await expect(historyNav).toBeVisible();
+  await expect(globalNavigation).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+Shift+B");
+  await expect(navigationOverlay).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(navigationOverlay).toHaveCount(0);
 
   rejectGit = true;
   await projectTab(page, "Home").click();
@@ -312,11 +339,6 @@ test("startup recovers and History restores navigation when Git cannot load", as
   await changeRepository.click();
   await editProject.getByText("Local repository", { exact: true }).hover();
   await expect(editProject.locator(".tooltip")).toHaveText(
-  await expect(globalNavigation).toHaveCount(0);
-  await page.keyboard.press("ControlOrMeta+Shift+B");
-  await expect(navigationOverlay).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(navigationOverlay).toHaveCount(0);
     replacementRepository,
   );
   await editProject.getByRole("button", { name: "Save project" }).click();

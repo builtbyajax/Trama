@@ -39,6 +39,7 @@ import {
 } from "../../lib/types";
 import { DiffViewer, type DiffContext } from "../diff/DiffViewer";
 import { Icon } from "../Icon";
+import { LoadError } from "../LoadError";
 import { ContextMenu, type MenuItem } from "../Sidebar";
 import { MoreMenu } from "../Topbar";
 import {
@@ -150,9 +151,9 @@ export function GitProject({
       active = false;
     };
   }, [project.id, project.repositoryPath, revision, retry]);
-  useLayoutEffect(() => {
   const historyReady = data !== null;
   const historyUnavailable = !historyReady && Boolean(error);
+  useLayoutEffect(() => {
     // A refresh failure can keep the timeline when it already has usable data.
     if (historyReady || historyUnavailable)
       onRepositoryStatus({
@@ -420,27 +421,16 @@ export function GitProject({
     );
   if (error && !data)
     return (
-      <div className="empty-state">
-        <Icon name="warning" size={22} />
-        <strong>{t("Couldn't read the repository")}</strong>
-        <p className="error" role="alert">
-          {error}
-        </p>
-        <div className="empty-actions">
-          <button
-            className="button"
-            onClick={() => setRetry((attempt) => attempt + 1)}
-            disabled={refreshing}
-          >
-            <span className="button-label">{t("Try again")}</span>
-          </button>
-          <button className="button primary" onClick={onEditProject}>
-            <span className="button-label">
-              {t("Choose another repository")}
-            </span>
-          </button>
-        </div>
-      </div>
+      <LoadError
+        title={t("Couldn't read the repository")}
+        detail={error}
+        retrying={refreshing}
+        onRetry={() => setRetry((attempt) => attempt + 1)}
+      >
+        <button className="button primary" onClick={onEditProject}>
+          <span className="button-label">{t("Choose another repository")}</span>
+        </button>
+      </LoadError>
     );
   if (!data || !fronts || !reach)
     return (

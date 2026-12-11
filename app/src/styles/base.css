@@ -246,6 +246,35 @@ pre {
   font-size: var(--fs-lg);
   font-weight: 600;
 }
+.empty-error-title {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 22px;
+  align-items: center;
+  gap: 4px;
+}
+.empty-error-title strong {
+  grid-column: 2;
+}
+.empty-error-info {
+  grid-column: 3;
+  display: grid;
+  place-items: center;
+  inline-size: 22px;
+  block-size: 22px;
+  border-radius: 50%;
+}
+.empty-error-info:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.empty-error-info:is(:hover, :focus-visible) .icon {
+  color: var(--ink);
+}
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-2);
+}
 .fatal {
   display: grid;
   place-items: center;

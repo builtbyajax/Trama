@@ -18,7 +18,7 @@ import {
   type Task,
   type TaskDocument,
 } from "../../lib/types";
-import { Icon } from "../Icon";
+import { LoadError } from "../LoadError";
 import type { NoteContext } from "../Markdown";
 import { ContextMenu } from "../Sidebar";
 import {
@@ -94,6 +94,7 @@ export function NotesView({
 }) {
   const [listing, setListing] = useState<DocumentListing | null>(null);
   const [listError, setListError] = useState("");
+  const [retrying, setRetrying] = useState(false);
   const folderUnavailable = Boolean(listError && !listing);
   const hasListing = listing !== null;
   useLayoutEffect(() => {
@@ -431,14 +432,15 @@ export function NotesView({
   };
   if (folderUnavailable)
     return (
-      <div className="empty-state">
-        <Icon name="warning" size={22} />
-        <strong>{t("The notes folder didn't open")}</strong>
-        <p>{listError}</p>
-        <button className="button" onClick={() => void loadList()}>
-          <span className="button-label">{t("Try again")}</span>
-        </button>
-      </div>
+      <LoadError
+        title={t("The notes folder didn't open")}
+        detail={listError}
+        retrying={retrying}
+        onRetry={() => {
+          setRetrying(true);
+          void loadList().finally(() => setRetrying(false));
+        }}
+      />
     );
   const discard = () => {
     setDraft(null);

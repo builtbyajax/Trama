@@ -361,6 +361,7 @@ export const ptBR = {
   "The task is now yours.": "A tarefa ficou com você.",
   "To do": "A fazer",
   "Try again": "Tentar de novo",
+  "Retrying…": "Tentando de novo…",
   "Couldn't open the workspace": "Não foi possível abrir o workspace",
   "Try loading the workspace again.": "Tente carregar o workspace novamente.",
   "Create a new workspace or try opening this one again.":
@@ -1531,6 +1532,10 @@ export type Key = keyof typeof ptBR;
  * the core filled in, such as a name or a path.
  */
 export const errors: Record<string, string> = {
+  "Failed to fetch": "Não foi possível conectar ao Trama.",
+  "Load failed": "Não foi possível conectar ao Trama.",
+  "NetworkError when attempting to fetch resource.":
+    "Não foi possível conectar ao Trama.",
   "The stage doesn't exist in this project.":
     "A etapa não existe neste projeto.",
   "The stage needs between 1 and 80 characters.":

@@ -49,10 +49,6 @@
     animation-duration: 1ms;
   }
 }
-.empty-actions {
-  display: flex;
-  gap: var(--sp-2);
-}
 .git-error {
   display: inline-grid;
   place-items: center;
