@@ -1,6 +1,6 @@
 [package]
 name = "trama"
-version = "0.4.1"
+version = "0.5.0"
 description = "Trama: quadro de tarefas local com agentes"
 edition = "2021"
 rust-version = "1.90"
