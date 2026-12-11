@@ -232,7 +232,7 @@ function Item({ item }: { item: ListItem }) {
         disabled={!onToggle}
         onClick={() => onToggle?.(item.line)}
       >
-        {item.checked && <Icon name="check" size={11} />}
+        {item.checked && <Icon name="check" size={12} />}
       </button>
       <span className="md-item">
         <Text text={item.text} />
