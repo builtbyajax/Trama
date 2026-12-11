@@ -90,6 +90,7 @@
   gap: 2px;
 }
 .notes-foot {
+  position: relative;
   flex: none;
   display: flex;
   gap: 6px;
@@ -165,6 +166,47 @@
   background: var(--sel);
   color: var(--ink);
 }
+.tree-row.tree-root-drop {
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 calc(100% + var(--sp-2));
+  min-height: var(--h-md);
+  border-radius: 999px;
+  background: var(--control-active);
+  color: var(--ink-2);
+  box-shadow: var(--shadow-pop);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(5px);
+  transition:
+    opacity 140ms ease-in,
+    transform 140ms ease-in,
+    visibility 0s 140ms;
+}
+.tree-row.tree-root-drop[data-note-folder] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition:
+    opacity 180ms var(--ease),
+    transform 180ms var(--ease);
+}
+.tree-row[data-drop-folder] {
+  background: var(--accent-soft);
+  color: var(--ink);
+}
+.tree-row.tree-root-drop[data-drop-folder] {
+  background: color-mix(in srgb, var(--accent) 18%, var(--control-active));
+}
+@media (prefers-reduced-motion: reduce) {
+  .tree-row.tree-root-drop,
+  .tree-row.tree-root-drop[data-note-folder] {
+    transform: none;
+    transition: none;
+  }
+}
 .tree-row[data-menu-open]:not(.on),
 .note-tab[data-menu-open]:not(.on) {
   background: var(--hover);
@@ -202,7 +244,7 @@
 .tree-folder-row:focus-within .tree-actions {
   opacity: 1;
 }
-.tree-folder-row:hover .tree-row.folder {
+.tree-folder-row:hover .tree-row.folder:not([data-drop-folder]) {
   background: var(--hover);
   color: var(--ink);
 }
@@ -219,7 +261,17 @@
   min-width: 0;
   height: 20px;
   padding: 0 4px;
+  border-radius: var(--radius-control);
   font-size: var(--fs-md);
+}
+.tree-new input:focus {
+  outline: none;
+  background: var(--field);
+
+  @media (forced-colors: active) {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
 }
 .tree-chevron {
   display: grid;
@@ -250,14 +302,4 @@
 .notes-scrim,
 .tree-toggle {
   display: none;
-}
-  border-radius: var(--radius-control);
-.tree-new input:focus {
-  outline: none;
-  background: var(--field);
-
-  @media (forced-colors: active) {
-    outline: 1px solid Highlight;
-    outline-offset: -1px;
-  }
 }

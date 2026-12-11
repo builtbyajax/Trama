@@ -288,6 +288,11 @@ pub fn execute(command: &str, args: Value) -> store::Result<Value> {
         "rename_document" => {
             encoded(store.rename_document(project()?, text(&args, "path")?, text(&args, "name")?))
         }
+        "move_document" => encoded(store.move_document(
+            project()?,
+            text(&args, "path")?,
+            args["folder"].as_str().ok_or("Missing folder.")?,
+        )),
         "trash_document" => encoded(documents::trash(
             &store.documents_root(project()?)?,
             text(&args, "path")?,

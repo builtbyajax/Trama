@@ -342,6 +342,58 @@ pub fn rename(root: &Path, path: &str, name: &str) -> Result<String> {
     })
 }
 
+/// Moves a Markdown note without replacing any file at the destination.
+pub fn move_note(root: &Path, path: &str, folder: &str) -> Result<String> {
+    let (old, source) = entry(root, path)?;
+    if !source.is_file() {
+        return Err("Only Markdown notes can be moved.".into());
+    }
+    let name = old.rsplit('/').next().unwrap_or(&old);
+    let destination = if folder.is_empty() {
+        name.to_string()
+    } else {
+        format!("{}/{name}", relative(root, folder)?)
+    };
+    if old == destination {
+        return Ok(old);
+    }
+    let (new, target) = new_entry(root, &destination)?;
+    match fs::hard_link(&source, &target) {
+        Ok(()) => {}
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::CrossesDevices | std::io::ErrorKind::Unsupported
+            ) =>
+        {
+            let mut input = fs::File::open(&source).map_err(|e| e.to_string())?;
+            let metadata = input.metadata().map_err(|e| e.to_string())?;
+            let mut output = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&target)
+                .map_err(|e| e.to_string())?;
+            let copied = (|| -> std::io::Result<()> {
+                std::io::copy(&mut input, &mut output)?;
+                output.set_permissions(metadata.permissions())?;
+                output.set_modified(metadata.modified()?)?;
+                output.sync_all()
+            })();
+            drop(output);
+            if let Err(error) = copied {
+                let _ = fs::remove_file(&target);
+                return Err(error.to_string());
+            }
+        }
+        Err(error) => return Err(error.to_string()),
+    }
+    if let Err(error) = fs::remove_file(&source) {
+        let _ = fs::remove_file(&target);
+        return Err(error.to_string());
+    }
+    Ok(new)
+}
+
 /// Moves a note or folder, with everything inside it, to the system's trash, where it can
 /// still be put back.
 pub fn trash(root: &Path, path: &str) -> Result<()> {

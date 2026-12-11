@@ -5,6 +5,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type DragEvent,
   type MouseEvent,
   type ReactNode,
 } from "react";
@@ -25,6 +26,7 @@ import { Highlight } from "./textSearch";
 import { locale, t } from "../../lib/i18n";
 
 export type List = "files" | "recent" | "attached";
+const noteDragType = "application/x-trama-note";
 /** How many of the notes changed last the Recent list shows. */
 const RECENT = 20;
 const lists: [List, string][] = [
@@ -58,6 +60,7 @@ export function NoteList({
   onNoteMenu,
   onFolderMenu,
   onCreate,
+  onMove,
 }: {
   projectId: string;
   listing: DocumentListing | null;
@@ -88,8 +91,26 @@ export function NoteList({
   onNoteMenu: (event: MouseEvent<HTMLElement>, note: string) => void;
   onFolderMenu: (event: MouseEvent<HTMLElement>, folder: string) => void;
   onCreate: (kind: "note" | "folder", folder?: string) => void;
+  onMove: (path: string, folder: string) => void;
 }) {
   const [hits, setHits] = useState<DocumentHit[] | null>(null);
+  const [draggedNote, setDraggedNote] = useState<string | null>(null);
+  const [dropFolder, setDropFolder] = useState<string | null>(null);
+  const showRootDrop = draggedNote !== null && folderOf(draggedNote) !== "";
+  function clearDrag() {
+    setDraggedNote(null);
+    setDropFolder(null);
+  }
+  function targetFolder(event: DragEvent<HTMLElement>) {
+    if (!draggedNote || !event.dataTransfer.types.includes(noteDragType))
+      return null;
+    const folder = (event.target as Element).closest<HTMLElement>(
+      "[data-note-folder]",
+    )?.dataset.noteFolder;
+    return folder !== undefined && folder !== folderOf(draggedNote)
+      ? folder
+      : null;
+  }
   const treeNav = useRef<HTMLElement>(null);
   const rows = useRef<HTMLDivElement>(null);
   const ready = listing !== null;
@@ -170,6 +191,42 @@ export function NoteList({
       ref={treeNav}
       className={`notes-tree ${treeOpen ? "open" : ""}`}
       aria-label={t("Notes")}
+      onDragStart={(event) => {
+        const note = (event.target as Element).closest<HTMLElement>(
+          "[data-vault-note]",
+        )?.dataset.vaultNote;
+        if (!note) return;
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData(noteDragType, note);
+        setDraggedNote(note);
+      }}
+      onDragOver={(event) => {
+        const folder = targetFolder(event);
+        setDropFolder(folder);
+        if (folder === null) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+      }}
+      onDragLeave={(event) => {
+        if (
+          !(event.relatedTarget instanceof Node) ||
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          setDropFolder(null);
+      }}
+      onDragEnd={clearDrag}
+      onDrop={(event) => {
+        const folder = targetFolder(event);
+        if (
+          folder === null ||
+          !draggedNote ||
+          event.dataTransfer.getData(noteDragType) !== draggedNote
+        )
+          return;
+        event.preventDefault();
+        clearDrag();
+        onMove(draggedNote, folder);
+      }}
     >
       <label className="notes-search note-tree-search">
         <Icon name="search" size={13} />
@@ -286,6 +343,7 @@ export function NoteList({
                 onCreate={onCreate}
                 newEntry={newEntry}
                 renameEntry={renameEntry}
+                dropFolder={dropFolder}
               />
             ) : listing ? (
               <p className="tree-empty">{t("No .md notes in this folder.")}</p>
@@ -319,6 +377,15 @@ export function NoteList({
         )}
       </div>
       <div className="notes-foot">
+        <span
+          className="tree-row tree-root-drop"
+          aria-hidden={!showRootDrop}
+          data-note-folder={showRootDrop ? "" : undefined}
+          data-drop-folder={dropFolder === "" ? "" : undefined}
+        >
+          <Icon name="folder" size={13} />
+          <span>{t("Vault root")}</span>
+        </span>
         <button
           type="button"
           className="button small"

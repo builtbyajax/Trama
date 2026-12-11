@@ -200,8 +200,8 @@ impl Store {
     ) -> Result<Document> {
         validate_actor(actor)?;
         let project = self.project(project_id)?;
-        let path = documents::note_path(&self.documents_root(&project.id)?, path)?;
         self.write(|| {
+            let path = documents::note_path(&self.documents_root(&project.id)?, path)?;
             let task = self.task(task_id, &project.id)?;
             let at = now();
             let added = sql(self.db.execute(
@@ -250,14 +250,40 @@ impl Store {
         let old = documents::relative(&root, path)?;
         let new = documents::rename(&root, &old, name)?;
         self.write(|| {
-            sql(self.db.execute(
-                "UPDATE task_documents SET path=?2||substr(path,length(?1)+1)
-                 WHERE (path=?1 OR substr(path,1,length(?1)+1)=?1||'/')
-                 AND task_id IN (SELECT id FROM tasks WHERE project_id=?3)",
-                params![old, new, project.id],
-            ))?;
+            self.relocate_document_paths(&project.id, &old, &new)?;
             Ok(new)
         })
+    }
+    /// Moves a note and updates its attachments in this project.
+    pub fn move_document(&self, project_id: &str, path: &str, folder: &str) -> Result<String> {
+        let root = self.documents_root(project_id)?;
+        let old = documents::relative(&root, path)?;
+        let mut moved = None;
+        let result = self.write(|| {
+            let new = documents::move_note(&root, &old, folder)?;
+            if new != old {
+                moved = Some(new.clone());
+                self.relocate_document_paths(project_id, &old, &new)?;
+            }
+            Ok(new)
+        });
+        if let (Err(error), Some(new)) = (&result, moved) {
+            let original_folder = old.rsplit_once('/').map_or("", |(folder, _)| folder);
+            if let Err(rollback) = documents::move_note(&root, &new, original_folder) {
+                return Err(format!("{error} {rollback}"));
+            }
+        }
+        result
+    }
+
+    fn relocate_document_paths(&self, project_id: &str, old: &str, new: &str) -> Result<()> {
+        sql(self.db.execute(
+            "UPDATE task_documents SET path=?2||substr(path,length(?1)+1)
+             WHERE (path=?1 OR substr(path,1,length(?1)+1)=?1||'/')
+             AND task_id IN (SELECT id FROM tasks WHERE project_id=?3)",
+            params![old, new, project_id],
+        ))?;
+        Ok(())
     }
     /// Agent search deliberately excludes private notes, including their match/excerpt.
     pub fn search_public(&self, project_id: &str, query: &str) -> Result<Vec<SearchResult>> {

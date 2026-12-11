@@ -675,6 +675,11 @@ export const ptBR = {
     "Salve ou descarte as alterações antes de abrir outra nota.",
   "Save or discard your changes before renaming.":
     "Salve ou descarte as alterações antes de renomear.",
+  "Save or discard your changes before moving.":
+    "Salve ou descarte as alterações antes de mover.",
+  "Move {0}": "Mover {0}",
+  Move: "Mover",
+  "Find folder…": "Buscar pasta…",
   "Scroll together": "Rolar junto",
   "Search all vaults": "Buscar em todos os cofres",
   "Search notes": "Buscar nas notas",

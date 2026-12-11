@@ -34,6 +34,7 @@ import { NoteTabs } from "./NoteTabs";
 import { NoteArchive } from "./NoteArchive";
 import { NameEntry } from "./NoteTree";
 import { RemoveNote } from "./RemoveNote";
+import { MoveNote } from "./MoveNote";
 import { stored } from "../../lib/storage";
 import { dualKey, followKey, lastKey, remember } from "./noteStorage";
 import { useFindFlash } from "./useFindFlash";
@@ -102,6 +103,7 @@ export function NotesView({
   const [editing, setEditing] = useState(false);
   const [openingNote, setOpeningNote] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
+  const [movingNote, setMovingNote] = useState<string | null>(null);
   const archiveTrigger = useRef<HTMLButtonElement>(null);
   const editingRef = useRef(editing);
   editingRef.current = editing;
@@ -317,6 +319,7 @@ export function NotesView({
     startCreating,
     startRenaming,
     rename,
+    move,
     confirmRemove,
     remove,
     create,
@@ -350,6 +353,7 @@ export function NotesView({
     closeTab,
     startCreating,
     startRenaming,
+    startMoving: setMovingNote,
     confirmRemove,
     notify,
   });
@@ -504,6 +508,11 @@ export function NotesView({
       onNoteMenu={noteMenu}
       onFolderMenu={folderMenu}
       onCreate={startCreating}
+      onMove={(note, folder) =>
+        void move(note, folder).catch((error) =>
+          notify(errorMessage(error), true),
+        )
+      }
     />
   );
   return (
@@ -613,6 +622,15 @@ export function NotesView({
           error={removeError}
           onClose={() => setRemoving(null)}
           onConfirm={() => void remove(removing.path)}
+        />
+      )}
+      {movingNote && (
+        <MoveNote
+          key={movingNote}
+          path={movingNote}
+          folders={listing?.folders ?? []}
+          onMove={(folder) => move(movingNote, folder)}
+          onClose={() => setMovingNote(null)}
         />
       )}
       {menu && (

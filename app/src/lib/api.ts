@@ -275,6 +275,8 @@ export const createDocumentFolder = (projectId: string, path: string) =>
 /** Renames a note or folder in place and returns its new path; attachments follow it. */
 export const renameDocument = (projectId: string, path: string, name: string) =>
   call<string>("rename_document", { projectId, path, name });
+export const moveDocument = (projectId: string, path: string, folder: string) =>
+  call<string>("move_document", { projectId, path, folder });
 /** Moves a note or folder, with what is inside it, to the system's trash. */
 export const trashDocument = (projectId: string, path: string) =>
   call<void>("trash_document", { projectId, path });

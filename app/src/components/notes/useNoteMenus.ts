@@ -16,6 +16,7 @@ export function useNoteMenus({
   closeTab,
   startCreating,
   startRenaming,
+  startMoving,
   confirmRemove,
   notify,
 }: {
@@ -33,6 +34,7 @@ export function useNoteMenus({
   closeTab: (target: string) => void;
   startCreating: (kind: "note" | "folder", folder?: string) => void;
   startRenaming: (target: string) => void;
+  startMoving: (target: string) => void;
   confirmRemove: (target: string, folder: boolean) => void;
   notify: (text: string, error?: boolean) => void;
 }) {
@@ -89,6 +91,11 @@ export function useNoteMenus({
           label: t("Rename"),
           icon: "rename",
           onSelect: () => startRenaming(note),
+        },
+        {
+          label: t("Move to…"),
+          icon: "folder",
+          onSelect: () => startMoving(note),
         },
         {
           label: revealLabel(),
