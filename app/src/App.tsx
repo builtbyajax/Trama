@@ -1133,19 +1133,30 @@ export function App() {
       overviewFilter,
       boardView,
     };
-    if (!previous) return;
+    if (!previous) {
+      const sidebar = content
+        .closest(".window-body")
+        ?.querySelector(".sidebar:not(.is-collapsed)");
+      if (sidebar) {
+        const finish = () => sidebar.classList.remove("sidebar-startup");
+        sidebar.classList.add("sidebar-startup");
+        const [animation] = sidebar.getAnimations();
+        if (animation) void animation.finished.then(finish, finish);
+        else finish();
+      }
+    }
     const goalChanged =
       previous.goal !== null &&
       boardGoalScope !== null &&
       previous.goal !== boardGoalScope;
     const boardViewChanged =
       boardGoalScope !== null &&
-      previous.boardView !== boardView &&
+      previous?.boardView !== boardView &&
       content.querySelector(
         ":scope > .goal-board-surface :is(.board, .work-list)",
       );
     if (
-      previous.key === pageKey &&
+      previous?.key === pageKey &&
       !goalChanged &&
       !boardViewChanged &&
       previous.overviewFilter === overviewFilter
@@ -1164,6 +1175,7 @@ export function App() {
   }, [hasPage, pageKey, mode, boardGoalScope, overviewFilter, boardView]);
   useEffect(() => {
     if (mode !== "board" || destination.kind !== "project") return;
+      previous != null &&
     const id = filters[destination.id]?.goal;
     if (id !== undefined && id !== "*") store(lastGoalKey(destination.id), id);
   }, [destination, filters, mode]);

@@ -829,6 +829,12 @@ html:is(
     opacity: 0;
     transform: translateY(6px);
   }
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar.sidebar-startup:not(.is-collapsed) {
+    --sidebar-tab-distance: -12px;
+    animation: sidebar-tab-in 250ms var(--ease);
+  }
+}
 }
 @keyframes topbar-crumb-out {
   to {
