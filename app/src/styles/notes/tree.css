@@ -251,3 +251,13 @@
 .tree-toggle {
   display: none;
 }
+  border-radius: var(--radius-control);
+.tree-new input:focus {
+  outline: none;
+  background: var(--field);
+
+  @media (forced-colors: active) {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+}

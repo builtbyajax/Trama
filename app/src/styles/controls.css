@@ -661,6 +661,7 @@ textarea:where(:enabled):hover {
     .sheet-title,
     .goal-description textarea,
     .briefing-editor .blk-input,
+    .tree-new input,
     .note-field textarea,
     .agent-sheet .agent-name
   )
