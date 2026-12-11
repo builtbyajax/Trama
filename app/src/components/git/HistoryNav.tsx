@@ -248,7 +248,10 @@ export function HistoryNav({
   return (
     <nav ref={nav} className="history-nav" aria-label={t("History")}>
       <div className="history-tools">
-        <label className="notes-search">
+        <label
+          className="notes-search"
+          data-placeholder={t("Search commits, tasks or branches")}
+        >
           <Icon name="search" size={13} />
           <input
             aria-label={t("Search commits, tasks or branches")}

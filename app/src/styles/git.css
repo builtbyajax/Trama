@@ -200,8 +200,21 @@
 .history-tools .notes-search input {
   padding-inline-end: 10px;
 }
-.history-tools .notes-search input:placeholder-shown {
+.history-tools .notes-search input::placeholder {
+  opacity: 0;
+}
+.history-tools .notes-search:has(input:placeholder-shown)::after {
+  position: absolute;
+  inset-inline: 28px 10px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  overflow: hidden;
+  white-space: nowrap;
   text-overflow: ellipsis;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  pointer-events: none;
+  content: attr(data-placeholder);
 }
 .history-list {
   flex: 1;
@@ -1014,6 +1027,7 @@
   min-height: 0;
   min-width: 0;
   border-right: 0;
+  padding-block-start: var(--sidebar-search-top);
   background: transparent;
 }
 .sidebar-history .history-tools {

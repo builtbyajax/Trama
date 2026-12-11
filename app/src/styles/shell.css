@@ -207,6 +207,7 @@ button.crumb:hover {
 /* ───── sidebar ───── */
 .sidebar {
   --sidebar-inset: 10px;
+  --sidebar-search-top: 6px;
   position: relative;
   /* Keep the same layer while the sidebar slides away or docks. */
   z-index: 510;

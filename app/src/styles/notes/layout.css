@@ -29,7 +29,7 @@
   background: transparent;
 }
 .sidebar-notes .notes-search {
-  margin: 8px 0 6px;
+  margin: var(--sidebar-search-top) 0 6px;
 }
 .sidebar-notes .notes-lists {
   padding: 4px 0 8px;

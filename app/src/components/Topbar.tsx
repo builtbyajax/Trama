@@ -413,7 +413,7 @@ export function MoreMenu({
             ref={overlayRef}
             role="menu"
             aria-label={label}
-            className={`popover-list menu-list${trigger.current?.closest(".topbar") ? " topbar-popover" : ""}`}
+            className={`popover-list menu-list${trigger.current?.closest(".sidebar") ? " sidebar-popover" : ""}${trigger.current?.closest(".topbar") ? " topbar-popover" : ""}`}
             style={style}
             onMouseDown={(event) => event.preventDefault()}
           >
