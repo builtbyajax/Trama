@@ -1399,8 +1399,10 @@ export const ptBR = {
     "Este agente não está com nenhuma tarefa agora.",
   "No agent connected": "Nenhum agente conectado",
   "{0} more agents": "Mais {0} agentes",
-  "Connect Claude Code or another agent through MCP and it shows up here, with the tasks it picks up.":
-    "Conecte o Claude Code ou outro agente pelo MCP e ele aparece aqui, com as tarefas que pegar.",
+  "Connect {0}, {1}, or another agent via MCP.":
+    "Conecte o {0}, o {1} ou outro agente via MCP.",
+  "It will show up here with the tasks it takes on.":
+    "Ele aparece aqui com as tarefas que pegar.",
   "Open setup": "Abrir configuração",
   Tasks: "Tarefas",
   "+{0} tasks": "+{0} tarefas",

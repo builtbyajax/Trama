@@ -23,6 +23,7 @@ import { t } from "../lib/i18n";
 import { FormError } from "./FormError";
 import { PendingButton } from "./PendingButton";
 import { AgentBot, botEyes, botShapes } from "./AgentBot";
+import { AgentBrand } from "./AgentBrand";
 import { TraitPicker } from "./AgentProfiles";
 import { ColorPicker } from "./ProjectComposer";
 import { Icon } from "./Icon";
@@ -585,9 +586,20 @@ function EmptyAgents({
       <AgentBot shape="blob" eyes="sleepy" color="var(--ink-off)" size={44} />
       <strong>{t("No agent connected")}</strong>
       <p>
-        {t(
-          "Connect Claude Code or another agent through MCP and it shows up here, with the tasks it picks up.",
-        )}
+        {t("Connect {0}, {1}, or another agent via MCP.", [
+          "{claude}",
+          "{codex}",
+        ])
+          .split(/(\{claude\}|\{codex\})/)
+          .map((part) => {
+            if (part === "{claude}")
+              return <AgentBrand key={part} brand="claude" />;
+            if (part === "{codex}")
+              return <AgentBrand key={part} brand="codex" />;
+            return part;
+          })}
+        <br />
+        {t("It will show up here with the tasks it takes on.")}
       </p>
       <div className="agents-empty-actions">
         <button type="button" className="button primary" onClick={copy}>

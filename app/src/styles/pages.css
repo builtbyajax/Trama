@@ -999,9 +999,29 @@
 }
 .agents-page .agents-empty {
   margin-block: 0;
+  max-width: 432px;
 }
 .agents-empty p {
   margin: 0;
+  text-wrap: wrap;
+}
+.agents-brand {
+  white-space: nowrap;
+}
+.agents-brand > svg {
+  width: 0.92em;
+  height: 0.92em;
+  margin-inline-end: 0.28em;
+  vertical-align: -0.08em;
+}
+.agents-brand[data-brand="claude"] {
+  color: #e39577;
+}
+.agents-brand[data-brand="codex"] {
+  color: #a5adff;
+}
+.agents-brand[data-brand="codex"] > svg {
+  margin-inline-start: 1px;
 }
 .agents-empty-actions {
   display: flex;
