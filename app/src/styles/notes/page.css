@@ -74,14 +74,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-start;
   gap: 6px 12px;
   margin-bottom: 18px;
   color: var(--ink-3);
   font-size: var(--fs-sm);
-}
-.note-edit .note-where {
-  justify-content: flex-start;
 }
 .note-where-path {
   display: inline-flex;

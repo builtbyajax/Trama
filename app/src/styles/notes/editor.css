@@ -44,6 +44,7 @@
 .note-tools .note-done {
   color: var(--on-accent);
   gap: 6px;
+  height: var(--h-md);
 }
 .note-tools .note-done:hover {
   background: var(--accent-hover);
@@ -205,7 +206,7 @@
   border-radius: 999px;
   box-shadow: none;
   padding: 3px;
-  height: 30px;
+  height: var(--h-md);
 }
 .note-tools .note-view button {
   width: 28px;

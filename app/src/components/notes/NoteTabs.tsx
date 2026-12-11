@@ -234,6 +234,21 @@ export function NoteTabs({
         })}
       </div>
       <div className="note-tabs-tail">
+        {file && (editing || save !== "saved") && (
+          <span className={`save-state note-save ${save}`} role="status">
+            {save === "pending" || save === "saving" ? (
+              <>
+                <Icon name="spinner" size={14} />
+                <span className="sr-only">{saveText[save]}</span>
+              </>
+            ) : (
+              <>
+                <span className="save-dot" aria-hidden="true" />
+                {saveText[save]}
+              </>
+            )}
+          </span>
+        )}
         {tabs.length > 0 && (
           <button
             type="button"
@@ -246,12 +261,6 @@ export function NoteTabs({
           >
             <Icon name="files" size={15} />
           </button>
-        )}
-        {file && (editing || save !== "saved") && (
-          <span className={`save-state note-save ${save}`} role="status">
-            <span className="save-dot" aria-hidden="true" />
-            {saveText[save]}
-          </span>
         )}
         {file && !editing && (
           <>
@@ -270,7 +279,7 @@ export function NoteTabs({
             </button>
             <button
               type="button"
-              className="button small"
+              className="button small ghost"
               aria-keyshortcuts={ariaKeys(["mod", "e"])}
               onClick={() => onEdit()}
             >

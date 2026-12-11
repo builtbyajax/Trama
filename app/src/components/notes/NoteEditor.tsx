@@ -359,7 +359,9 @@ export function NoteEditor({
           onClick={onDone}
         >
           <span className="button-label">{t("Complete")}</span>
-          <kbd className="button-kbd">{shortcutLabel(["escape"])}</kbd>
+          <kbd className="button-kbd button-label">
+            {shortcutLabel(["escape"])}
+          </kbd>
         </button>
       </div>
       <div className={`note-edit-body ${dual ? "dual" : ""}`}>
