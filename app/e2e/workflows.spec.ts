@@ -245,9 +245,16 @@ test("startup recovers and History restores navigation when Git cannot load", as
   const historyTab = page.getByRole("radio", { name: "History", exact: true });
   await historyTab.press("Enter");
   try {
+  const globalNavigation = page.getByRole("button", {
+    name: "Toggle global navigation",
+  });
+  const navigationOverlay = page.locator(".sidebar-navigation[data-open]");
     await expect(historyTab).toBeChecked();
     await expect(
       page.getByRole("status", { name: "Loading Git history…" }),
+    await expect(globalNavigation).toHaveCount(0);
+    await page.keyboard.press("ControlOrMeta+Shift+B");
+    await expect(navigationOverlay).toHaveCount(0);
     ).toBeVisible();
     await expect(
       page.locator(".history-loading-commits .skeleton-row"),
@@ -305,6 +312,11 @@ test("startup recovers and History restores navigation when Git cannot load", as
   await changeRepository.click();
   await editProject.getByText("Local repository", { exact: true }).hover();
   await expect(editProject.locator(".tooltip")).toHaveText(
+  await expect(globalNavigation).toHaveCount(0);
+  await page.keyboard.press("ControlOrMeta+Shift+B");
+  await expect(navigationOverlay).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(navigationOverlay).toHaveCount(0);
     replacementRepository,
   );
   await editProject.getByRole("button", { name: "Save project" }).click();

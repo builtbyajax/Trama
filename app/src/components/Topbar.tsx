@@ -61,7 +61,6 @@ export function Topbar({
   goalProject,
   createMenu,
   onToggleSidebar,
-  globalNavigation,
   onSidebarPointerEnter,
   onBack,
   onForward,
@@ -80,7 +79,6 @@ export function Topbar({
   goalProject?: Project;
   createMenu: MenuEntry[];
   onToggleSidebar?: () => void;
-  globalNavigation?: { open: boolean; toggle: () => void };
   onSidebarPointerEnter?: PointerEventHandler<HTMLButtonElement>;
   onBack: () => void;
   onForward: () => void;
@@ -125,19 +123,6 @@ export function Topbar({
           >
             <Icon name="sidebar" size={16} />
             <KeyHint keys={shortcuts.sidebar} />
-          </button>
-        )}
-        {globalNavigation && (
-          <button
-            type="button"
-            className="icon-button window-button"
-            aria-label={t("Toggle global navigation")}
-            aria-pressed={globalNavigation.open}
-            aria-keyshortcuts={ariaKeys(shortcuts.globalNavigation)}
-            data-tooltip={`${t("Toggle global navigation")}  ${shortcutLabel(shortcuts.globalNavigation)}`}
-            onClick={globalNavigation.toggle}
-          >
-            <Icon name="compass" size={16} />
           </button>
         )}
 

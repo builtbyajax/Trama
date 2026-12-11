@@ -391,39 +391,45 @@ export function App() {
   const { sidebarExpanded, sidebarWidth, setSidebarWidth, toggleSidebar } =
     useSidebarLayout();
   // Notes, History and the diff swap the sidebar's contents and share its open state.
-  const [unavailableNotesFolder, setUnavailableNotesFolder] = useState<Pick<
-    Project,
-    "id" | "documentsFolder"
-  > | null>(null);
-  const notesFolderUnavailable =
-    unavailableNotesFolder &&
-    unavailableNotesFolder.id === project?.id &&
-    unavailableNotesFolder.documentsFolder === project.documentsFolder;
+  const [notesStatus, setNotesStatus] = useState<
+    (Pick<Project, "id" | "documentsFolder"> & { ready: boolean }) | null
+  >(null);
+  const currentNotesStatus =
+    notesStatus &&
+    notesStatus.id === project?.id &&
+    notesStatus.documentsFolder === project.documentsFolder
+      ? notesStatus
+      : null;
   const notesAside =
     project &&
     mode === "notes" &&
     project.documentsFolder &&
-    !notesFolderUnavailable
+    currentNotesStatus?.ready !== false
       ? project
       : null;
-  const [unavailableRepository, setUnavailableRepository] = useState<Pick<
-    Project,
-    "id" | "repositoryPath"
-  > | null>(null);
-  const repositoryUnavailable =
-    unavailableRepository &&
-    unavailableRepository.id === project?.id &&
-    unavailableRepository.repositoryPath === project.repositoryPath;
+  const [repositoryStatus, setRepositoryStatus] = useState<
+    (Pick<Project, "id" | "repositoryPath"> & { ready: boolean }) | null
+  >(null);
+  const currentRepositoryStatus =
+    repositoryStatus &&
+    repositoryStatus.id === project?.id &&
+    repositoryStatus.repositoryPath === project.repositoryPath
+      ? repositoryStatus
+      : null;
   const historyAside =
     project &&
     mode === "git" &&
     project.repositoryPath &&
-    !repositoryUnavailable
+    currentRepositoryStatus?.ready !== false
       ? project
       : null;
   const sidebarVisible = sidebarExpanded;
   const inPreferences = destination.kind === "preferences";
   const hasLocalSidebar = Boolean(notesAside || historyAside);
+  const canToggleGlobalNavigation = Boolean(
+    (notesAside && currentNotesStatus?.ready) ||
+    (historyAside && currentRepositoryStatus?.ready),
+  );
   const [globalNavigation, setGlobalNavigation] = useState(false);
   const globalNavigationOpen = hasLocalSidebar && globalNavigation;
   const navigationReturnFocus = useRef<HTMLElement | null>(null);
@@ -439,7 +445,8 @@ export function App() {
       requestAnimationFrame(() => target.focus({ preventScroll: true }));
   }
   function toggleGlobalNavigation() {
-    if (!hasLocalSidebar || document.querySelector("dialog[open]")) return;
+    if (!canToggleGlobalNavigation || document.querySelector("dialog[open]"))
+      return;
     if (globalNavigationOpen) closeGlobalNavigation(true);
     else {
       navigationReturnFocus.current =
@@ -1608,11 +1615,6 @@ export function App() {
             },
           ]}
           onToggleSidebar={toggleNav}
-          globalNavigation={
-            hasLocalSidebar
-              ? { open: globalNavigationOpen, toggle: toggleGlobalNavigation }
-              : undefined
-          }
           onSidebarPointerEnter={
             canPreviewSidebar ? showSidebarPreview : undefined
           }
@@ -1863,7 +1865,7 @@ export function App() {
                         }
                         onOpenRequestHandled={clearNoteRequest}
                         listHost={notesAside ? notesHost : undefined}
-                        onUnavailableFolder={setUnavailableNotesFolder}
+                        onFolderStatus={setNotesStatus}
                         onOpenTask={openTask}
                         onChanged={() => void refresh()}
                         notify={notify}
@@ -1974,7 +1976,7 @@ export function App() {
                         listHidden={!sidebarExpanded}
                         diffOpen={diffTitle !== null}
                         onDiff={setDiffTitle}
-                        onUnavailableRepository={setUnavailableRepository}
+                        onRepositoryStatus={setRepositoryStatus}
                         notify={notify}
                         onEditProject={() => setProjectComposer({ project })}
                         onOpenTask={openTask}

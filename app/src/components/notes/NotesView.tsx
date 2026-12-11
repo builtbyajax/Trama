@@ -67,7 +67,7 @@ export function NotesView({
   openRequest,
   onOpenRequestHandled,
   listHost,
-  onUnavailableFolder,
+  onFolderStatus,
   onOpenTask,
   onChanged,
   notify,
@@ -83,8 +83,9 @@ export function NotesView({
   onOpenRequestHandled: (request: NoteOpenRequest) => void;
   /** The sidebar the list is drawn in, null until it mounts; undefined keeps it beside the note. */
   listHost?: HTMLElement | null;
-  onUnavailableFolder: (
-    folder: Pick<Project, "id" | "documentsFolder"> | null,
+  onFolderStatus: (
+    folder:
+      (Pick<Project, "id" | "documentsFolder"> & { ready: boolean }) | null,
   ) => void;
   onOpenTask: (task: Task) => void;
   /** A rename or deletion that may have changed the tasks' attachments. */
@@ -96,10 +97,14 @@ export function NotesView({
   const folderUnavailable = Boolean(listError && !listing);
   const hasListing = listing !== null;
   useLayoutEffect(() => {
-    if (hasListing) onUnavailableFolder(null);
-    else if (folderUnavailable)
-      onUnavailableFolder({ id: projectId, documentsFolder: root });
-  }, [hasListing, folderUnavailable, onUnavailableFolder, projectId, root]);
+    if (hasListing || folderUnavailable)
+      onFolderStatus({
+        id: projectId,
+        documentsFolder: root,
+        ready: hasListing,
+      });
+    return () => onFolderStatus(null);
+  }, [hasListing, folderUnavailable, onFolderStatus, projectId, root]);
   const [editing, setEditing] = useState(false);
   const [openingNote, setOpeningNote] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);

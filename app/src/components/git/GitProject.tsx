@@ -66,7 +66,7 @@ export function GitProject({
   diffOpen,
   notify,
   onDiff,
-  onUnavailableRepository,
+  onRepositoryStatus,
   onEditProject,
   onOpenTask,
   onRefresh,
@@ -84,8 +84,9 @@ export function GitProject({
   notify: (text: string, error?: boolean) => void;
   /** Tells the app the title of the diff that opened, or null when it closed. */
   onDiff: (title: string | null) => void;
-  onUnavailableRepository: (
-    repository: Pick<Project, "id" | "repositoryPath"> | null,
+  onRepositoryStatus: (
+    repository:
+      (Pick<Project, "id" | "repositoryPath"> & { ready: boolean }) | null,
   ) => void;
   onEditProject: () => void;
   onOpenTask: (task: Task) => void;
@@ -150,10 +151,23 @@ export function GitProject({
     };
   }, [project.id, project.repositoryPath, revision, retry]);
   useLayoutEffect(() => {
+  const historyReady = data !== null;
+  const historyUnavailable = !historyReady && Boolean(error);
     // A refresh failure can keep the timeline when it already has usable data.
-    if (data) onUnavailableRepository(null);
-    else if (error) onUnavailableRepository(project);
-  }, [data, error, onUnavailableRepository, project]);
+    if (historyReady || historyUnavailable)
+      onRepositoryStatus({
+        id: project.id,
+        repositoryPath: project.repositoryPath,
+        ready: historyReady,
+      });
+    return () => onRepositoryStatus(null);
+  }, [
+    historyReady,
+    historyUnavailable,
+    onRepositoryStatus,
+    project.id,
+    project.repositoryPath,
+  ]);
 
   const projectTasks = useMemo(
     () => tasks.filter((t) => t.projectId === project.id),
