@@ -583,6 +583,49 @@ fn every_tool_has_a_blackbox_contract_and_private_notes_never_leave_the_process(
 }
 
 #[test]
+fn project_notes_folder_can_be_configured_through_mcp() {
+    let dir = tempfile::tempdir().unwrap();
+    let database = dir.path().join("notes.sqlite");
+    let folder = dir.path().join("vault");
+    std::fs::create_dir(&folder).unwrap();
+    let note = folder.join("briefing.md");
+    std::fs::write(&note, "# Briefing").unwrap();
+    let expected = folder.canonicalize().unwrap().display().to_string();
+    let mut workspace = Mcp::start(Some(&database), None, dir.path());
+    let project = workspace.ok(
+        "create_project",
+        json!({"name":"Notes","notes_folder":folder}),
+    );
+    assert_eq!(project["notes_folder"], expected);
+    let id = project["id"].as_str().unwrap();
+    let renamed = workspace.ok("update_project", json!({"project_id":id,"name":"Renamed"}));
+    assert_eq!(renamed["notes_folder"], expected);
+
+    for invalid in [json!(note), json!(dir.path().join("missing")), json!(" ")] {
+        let rejected = workspace.call(
+            "update_project",
+            json!({"project_id":id,"name":"Invalid","notes_folder":invalid}),
+        );
+        assert_eq!(rejected["result"]["isError"], true);
+    }
+    let mut scoped = Mcp::start(Some(&database), Some(id), dir.path());
+    let context = scoped.ok("get_context", json!({}));
+    assert_eq!(context["project"]["name"], "Renamed");
+    assert_eq!(context["project"]["notes_folder"], expected);
+
+    let cleared = scoped.ok("update_project", json!({"notes_folder":null}));
+    assert!(cleared["notes_folder"].is_null());
+    assert!(note.is_file());
+    let linked = scoped.ok("update_project", json!({"notes_folder":folder.join(".")}));
+    assert_eq!(linked["notes_folder"], expected);
+    let task = scoped.ok("create_task", json!({"title":"Use the briefing"}));
+    scoped.ok(
+        "attach_document",
+        json!({"task_id":task["id"],"path":"briefing.md"}),
+    );
+}
+
+#[test]
 fn newer_database_exits_clearly_instead_of_waiting_for_the_client() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("future.sqlite");

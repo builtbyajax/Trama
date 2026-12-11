@@ -35,8 +35,8 @@ pub fn tools(workspace: bool) -> Vec<Value> {
     if workspace {
         add(
             "create_project",
-            "Creates a local project; the optional repository_path connects an existing Git repository.",
-            json!({"name":text,"repository_path":nullable}),
+            "Creates a local project. Optionally connects an existing Git repository (repository_path) and an existing folder for Markdown notes (notes_folder).",
+            json!({"name":text,"repository_path":nullable,"notes_folder":nullable}),
             vec!["name"],
             false,
             false,
@@ -48,8 +48,8 @@ pub fn tools(workspace: bool) -> Vec<Value> {
     add("get_context","Reads the project, connected repository, categories with counts, valid statuses and access rules. Annotations are private.",json!({}),vec![],true,true,false);
     add(
         "update_project",
-        "Edits the project's name and Git connection. null disconnects the repository.",
-        json!({"name":text,"repository_path":nullable}),
+        "Edits the project's name, Git connection or Markdown notes folder. Pass an existing directory as notes_folder. Omitted fields are kept; null disconnects repository_path or notes_folder.",
+        json!({"name":text,"repository_path":nullable,"notes_folder":nullable}),
         vec![],
         true,
         false,

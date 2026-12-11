@@ -1,7 +1,7 @@
 //! App operations exposed through MCP. No UI dependency or private-note access.
 use super::Agent;
 use crate::{
-    git,
+    documents, git,
     store::{
         AgentProfile, Category, Goal, Message, Project, Result, Task, TaskInput, TaskPatch,
         STATUSES,
@@ -47,7 +47,7 @@ impl Agent {
                     required(args, "name")?,
                     path,
                     None,
-                    None,
+                    notes_folder(args)?.flatten(),
                     None,
                 )?));
             }
@@ -92,6 +92,7 @@ impl Agent {
                     &project,
                     text(args, "name"),
                     path,
+                    notes_folder(args)?,
                 )?))
             }
             "list_categories" => Ok(json!({"categories":self.categories(&project)?})),
@@ -418,6 +419,20 @@ fn owned(args: &Map<String, Value>, key: &str) -> Option<String> {
 fn nullable_text(args: &Map<String, Value>, key: &str) -> Option<Option<String>> {
     args.get(key)
         .map(|v| v.as_str().filter(|s| !s.trim().is_empty()).map(Into::into))
+}
+fn notes_folder(args: &Map<String, Value>) -> Result<Option<Option<String>>> {
+    match args.get("notes_folder") {
+        None => Ok(None),
+        Some(Value::Null) => Ok(Some(None)),
+        Some(value) => {
+            let path = value
+                .as_str()
+                .filter(|path| !path.trim().is_empty())
+                .ok_or("Give an existing directory as notes_folder, or null to disconnect it.")?;
+            let folder = documents::canonical_root(path)?;
+            Ok(Some(Some(folder.display().to_string())))
+        }
+    }
 }
 fn required<'a>(args: &'a Map<String, Value>, key: &str) -> Result<&'a str> {
     text(args, key).ok_or_else(|| format!("{key} is required."))

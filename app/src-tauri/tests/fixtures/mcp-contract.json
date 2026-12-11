@@ -646,12 +646,18 @@
             "openWorldHint": false,
             "readOnlyHint": false
           },
-          "description": "Edits the project's name and Git connection. null disconnects the repository.",
+          "description": "Edits the project's name, Git connection or Markdown notes folder. Pass an existing directory as notes_folder. Omitted fields are kept; null disconnects repository_path or notes_folder.",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
               "name": {
                 "type": "string"
+              },
+              "notes_folder": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "repository_path": {
                 "type": [
@@ -2311,12 +2317,18 @@
             "openWorldHint": false,
             "readOnlyHint": false
           },
-          "description": "Creates a local project; the optional repository_path connects an existing Git repository.",
+          "description": "Creates a local project. Optionally connects an existing Git repository (repository_path) and an existing folder for Markdown notes (notes_folder).",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
               "name": {
                 "type": "string"
+              },
+              "notes_folder": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "repository_path": {
                 "type": [
@@ -2441,12 +2453,18 @@
             "openWorldHint": false,
             "readOnlyHint": false
           },
-          "description": "Edits the project's name and Git connection. null disconnects the repository.",
+          "description": "Edits the project's name, Git connection or Markdown notes folder. Pass an existing directory as notes_folder. Omitted fields are kept; null disconnects repository_path or notes_folder.",
           "inputSchema": {
             "additionalProperties": false,
             "properties": {
               "name": {
                 "type": "string"
+              },
+              "notes_folder": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "project_id": {
                 "format": "uuid",

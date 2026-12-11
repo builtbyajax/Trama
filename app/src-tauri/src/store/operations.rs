@@ -18,6 +18,7 @@ impl Store {
         project_id: &str,
         name: Option<&str>,
         repository_path: Option<Option<String>>,
+        documents_folder: Option<Option<String>>,
     ) -> Result<Project> {
         self.write(|| {
             let mut p = self.project(project_id)?;
@@ -30,9 +31,12 @@ impl Store {
             if let Some(path) = repository_path {
                 p.repository_path = path;
             }
+            if let Some(folder) = documents_folder {
+                p.documents_folder = folder;
+            }
             sql(self.db.execute(
-                "UPDATE projects SET name=?,repository_path=? WHERE id=?",
-                params![p.name, p.repository_path, p.id],
+                "UPDATE projects SET name=?,repository_path=?,documents_folder=? WHERE id=?",
+                params![p.name, p.repository_path, p.documents_folder, p.id],
             ))?;
             Ok(p)
         })
