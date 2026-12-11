@@ -2,16 +2,7 @@
   width: 880px;
 }
 .note-archive .modal-head {
-  --note-archive-control-size: 26px;
-  gap: 8px;
-  padding: 6px 12px 6px 16px;
-  border-bottom: 1px solid var(--line-subtle);
-}
-.note-archive .modal-head :is(.segmented, .icon-button) {
-  height: var(--note-archive-control-size);
-}
-.note-archive .modal-head .icon-button {
-  width: var(--note-archive-control-size);
+  --modal-header-action-size: var(--h-md);
 }
 .note-archive .modal-head h2 {
   margin: 0;
@@ -28,7 +19,6 @@
   grid-template: minmax(0, 1fr) / minmax(0, 1fr);
   block-size: clamp(298px, calc(58vh + 48px), 504px);
   min-block-size: 0;
-  background: var(--bg-canvas);
 }
 .note-archive-panes > * {
   grid-area: 1 / 1;
@@ -48,7 +38,6 @@
   padding: 0;
   overflow: auto;
   scrollbar-gutter: auto;
-  background: var(--bg-canvas);
 }
 .note-archive-grid {
   --archive-grid-inset: 16px;
@@ -62,8 +51,7 @@
   scrollbar-gutter: stable;
   overscroll-behavior: contain;
   padding-block: var(--archive-grid-inset);
-  padding-inline: var(--archive-grid-inset)
-    calc(var(--archive-grid-inset) - var(--bar));
+  padding-inline: var(--sp-6) calc(var(--archive-grid-inset) - var(--bar));
 }
 .note-archive-tile {
   position: relative;
@@ -79,10 +67,11 @@
   row-gap: 10px;
   padding: 12px 12px 14px 14px;
   overflow: hidden;
-  border: 1px solid var(--line-subtle);
+  border: 1px solid transparent;
   border-radius: var(--radius-card);
-  background: var(--bg-raised);
-  color: var(--ink);
+  background: var(--field);
+  color: var(--ink-2);
+  transition: var(--nav-item-transition);
 }
 .note-archive-tile-action .icon {
   flex: none;
@@ -120,12 +109,17 @@
   line-height: 1.35;
 }
 .note-archive-tile-title small {
+  position: relative;
+  z-index: 1;
+  inline-size: fit-content;
+  max-inline-size: 100%;
   color: var(--ink-3);
   font-size: var(--fs-xs);
 }
 .note-archive .note-archive-close-tab {
   opacity: 0;
   pointer-events: none;
+  transition: var(--nav-item-transition);
 }
 :is(.note-archive-tile, .note-archive-index-row):hover
   .note-archive-close-tab:enabled,
@@ -146,11 +140,19 @@
   font-size: var(--fs-sm);
 }
 .note-archive-tile:hover,
-.note-archive-tile[data-current] {
-  background: var(--sel);
+.note-archive-tile[data-current],
+.note-archive-tile:focus-within {
+  background: var(--bg-canvas);
+  color: var(--ink);
 }
 .note-archive-tile[data-current] {
-  border-color: var(--accent-line);
+  outline: 2px solid var(--field-focus);
+  outline-offset: -2px;
+}
+.note-archive-tile:is(:hover, [data-current], :focus-within)
+  .note-archive-tile-action
+  > .icon {
+  color: currentColor;
 }
 .note-archive-tile-action:focus-visible {
   outline: none;
@@ -159,7 +161,7 @@
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-.note-archive-grid > .note-archive-empty {
+.note-archive-grid > .results-empty {
   grid-column: 1 / -1;
 }
 .note-archive-sidebar {
@@ -168,11 +170,9 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-inline-end: 1px solid var(--line-subtle);
-  background: var(--bg-sheet);
 }
 .note-archive-sidebar .notes-search {
-  margin: 12px var(--archive-index-inset) 8px;
+  margin: 12px var(--archive-index-inset) var(--sp-3);
 }
 .note-archive-index {
   --archive-index-gap: 4px;
@@ -199,6 +199,7 @@
   flex: none;
   border-radius: var(--radius-control);
   color: var(--ink-2);
+  transition: var(--nav-item-transition);
 }
 .note-archive-index-action {
   display: flex;
@@ -207,6 +208,7 @@
   gap: 8px;
   min-height: 34px;
   padding: 5px 8px;
+  padding-inline-end: var(--h-md);
   border: 0;
   border-radius: var(--radius-control);
   background: none;
@@ -231,6 +233,7 @@
   :has(.note-archive-close-tab:focus-visible)
 ) {
   background: var(--hover);
+  color: var(--ink);
 }
 .note-archive-index-row[data-current] {
   background: var(--sel);
@@ -242,32 +245,9 @@
   inset-inline-end: 0;
   display: grid;
   place-items: center;
-  block-size: 100%;
-  aspect-ratio: 1;
+  inline-size: var(--h-md);
   z-index: 1;
   pointer-events: none;
-}
-.note-archive-index-row::after {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: 0;
-  inline-size: 60px;
-  border-radius: inherit;
-  background: linear-gradient(var(--hover), var(--hover)), var(--bg-sheet);
-  mask-image: linear-gradient(to right, transparent, #000 45%);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.12s;
-  content: "";
-}
-.note-archive-index-row[data-current]::after {
-  background: var(--sel);
-}
-.note-archive-index-row:is(
-    :hover:has(.note-archive-close-tab:enabled),
-    :has(.note-archive-close-tab:focus-visible)
-  )::after {
-  opacity: 1;
 }
 .note-archive-index-row[data-exiting] {
   --archive-close-duration: 980ms;
@@ -359,6 +339,9 @@
   display: flex;
   flex-direction: column;
   min-width: 0;
+  margin: var(--sp-3) var(--sp-3) var(--sp-3) 0;
+  border-radius: 16px;
+  background: var(--bg-canvas);
 }
 .note-archive-stage {
   flex: 1;
@@ -379,7 +362,7 @@
   padding: 0;
   overflow: hidden;
   color: var(--ink);
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--radius-card);
   background: linear-gradient(
     var(--bg-raised),
@@ -400,16 +383,11 @@
     rotateX(calc(var(--leaf-direction) * 52deg));
   transition:
     transform 420ms var(--ease),
-    opacity 240ms var(--ease),
-    border-color 160ms;
-}
-.note-archive-leaf:hover {
-  border-color: var(--line-strong);
+    opacity 240ms var(--ease);
 }
 .note-archive-leaf[aria-current="true"] {
   z-index: 20;
   opacity: 1;
-  border-color: var(--accent-line);
   transform: translateY(-50%) translateZ(48px);
 }
 .note-archive-leaf-edge {
@@ -450,12 +428,10 @@
   line-height: 1.5;
   -webkit-line-clamp: 3;
 }
-.note-archive-empty {
-  height: 100%;
-  margin: 0;
-  display: grid;
-  place-items: center;
-  color: var(--ink-3);
+.note-archive-stage > .results-empty {
+  block-size: 100%;
+  justify-content: center;
+  padding-block: var(--sp-3);
 }
 .note-archive-footer {
   flex: none;
@@ -479,9 +455,8 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
   }
-  .note-archive-sidebar {
-    border-inline-end: 0;
-    border-bottom: 1px solid var(--line-subtle);
+  .note-archive-browser {
+    margin-inline-start: var(--sp-3);
   }
   .note-archive-index {
     flex: initial;

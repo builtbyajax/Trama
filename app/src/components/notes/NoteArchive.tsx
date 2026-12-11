@@ -26,6 +26,7 @@ import {
 import { Icon } from "../Icon";
 import { ClearableSearch } from "../ClearableSearch";
 import { Modal } from "../Modal";
+import { ResultsEmptyState } from "../ResultsEmptyState";
 import { Segmented } from "../Segmented";
 
 function plainText(tokens: Inline[]): string {
@@ -92,9 +93,19 @@ export function NoteArchive({
   const grid = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
   const wheel = useRef({ delta: 0, last: -Infinity });
   const swipe = useRef({ y: 0, moved: false });
   const key = searchKey(query);
+  function changeQuery(value: string) {
+    setClosingRow(null);
+    setQuery(value);
+    setPicked(value.trim() ? null : activePath);
+  }
+  function clearSearch() {
+    changeQuery("");
+    searchInput.current?.focus({ preventScroll: true });
+  }
   const shown = useMemo(() => {
     const terms = key.split(/\s+/);
     return key
@@ -289,7 +300,6 @@ export function NoteArchive({
         type="button"
         className="icon-button small note-archive-close-tab"
         aria-label={label}
-        title={label}
         disabled={closing || closingRow !== null}
         onClick={(event) => void closeTab(event, tab)}
       >
@@ -305,7 +315,6 @@ export function NoteArchive({
       onClose={onClose}
       headerActions={
         <Segmented
-          size="small"
           label={t("Tab view")}
           value={view}
           onChange={(mode) => {
@@ -350,15 +359,12 @@ export function NoteArchive({
           <aside className="note-archive-sidebar" aria-label={t("Open notes")}>
             <ClearableSearch
               className="notes-search"
+              inputRef={searchInput}
               data-autofocus={view === "folder" ? "" : undefined}
               aria-label={t("Find open notes…")}
               placeholder={t("Find open notes…")}
               value={query}
-              onChange={(value) => {
-                setClosingRow(null);
-                setQuery(value);
-                setPicked(value.trim() ? null : activePath);
-              }}
+              onChange={changeQuery}
             />
             <div className="note-archive-index scroll" ref={list}>
               {sidebarTabs.map((tab) => {
@@ -450,9 +456,11 @@ export function NoteArchive({
               }}
             >
               {!selected && (
-                <p className="note-archive-empty" role="status">
-                  {t(tabs.length ? "No results." : "No open tabs.")}
-                </p>
+                <ResultsEmptyState
+                  title={t(tabs.length ? "No matching tabs" : "No open tabs.")}
+                  icon={tabs.length ? "search" : "files"}
+                  onClear={key ? clearSearch : undefined}
+                />
               )}
               {shown.slice(Math.max(0, index - 3), index + 4).map((tab, i) => {
                 const offset = Math.max(0, index - 3) + i - index;
@@ -532,7 +540,7 @@ export function NoteArchive({
               </button>
               <button
                 type="button"
-                className="button small primary"
+                className="button primary"
                 disabled={!selected}
                 onClick={() => selected && onOpen(selected)}
               >
@@ -544,6 +552,7 @@ export function NoteArchive({
         <div className="note-archive-grid" ref={grid} inert={view !== "grid"}>
           {tabs.map((tab, index) => {
             const name = noteName(tab);
+            const folder = folderOf(tab) || t("Vault root");
             const preview =
               (tab === activePath ? activePreview : undefined) ??
               previews.get(tab);
@@ -564,15 +573,14 @@ export function NoteArchive({
                   aria-describedby={
                     preview !== undefined ? previewId : undefined
                   }
-                  title={tab}
                   onClick={() => onOpen(tab)}
                 >
                   <Icon name="file" size={15} />
                   <span className="note-archive-tile-title">
                     <strong>{name}</strong>
-                    {folderOf(tab) && (
-                      <small className="truncate">{folderOf(tab)}</small>
-                    )}
+                    <small className="truncate" data-tooltip={tab}>
+                      {folder}
+                    </small>
                   </span>
                 </button>
                 {closeButton(tab)}
@@ -587,9 +595,7 @@ export function NoteArchive({
             );
           })}
           {!tabs.length && (
-            <p className="note-archive-empty" role="status">
-              {t("No open tabs.")}
-            </p>
+            <ResultsEmptyState title={t("No open tabs.")} icon="files" />
           )}
         </div>
       </div>

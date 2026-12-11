@@ -25,6 +25,7 @@
   --field-fill-hover: #252528;
   --sel: #26262b;
   --hover: rgba(255, 255, 255, 0.06);
+  --nav-item-transition: background-color 120ms, color 120ms;
   --line-subtle: rgba(255, 255, 255, 0.07);
   --line: rgba(255, 255, 255, 0.12);
   --line-strong: rgba(255, 255, 255, 0.2);

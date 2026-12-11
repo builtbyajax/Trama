@@ -573,6 +573,7 @@ export const ptBR = {
     "Escolha a pasta de notas do projeto na aba Notas para anexar notas.",
   "Close {0}": "Fechar {0}",
   "No open tabs.": "Nenhuma aba aberta.",
+  "No matching tabs": "Nenhuma aba encontrada",
   "Close notes list": "Fechar lista de notas",
   "Close others": "Fechar as outras",
   "Close tab": "Fechar aba",
