@@ -46,6 +46,7 @@ export const otherWorkspaces = (list: Workspaces | null) =>
 export function WorkspaceButton({
   list,
   rail,
+  menuEnabled = true,
   onSwitch,
   onEdit,
   onCreate,
@@ -55,6 +56,7 @@ export function WorkspaceButton({
 }: {
   list: Workspaces;
   rail: boolean;
+  menuEnabled?: boolean;
   onSwitch: (workspace: Workspace) => void;
   onEdit: (workspace: Workspace) => void;
   onCreate: () => void;
@@ -69,7 +71,10 @@ export function WorkspaceButton({
     y: number;
     width: number;
   } | null>(null);
-  const menuOpen = menu !== null;
+  const menuOpen = menuEnabled && menu !== null;
+  useLayoutEffect(() => {
+    if (!menuEnabled) setMenu(null);
+  }, [menuEnabled]);
   useLayoutEffect(() => {
     if (!menuOpen) return;
     onMenuOpenChange(true);
@@ -158,7 +163,7 @@ export function WorkspaceButton({
           </span>
         )}
       </button>
-      {menu && (
+      {menuEnabled && menu && (
         <ContextMenu
           x={menu.x}
           y={menu.y}

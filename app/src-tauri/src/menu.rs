@@ -72,6 +72,11 @@ pub fn set(app: &AppHandle, language: &str) -> tauri::Result<()> {
         text("Show/hide sidebar", "Mostrar/ocultar barra lateral"),
         Some("CmdOrCtrl+B"),
     )?;
+    let global_navigation = item(
+        "toggle_global_navigation",
+        text("Toggle global navigation", "Alternar navegação global"),
+        Some("CmdOrCtrl+Shift+B"),
+    )?;
     let reload = item("reload", text("Refresh", "Atualizar"), Some("CmdOrCtrl+R"))?;
     let overview = item(
         "overview",
@@ -125,6 +130,7 @@ pub fn set(app: &AppHandle, language: &str) -> tauri::Result<()> {
         &[
             &search,
             &sidebar,
+            &global_navigation,
             &reload,
             &PredefinedMenuItem::separator(app)?,
             &back,

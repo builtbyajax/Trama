@@ -1064,6 +1064,7 @@ export const ptBR = {
   "Search shortcuts…": "Buscar atalhos…",
   "Shortcut sections": "Seções de atalhos",
   "Expand or collapse the sidebar": "Expandir ou recolher a barra lateral",
+  "Toggle global navigation": "Alternar navegação global",
   Space: "Espaço",
   "Step through commits": "Percorrer commits",
   "Vaults of all projects": "Cofres de todos os projetos",

@@ -18,6 +18,7 @@ type AppCommands = {
   openSearch: () => void;
   openSwitcher: () => void;
   toggleSidebar?: () => void;
+  toggleGlobalNavigation: () => void;
   reload: () => void;
   back: () => void;
   forward: () => void;
@@ -48,6 +49,9 @@ export function useAppCommands(commands: AppCommands) {
         break;
       case "toggle_sidebar":
         commands.toggleSidebar?.();
+        break;
+      case "toggle_global_navigation":
+        commands.toggleGlobalNavigation();
         break;
       case "reload":
         commands.reload();

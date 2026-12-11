@@ -9,6 +9,7 @@ export type WorkspaceAction =
   | "shortcuts"
   | "search"
   | "toggle_sidebar"
+  | "toggle_global_navigation"
   | "reload"
   | "overview"
   | "archive"
@@ -35,6 +36,7 @@ const menuActions = new Set<WorkspaceAction>([
   "shortcuts",
   "search",
   "toggle_sidebar",
+  "toggle_global_navigation",
   "reload",
   "overview",
   "archive",
@@ -78,6 +80,7 @@ function actionFor(event: KeyboardEvent): WorkspaceAction | undefined {
     return undefined;
   }
   if (event.shiftKey) {
+    if (event.code === "KeyB") return "toggle_global_navigation";
     if (event.code === "KeyN") return "new_project";
     if (event.code === "KeyL") return "board_view";
     return undefined;
@@ -112,7 +115,10 @@ export function useShortcuts(onAction: (action: WorkspaceAction) => void) {
     const key = (event: KeyboardEvent) => {
       const action = actionFor(event);
       if (!action || (nativeMenu && menuActions.has(action))) return;
+      const togglesNavigation = action === "toggle_global_navigation";
+      if (togglesNavigation && document.querySelector("dialog[open]")) return;
       event.preventDefault();
+      if (togglesNavigation && event.repeat) return;
       dispatch(action);
     };
     window.addEventListener("keydown", key);

@@ -423,6 +423,32 @@ export function App() {
       : null;
   const sidebarVisible = sidebarExpanded;
   const inPreferences = destination.kind === "preferences";
+  const hasLocalSidebar = Boolean(notesAside || historyAside);
+  const [globalNavigation, setGlobalNavigation] = useState(false);
+  const globalNavigationOpen = hasLocalSidebar && globalNavigation;
+  const navigationReturnFocus = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    setGlobalNavigation(false);
+    navigationReturnFocus.current = null;
+  }, [pageKey, mode, data?.databasePath, hasLocalSidebar]);
+  function closeGlobalNavigation(restoreFocus = false) {
+    setGlobalNavigation(false);
+    const target = navigationReturnFocus.current;
+    navigationReturnFocus.current = null;
+    if (restoreFocus && target)
+      requestAnimationFrame(() => target.focus({ preventScroll: true }));
+  }
+  function toggleGlobalNavigation() {
+    if (!hasLocalSidebar || document.querySelector("dialog[open]")) return;
+    if (globalNavigationOpen) closeGlobalNavigation(true);
+    else {
+      navigationReturnFocus.current =
+        document.activeElement instanceof HTMLElement
+          ? document.activeElement
+          : null;
+      setGlobalNavigation(true);
+    }
+  }
   const [sidebarPreview, setSidebarPreview] = useState(false);
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
   const pointerOutsidePreview = useRef(false);
@@ -585,6 +611,7 @@ export function App() {
    * A task from another project closes first, and stays when it has unsaved edits.
    */
   const navigate = (next: Destination, animate = false) => {
+    if (globalNavigationOpen) closeGlobalNavigation();
     if (
       next.kind === "project" &&
       selectedTask &&
@@ -802,6 +829,7 @@ export function App() {
       if (snapshot?.projects.length) setSwitcher(true);
     },
     toggleSidebar: toggleNav,
+    toggleGlobalNavigation,
     reload: () => void refresh(),
     back,
     forward: nav.forward,
@@ -810,7 +838,8 @@ export function App() {
         changeSheetMode(sheetMode === "page" ? "sheet" : "page");
     },
     closeDetails: () => {
-      if (selectedTask) closeDetails(true);
+      if (globalNavigationOpen) closeGlobalNavigation(true);
+      else if (selectedTask) closeDetails(true);
     },
   });
   function assignTask(task: Task, assignee: TaskAssignee) {
@@ -1146,6 +1175,7 @@ export function App() {
       }
     }
     const goalChanged =
+      previous != null &&
       previous.goal !== null &&
       boardGoalScope !== null &&
       previous.goal !== boardGoalScope;
@@ -1175,7 +1205,6 @@ export function App() {
   }, [hasPage, pageKey, mode, boardGoalScope, overviewFilter, boardView]);
   useEffect(() => {
     if (mode !== "board" || destination.kind !== "project") return;
-      previous != null &&
     const id = filters[destination.id]?.goal;
     if (id !== undefined && id !== "*") store(lastGoalKey(destination.id), id);
   }, [destination, filters, mode]);
@@ -1579,6 +1608,11 @@ export function App() {
             },
           ]}
           onToggleSidebar={toggleNav}
+          globalNavigation={
+            hasLocalSidebar
+              ? { open: globalNavigationOpen, toggle: toggleGlobalNavigation }
+              : undefined
+          }
           onSidebarPointerEnter={
             canPreviewSidebar ? showSidebarPreview : undefined
           }
@@ -1750,6 +1784,7 @@ export function App() {
                     <WorkspaceButton
                       list={workspaces.list}
                       rail={false}
+                      menuEnabled={!hasLocalSidebar || globalNavigationOpen}
                       onSwitch={workspaces.switchTo}
                       onEdit={(workspace) =>
                         workspaces.setComposer({ workspace })
@@ -1764,7 +1799,8 @@ export function App() {
                 onShortcuts={() => setShortcutsOpen(true)}
                 rail={false}
                 collapsed={!sidebarVisible}
-                preview={previewingSidebar}
+                preview={previewingSidebar || globalNavigationOpen}
+                globalNavigation={globalNavigationOpen}
                 historyHost={historyAside ? setHistoryHost : undefined}
                 width={sidebarWidth}
                 onWidth={setSidebarWidth}

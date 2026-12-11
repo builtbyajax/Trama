@@ -84,6 +84,7 @@ interface SidebarProps {
   rail?: boolean;
   collapsed?: boolean;
   preview?: boolean;
+  globalNavigation?: boolean;
   /** The expanded width, dragged from the sidebar's edge and remembered by the app. */
   width?: number;
   onWidth?: (width: number) => void;
@@ -139,6 +140,7 @@ export function Sidebar({
   rail = false,
   collapsed = false,
   preview = false,
+  globalNavigation = false,
   width = 232,
   onWidth,
   onPeek,
@@ -193,6 +195,13 @@ export function Sidebar({
     y: number;
     trigger: HTMLElement;
   } | null>(null);
+  const local = !rail && Boolean(historyHost || notes);
+  const navigation = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (local && globalNavigation)
+      navigation.current?.querySelector<HTMLElement>(".nav-item")?.focus();
+    if (local && !globalNavigation) setMenu(null);
+  }, [local, globalNavigation]);
   const connected = [...useAgentProfiles().values()].filter(
     (p) => p.presence !== "offline",
   );
@@ -214,6 +223,7 @@ export function Sidebar({
     <nav
       className={`sidebar ${rail ? "rail" : ""} ${collapsed ? "is-collapsed" : ""} ${preview ? "is-preview" : ""}`}
       aria-label={t("Navigation")}
+      data-local={local || undefined}
       inert={collapsed && !preview}
       style={
         rail
@@ -237,357 +247,362 @@ export function Sidebar({
         />
       )}
       {historyHost && !rail ? (
-        <div className="sidebar-history" ref={historyHost} />
+        <div
+          className="sidebar-history"
+          ref={historyHost}
+          inert={globalNavigation}
+        />
       ) : notes && !rail ? (
-        <>
-          <div className="sidebar-notes" ref={notes.host} />
-        </>
-      ) : (
-        <>
-          {workspace}
-          {!rail && (
-            <div className="sidebar-section">
-              <span>{t("Work")}</span>
-            </div>
-          )}
-          <div className="sidebar-group">
-            {sidebarWorkItems.map(({ kind, icon, label, keys }) => (
-              <NavItem
-                key={kind}
-                rail={rail}
-                icon={icon}
-                label={t(label)}
-                target={kind === "archive" ? kind : undefined}
-                keys={keys}
-                count={
-                  kind === "agents" ? connected.length || undefined : undefined
-                }
-                selected={destination.kind === kind}
-                onClick={() => onNavigate({ kind })}
-              />
-            ))}
-          </div>
-
+        <div
+          className="sidebar-notes"
+          ref={notes.host}
+          inert={globalNavigation}
+        />
+      ) : null}
+      <div
+        ref={navigation}
+        className="sidebar-navigation"
+        data-open={local && globalNavigation ? "" : undefined}
+        inert={local && !globalNavigation}
+      >
+        {workspace}
+        {!rail && (
           <div className="sidebar-section">
-            <span>{t("Projects")}</span>
+            <span>{t("Work")}</span>
+          </div>
+        )}
+        <div className="sidebar-group">
+          {sidebarWorkItems.map(({ kind, icon, label, keys }) => (
+            <NavItem
+              key={kind}
+              rail={rail}
+              icon={icon}
+              label={t(label)}
+              target={kind === "archive" ? kind : undefined}
+              keys={keys}
+              count={
+                kind === "agents" ? connected.length || undefined : undefined
+              }
+              selected={destination.kind === kind}
+              onClick={() => onNavigate({ kind })}
+            />
+          ))}
+        </div>
+
+        <div className="sidebar-section">
+          <span>{t("Projects")}</span>
+          <button
+            type="button"
+            className="icon-button small"
+            aria-label={t("Add project")}
+            aria-keyshortcuts={ariaKeys(shortcuts.newProject)}
+            data-tooltip={t("Add project  {0}", [
+              shortcutLabel(shortcuts.newProject),
+            ])}
+            onClick={onAddProject}
+          >
+            <Icon name="plus" size={13} />
+          </button>
+        </div>
+        <div className="sidebar-group grow scroll">
+          {projects.map((project, index) => {
+            const open =
+              destination.kind === "project" && destination.id === project.id;
+            return (
+              <Fragment key={project.id}>
+                <NavItem
+                  rail={rail}
+                  onHover={open ? onPeek : undefined}
+                  onLeave={open ? onPeekLeave : undefined}
+                  label={project.name}
+                  keys={projectShortcut(index)}
+                  signal={
+                    reviewCounts[project.id] > 0 ? (
+                      <span className="project-signals">
+                        <span className="project-review-count">
+                          {reviewCounts[project.id]}
+                        </span>
+                      </span>
+                    ) : agentCounts[project.id] > 0 ? (
+                      <span className="project-signals">
+                        <span className="project-agent-dot" />
+                      </span>
+                    ) : undefined
+                  }
+                  signalLabel={
+                    reviewCounts[project.id] || agentCounts[project.id]
+                      ? [
+                          reviewCounts[project.id]
+                            ? t("{0} waiting for you", [
+                                reviewCounts[project.id],
+                              ])
+                            : "",
+                          agentCounts[project.id]
+                            ? agentCounts[project.id] === 1
+                              ? t("Agent working on 1 task")
+                              : t("Agent working on {0} tasks", [
+                                  agentCounts[project.id],
+                                ])
+                            : "",
+                        ]
+                          .filter(Boolean)
+                          .join(", ")
+                      : undefined
+                  }
+                  railSignal={
+                    reviewCounts[project.id]
+                      ? "review"
+                      : agentCounts[project.id]
+                        ? "agent"
+                        : undefined
+                  }
+                  leading={<ProjectMark project={project} />}
+                  menuOpen={menu?.project.id === project.id}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    // The context-menu key reports no pointer position; open under the row then.
+                    const keyboard = event.clientX === 0 && event.clientY === 0;
+                    setMenu({
+                      project,
+                      x: keyboard ? rect.left + 12 : event.clientX,
+                      y: keyboard ? rect.bottom : event.clientY,
+                      trigger: event.currentTarget,
+                    });
+                  }}
+                  selected={open}
+                  onClick={() =>
+                    onNavigate({ kind: "project", id: project.id })
+                  }
+                />
+              </Fragment>
+            );
+          })}
+          {projects.length === 0 && (
             <button
               type="button"
-              className="icon-button small"
-              aria-label={t("Add project")}
-              aria-keyshortcuts={ariaKeys(shortcuts.newProject)}
-              data-tooltip={t("Add project  {0}", [
-                shortcutLabel(shortcuts.newProject),
-              ])}
+              className="sidebar-empty"
               onClick={onAddProject}
             >
-              <Icon name="plus" size={13} />
+              <DashedOutline />
+              <span className="button-label">
+                {t("Add your first project")}
+              </span>
             </button>
-          </div>
-          <div className="sidebar-group grow scroll">
-            {projects.map((project, index) => {
-              const open =
-                destination.kind === "project" && destination.id === project.id;
-              return (
-                <Fragment key={project.id}>
-                  <NavItem
-                    rail={rail}
-                    onHover={open ? onPeek : undefined}
-                    onLeave={open ? onPeekLeave : undefined}
-                    label={project.name}
-                    keys={projectShortcut(index)}
-                    signal={
-                      reviewCounts[project.id] > 0 ? (
-                        <span className="project-signals">
-                          <span className="project-review-count">
-                            {reviewCounts[project.id]}
-                          </span>
-                        </span>
-                      ) : agentCounts[project.id] > 0 ? (
-                        <span className="project-signals">
-                          <span className="project-agent-dot" />
-                        </span>
-                      ) : undefined
-                    }
-                    signalLabel={
-                      reviewCounts[project.id] || agentCounts[project.id]
-                        ? [
-                            reviewCounts[project.id]
-                              ? t("{0} waiting for you", [
-                                  reviewCounts[project.id],
-                                ])
-                              : "",
-                            agentCounts[project.id]
-                              ? agentCounts[project.id] === 1
-                                ? t("Agent working on 1 task")
-                                : t("Agent working on {0} tasks", [
-                                    agentCounts[project.id],
-                                  ])
-                              : "",
-                          ]
-                            .filter(Boolean)
-                            .join(", ")
-                        : undefined
-                    }
-                    railSignal={
-                      reviewCounts[project.id]
-                        ? "review"
-                        : agentCounts[project.id]
-                          ? "agent"
-                          : undefined
-                    }
-                    leading={<ProjectMark project={project} />}
-                    menuOpen={menu?.project.id === project.id}
-                    onContextMenu={(event) => {
-                      event.preventDefault();
-                      const rect = event.currentTarget.getBoundingClientRect();
-                      // The context-menu key reports no pointer position; open under the row then.
-                      const keyboard =
-                        event.clientX === 0 && event.clientY === 0;
-                      setMenu({
-                        project,
-                        x: keyboard ? rect.left + 12 : event.clientX,
-                        y: keyboard ? rect.bottom : event.clientY,
-                        trigger: event.currentTarget,
-                      });
-                    }}
-                    selected={open}
-                    onClick={() =>
-                      onNavigate({ kind: "project", id: project.id })
-                    }
-                  />
-                </Fragment>
-              );
-            })}
-            {projects.length === 0 && (
-              <button
-                type="button"
-                className="sidebar-empty"
-                onClick={onAddProject}
-              >
-                <DashedOutline />
-                <span className="button-label">
-                  {t("Add your first project")}
-                </span>
-              </button>
-            )}
-          </div>
+          )}
+        </div>
 
-          {connected.length > 0 ? (
-            <div
-              className={`agent-status ${rail ? "rail-faces" : "sessions"}`}
-              role="status"
-              aria-label={t("Connected agents")}
-            >
-              {rail && lead ? (
-                <>
-                  <button
-                    type="button"
-                    className={`agent-face ${lead.presence}`}
-                    aria-label={`${lead.displayName} · ${presenceTitle[lead.presence]}`}
-                    data-tooltip={`${shortName(lead.displayName)} · ${presenceTitle[lead.presence]}`}
-                    data-tooltip-side="right"
-                    style={hopTiming(lead.id)}
-                    onClick={() => onNavigate({ kind: "agents", id: lead.id })}
-                  >
-                    <AgentBot
-                      shape={lead.shape}
-                      eyes={lead.presence === "idle" ? "sleepy" : lead.eyes}
-                      color={agentColor(lead)}
-                      size={20}
-                    />
-                    {lead.presence === "idle" && (
-                      <span className="face-z" aria-hidden="true">
-                        z
-                      </span>
-                    )}
-                  </button>
-                  {connected.length > 1 && (
-                    <button
-                      type="button"
-                      className="agent-face more"
-                      onClick={() => onNavigate({ kind: "agents" })}
-                      aria-label={t("{0} more agents", [connected.length - 1])}
-                      data-tooltip={t("{0} more agents", [
-                        connected.length - 1,
-                      ])}
-                      data-tooltip-side="right"
-                    >
-                      +{connected.length - 1}
-                    </button>
-                  )}
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="sidebar-section agent-heading"
-                    onClick={() => onNavigate({ kind: "agents" })}
-                  >
-                    <span>{t("Agents")}</span>
-                    <span className="agent-count">
-                      {active > 0
-                        ? t("{0} working", [active])
-                        : t("All stopped")}
+        {connected.length > 0 ? (
+          <div
+            className={`agent-status ${rail ? "rail-faces" : "sessions"}`}
+            role="status"
+            aria-label={t("Connected agents")}
+          >
+            {rail && lead ? (
+              <>
+                <button
+                  type="button"
+                  className={`agent-face ${lead.presence}`}
+                  aria-label={`${lead.displayName} · ${presenceTitle[lead.presence]}`}
+                  data-tooltip={`${shortName(lead.displayName)} · ${presenceTitle[lead.presence]}`}
+                  data-tooltip-side="right"
+                  style={hopTiming(lead.id)}
+                  onClick={() => onNavigate({ kind: "agents", id: lead.id })}
+                >
+                  <AgentBot
+                    shape={lead.shape}
+                    eyes={lead.presence === "idle" ? "sleepy" : lead.eyes}
+                    color={agentColor(lead)}
+                    size={20}
+                  />
+                  {lead.presence === "idle" && (
+                    <span className="face-z" aria-hidden="true">
+                      z
                     </span>
+                  )}
+                </button>
+                {connected.length > 1 && (
+                  <button
+                    type="button"
+                    className="agent-face more"
+                    onClick={() => onNavigate({ kind: "agents" })}
+                    aria-label={t("{0} more agents", [connected.length - 1])}
+                    data-tooltip={t("{0} more agents", [connected.length - 1])}
+                    data-tooltip-side="right"
+                  >
+                    +{connected.length - 1}
                   </button>
-                  <ul className="agent-faces">
-                    {faces.map((p) => {
-                      return (
-                        <li key={p.id}>
-                          <button
-                            type="button"
-                            className={`agent-face ${p.presence}`}
-                            aria-label={`${p.displayName} · ${presenceTitle[p.presence]}`}
-                            data-tooltip={`${shortName(p.displayName)} · ${presenceTitle[p.presence]}`}
-                            style={hopTiming(p.id)}
-                            onClick={() =>
-                              onNavigate({
-                                kind: "agents",
-                                // Its panel already open: clicking it again closes it.
-                                id:
-                                  destination.kind === "agents" &&
-                                  destination.id === p.id
-                                    ? undefined
-                                    : p.id,
-                              })
-                            }
-                          >
-                            <AgentBot
-                              shape={p.shape}
-                              eyes={p.presence === "idle" ? "sleepy" : p.eyes}
-                              color={agentColor(p)}
-                              size={20}
-                            />
-                            {p.presence === "idle" && (
-                              <span className="face-z" aria-hidden="true">
-                                z
-                              </span>
-                            )}
-                          </button>
-                        </li>
-                      );
-                    })}
-                    {hidden.length > 0 && (
-                      <li>
+                )}
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="sidebar-section agent-heading"
+                  onClick={() => onNavigate({ kind: "agents" })}
+                >
+                  <span>{t("Agents")}</span>
+                  <span className="agent-count">
+                    {active > 0 ? t("{0} working", [active]) : t("All stopped")}
+                  </span>
+                </button>
+                <ul className="agent-faces">
+                  {faces.map((p) => {
+                    return (
+                      <li key={p.id}>
                         <button
                           type="button"
-                          className="agent-face more"
-                          onClick={() => onNavigate({ kind: "agents" })}
-                          aria-label={t("{0} more agents", [hidden.length])}
-                          data-tooltip={t("{0} more agents", [hidden.length])}
+                          className={`agent-face ${p.presence}`}
+                          aria-label={`${p.displayName} · ${presenceTitle[p.presence]}`}
+                          data-tooltip={`${shortName(p.displayName)} · ${presenceTitle[p.presence]}`}
+                          style={hopTiming(p.id)}
+                          onClick={() =>
+                            onNavigate({
+                              kind: "agents",
+                              // Its panel already open: clicking it again closes it.
+                              id:
+                                destination.kind === "agents" &&
+                                destination.id === p.id
+                                  ? undefined
+                                  : p.id,
+                            })
+                          }
                         >
-                          +{hidden.length}
+                          <AgentBot
+                            shape={p.shape}
+                            eyes={p.presence === "idle" ? "sleepy" : p.eyes}
+                            color={agentColor(p)}
+                            size={20}
+                          />
+                          {p.presence === "idle" && (
+                            <span className="face-z" aria-hidden="true">
+                              z
+                            </span>
+                          )}
                         </button>
                       </li>
-                    )}
-                  </ul>
-                </>
-              )}
-            </div>
-          ) : workingCount > 0 ? (
-            <div
-              className="agent-status sessions"
-              role="status"
-              aria-label={agentLine}
-            >
-              <button
-                type="button"
-                className="sidebar-section agent-heading"
-                onClick={() => onNavigate({ kind: "agents" })}
-              >
-                <span>{t("Agents")}</span>
-                <span className="agent-count">
-                  {taskCountLabel(workingCount)}
-                </span>
-              </button>
-              <ul className="agent-faces">
-                <li>
-                  <button
-                    type="button"
-                    className="agent-face"
-                    aria-label={agentLine}
-                    data-tooltip={agentLine}
-                    onClick={() => onNavigate({ kind: "agents" })}
-                  >
-                    <span className="glyph agent" aria-hidden="true" />
-                  </button>
-                </li>
-              </ul>
-            </div>
-          ) : (
-            // An empty slot where the faces go: it opens Agents, which shows how to connect one.
+                    );
+                  })}
+                  {hidden.length > 0 && (
+                    <li>
+                      <button
+                        type="button"
+                        className="agent-face more"
+                        onClick={() => onNavigate({ kind: "agents" })}
+                        aria-label={t("{0} more agents", [hidden.length])}
+                        data-tooltip={t("{0} more agents", [hidden.length])}
+                      >
+                        +{hidden.length}
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              </>
+            )}
+          </div>
+        ) : workingCount > 0 ? (
+          <div
+            className="agent-status sessions"
+            role="status"
+            aria-label={agentLine}
+          >
             <button
               type="button"
-              className="agent-status none"
-              data-tooltip={rail ? t("No agent connected") : undefined}
-              data-tooltip-side="right"
-              aria-label={t("No agent connected")}
+              className="sidebar-section agent-heading"
               onClick={() => onNavigate({ kind: "agents" })}
             >
-              <AgentBot
-                shape="blob"
-                eyes="sleepy"
-                color="var(--ink-off)"
-                size={16}
-              />
-              {!rail && <span>{t("No agent connected")}</span>}
+              <span>{t("Agents")}</span>
+              <span className="agent-count">
+                {taskCountLabel(workingCount)}
+              </span>
             </button>
-          )}
-          {menu && (
-            <ContextMenu
-              x={menu.x}
-              y={menu.y}
-              className="sidebar-popover"
-              label={t("Actions for {0}", [menu.project.name])}
-              items={[
-                {
-                  label: t("Edit project…"),
-                  icon: "pencil",
-                  onSelect: () => onEditProject(menu.project),
-                },
-                {
-                  label: t("Move to another workspace…"),
-                  icon: "arrowRight",
-                  onSelect: () => onMoveProject(menu.project),
-                },
-                {
-                  label: t("Delete project…"),
-                  icon: "trash",
-                  danger: true,
-                  onSelect: () => onDeleteProject(menu.project),
-                },
-              ]}
-              onClose={(restoreFocus) => {
-                if (restoreFocus) menu.trigger.focus();
-                setMenu(null);
-              }}
-            />
-          )}
-          <div className="sidebar-footer">
-            <NavItem
-              rail={rail}
-              icon="keyboard"
-              label={t("Keyboard shortcuts")}
-              keys={shortcuts.help}
-              onClick={onShortcuts}
-            />
-            <NavItem
-              rail={rail}
-              icon="gear"
-              label={t("Preferences")}
-              notice={updateAvailable}
-              keys={shortcuts.preferences}
-              selected={destination.kind === "preferences"}
-              onClick={() =>
-                onNavigate({
-                  kind: "preferences",
-                  ...(updateAvailable && { section: "updates" }),
-                })
-              }
-            />
+            <ul className="agent-faces">
+              <li>
+                <button
+                  type="button"
+                  className="agent-face"
+                  aria-label={agentLine}
+                  data-tooltip={agentLine}
+                  onClick={() => onNavigate({ kind: "agents" })}
+                >
+                  <span className="glyph agent" aria-hidden="true" />
+                </button>
+              </li>
+            </ul>
           </div>
-        </>
-      )}
+        ) : (
+          // An empty slot where the faces go: it opens Agents, which shows how to connect one.
+          <button
+            type="button"
+            className="agent-status none"
+            data-tooltip={rail ? t("No agent connected") : undefined}
+            data-tooltip-side="right"
+            aria-label={t("No agent connected")}
+            onClick={() => onNavigate({ kind: "agents" })}
+          >
+            <AgentBot
+              shape="blob"
+              eyes="sleepy"
+              color="var(--ink-off)"
+              size={16}
+            />
+            {!rail && <span>{t("No agent connected")}</span>}
+          </button>
+        )}
+        {menu && (!local || globalNavigation) && (
+          <ContextMenu
+            x={menu.x}
+            y={menu.y}
+            className="sidebar-popover"
+            label={t("Actions for {0}", [menu.project.name])}
+            items={[
+              {
+                label: t("Edit project…"),
+                icon: "pencil",
+                onSelect: () => onEditProject(menu.project),
+              },
+              {
+                label: t("Move to another workspace…"),
+                icon: "arrowRight",
+                onSelect: () => onMoveProject(menu.project),
+              },
+              {
+                label: t("Delete project…"),
+                icon: "trash",
+                danger: true,
+                onSelect: () => onDeleteProject(menu.project),
+              },
+            ]}
+            onClose={(restoreFocus) => {
+              if (restoreFocus) menu.trigger.focus();
+              setMenu(null);
+            }}
+          />
+        )}
+        <div className="sidebar-footer">
+          <NavItem
+            rail={rail}
+            icon="keyboard"
+            label={t("Keyboard shortcuts")}
+            keys={shortcuts.help}
+            onClick={onShortcuts}
+          />
+          <NavItem
+            rail={rail}
+            icon="gear"
+            label={t("Preferences")}
+            notice={updateAvailable}
+            keys={shortcuts.preferences}
+            selected={destination.kind === "preferences"}
+            onClick={() =>
+              onNavigate({
+                kind: "preferences",
+                ...(updateAvailable && { section: "updates" }),
+              })
+            }
+          />
+        </div>
+      </div>
     </nav>
   );
 }

@@ -96,6 +96,7 @@ export const shortcuts = {
   enterGoal: ["mod", "+"],
   switchProject: ["mod", "t"],
   sidebar: ["mod", "b"],
+  globalNavigation: ["mod", "shift", "b"],
   back: ["mod", "["],
   forward: ["mod", "]"],
   fullPage: ["mod", "enter"],
@@ -151,6 +152,10 @@ export const shortcutGroups: ShortcutGroup[] = [
       {
         label: t("Expand or collapse the sidebar"),
         keys: [shortcuts.sidebar],
+      },
+      {
+        label: t("Toggle global navigation"),
+        keys: [shortcuts.globalNavigation],
       },
       {
         label: t("Back and forward"),
