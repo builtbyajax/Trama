@@ -35,6 +35,7 @@ import { AgentBot } from "./AgentBot";
 import { FilterPill } from "./FilterPill";
 import { goalDay } from "./Goals";
 import { Icon, StatusIcon, type IconName } from "./Icon";
+import { LoadError } from "./LoadError";
 import { SkeletonLine } from "./Loading";
 import { Modal } from "./Modal";
 import { ProjectMark } from "./ProjectMark";
@@ -298,6 +299,7 @@ export function Overview({
   const [events, setEvents] = useState<TaskEvent[] | null>(null);
   const [failure, setFailure] = useState("");
   const [retry, setRetry] = useState(0);
+  const [retrying, setRetrying] = useState(false);
   const [detailStack, setDetailStack] = useState<Details[]>([]);
   const [limit, setLimit] = useState(listPage);
   const details = detailStack.at(-1);
@@ -323,9 +325,12 @@ export function Overview({
         if (!live) return;
         setEvents(list);
         setFailure("");
+        setRetrying(false);
       },
       (error) => {
-        if (live) setFailure(errorMessage(error));
+        if (!live) return;
+        setFailure(errorMessage(error));
+        setRetrying(false);
       },
     );
     return () => {
@@ -646,7 +651,7 @@ export function Overview({
         <button
           type="button"
           className="button small ghost dashboard-activity-action"
-          disabled={!events}
+          disabled={!events || Boolean(failure)}
           onClick={() => open({ kind: "activity" })}
         >
           {t("View activity")} <Icon name="chevronRight" size={12} />
@@ -654,18 +659,16 @@ export function Overview({
         </button>
       </header>
       {failure && (
-        <div className="dashboard-error" role="status">
-          {t("Couldn't read the tasks' history.")} {failure}
-          <button
-            type="button"
-            className="button small"
-            onClick={() => {
-              setFailure("");
+        <div className="dashboard-activity-body">
+          <LoadError
+            title={t("Couldn't load recent activity")}
+            detail={failure}
+            retrying={retrying}
+            onRetry={() => {
+              setRetrying(true);
               setRetry((value) => value + 1);
             }}
-          >
-            {t("Retry")}
-          </button>
+          />
         </div>
       )}
       {loadingActivity && (
@@ -673,7 +676,7 @@ export function Overview({
           {t("Loading…")}
         </span>
       )}
-      {(events || loadingActivity) && (
+      {!failure && (events || loadingActivity) && (
         <div className="dashboard-activity-body">
           <div
             className="dashboard-activity-figure"

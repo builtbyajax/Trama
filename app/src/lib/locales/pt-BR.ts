@@ -744,8 +744,8 @@ export const ptBR = {
   "Back to “{0}”": "Voltou para “{0}”",
   "Click a thread to see where it went.":
     "Clique num fio para ver por onde ele passou.",
-  "Couldn't read the tasks' history.":
-    "Não foi possível ler o histórico das tarefas.",
+  "Couldn't load recent activity":
+    "Não foi possível carregar a atividade recente",
   "Create a task or hand one to the agent to get started.":
     "Crie uma tarefa ou passe uma para o agente para começar.",
   deliveries: "entregas",

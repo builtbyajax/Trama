@@ -412,6 +412,51 @@ test("overview shows real workspace activity and filters projects and periods", 
   await page.reload();
   await expect(overview).toHaveAttribute("aria-current", "page");
   await expect(summary).toBeVisible();
+
+  let releaseRetry!: () => void;
+  const retryReady = new Promise<void>((resolve) => {
+    releaseRetry = resolve;
+  });
+  let retryAllowed = false;
+  await page.route("**/api/command", async (route) => {
+    if (route.request().postDataJSON().command !== "handoff_events") {
+      await route.continue();
+    } else if (!retryAllowed) {
+      await route.fulfill({ json: { error: "Failed to fetch" } });
+    } else {
+      await retryReady;
+      await route.continue();
+    }
+  });
+  await page.addInitScript(() =>
+    localStorage.setItem("trama.language", "pt-BR"),
+  );
+  await page.reload();
+  const recent = page.getByRole("region", { name: "Atividade recente" });
+  const openActivity = recent.getByRole("button", { name: "Ver atividade" });
+  const retryActivity = recent.getByRole("button", { name: "Tentar de novo" });
+  try {
+    await expect(recent.getByRole("alert")).toHaveText(
+      "Não foi possível carregar a atividade recente",
+    );
+    await expect(openActivity).toBeDisabled();
+    await recent
+      .getByRole("img", { name: "Não foi possível conectar ao Trama." })
+      .hover();
+    await expect(page.locator(".tooltip")).toHaveText(
+      "Não foi possível conectar ao Trama.",
+    );
+    retryAllowed = true;
+    await retryActivity.click();
+    await expect(retryActivity).toHaveAttribute("aria-busy", "true");
+    await expect(
+      retryActivity.locator(".pending-button-dots > span"),
+    ).toHaveCount(3);
+  } finally {
+    releaseRetry();
+  }
+  await expect(openActivity).toBeEnabled();
+  await expect(recent.getByRole("alert")).toHaveCount(0);
 });
 
 test("overview distributes open statuses within each project", async ({

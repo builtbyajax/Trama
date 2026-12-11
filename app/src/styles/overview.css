@@ -773,16 +773,6 @@ button.dashboard-tile:hover:not(:disabled) {
   margin: var(--sp-3) 0 var(--sp-1);
   font-size: var(--fs-sm);
 }
-.dashboard-error {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--sp-2);
-  margin-top: var(--sp-2);
-  color: var(--danger);
-  font-size: var(--fs-sm);
-}
-
 @container page (max-width: 900px) {
   .dashboard-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
