@@ -133,7 +133,7 @@ export function Tooltips() {
   const [label, key] = tip.text.split(/ {2,}/);
   const host = tip.anchor.closest("dialog") ?? document.body;
   const shellControl = tip.anchor.closest(
-    ".topbar, .sidebar, .topbar-popover, .sidebar-popover",
+    ".topbar, .sidebar, .topbar-popover, .sidebar-popover, .note-tabs",
   );
   return createPortal(
     <div

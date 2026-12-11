@@ -185,18 +185,18 @@ function PulseCard({
         <button
           type="button"
           className="pulse-title truncate"
-          title={title}
+          data-tooltip={title}
           onClick={onOpen}
         >
           {title}
         </button>
       ) : (
-        <p className="pulse-title truncate" title={title}>
+        <p className="pulse-title truncate" data-tooltip={title}>
           {title}
         </p>
       )}
       {detail ? (
-        <p className="pulse-detail truncate" title={detail}>
+        <p className="pulse-detail truncate" data-tooltip={detail}>
           {detail}
         </p>
       ) : null}

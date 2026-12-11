@@ -236,7 +236,7 @@ export function Preferences({
                   <div className="settings-text">
                     <span className="truncate">{project.name}</span>
                     {project.repositoryPath ? (
-                      <code title={project.repositoryPath}>
+                      <code data-tooltip={project.repositoryPath}>
                         {project.repositoryPath}
                       </code>
                     ) : (
@@ -364,7 +364,7 @@ function WorkspacesGroup({
                   <span className="settings-tag warning">{t("Not found")}</span>
                 )}
               </span>
-              <code className="selectable" title={workspace.path}>
+              <code className="selectable" data-tooltip={workspace.path}>
                 {workspace.path}
               </code>
             </div>

@@ -137,7 +137,7 @@ export function NoteTabs({
                     : "before"
                   : undefined
               }
-              title={tab}
+              data-tooltip={tab}
               draggable={tabs.length > 1}
               onDragStart={(event) => {
                 if ((event.target as HTMLElement).closest(".note-tab-close")) {

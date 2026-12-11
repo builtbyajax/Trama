@@ -739,7 +739,7 @@ function FlowEditor({
                   <div
                     key={stage?.id ?? "done"}
                     className="flow-mini-column"
-                    title={name}
+                    data-tooltip={name}
                     style={laneOf(status)}
                   >
                     <span>
@@ -765,11 +765,11 @@ function FlowEditor({
               {columns.map((stage) => (
                 <i
                   key={stage.id}
-                  title={stageName(stage)}
+                  data-tooltip={stageName(stage)}
                   style={laneOf(stage.status)}
                 />
               ))}
-              <i title={t("Delivered|tasks")} style={laneOf("done")} />
+              <i data-tooltip={t("Delivered|tasks")} style={laneOf("done")} />
               {overflow && (
                 <span className="flow-ruler-window" aria-hidden="true" />
               )}

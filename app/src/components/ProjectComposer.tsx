@@ -131,7 +131,10 @@ export function ProjectComposer({
             <h3>{t("Folders · optional")}</h3>
             <div className="project-folder-row">
               <Icon name="branch" size={17} />
-              <span className="project-folder-detail" title={path || undefined}>
+              <span
+                className="project-folder-detail"
+                data-tooltip={path || undefined}
+              >
                 {t("Local repository")}
               </span>
               <button
@@ -148,7 +151,7 @@ export function ProjectComposer({
               <Icon name="book" size={17} />
               <span
                 className="project-folder-detail"
-                title={notesFolder || undefined}
+                data-tooltip={notesFolder || undefined}
               >
                 {t("Notes")}
               </span>

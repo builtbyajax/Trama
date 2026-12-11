@@ -107,7 +107,7 @@ export function TaskCardContent({ task }: { task: Task }) {
           <span
             className="card-category"
             data-card-field="category"
-            title={task.category}
+            data-tooltip={task.category}
           >
             <Icon name={categoryIcon(task.category)} size={12} />
             <span className="truncate">{task.category}</span>
@@ -120,7 +120,11 @@ export function TaskCardContent({ task }: { task: Task }) {
           </span>
         )}
         {goal && (
-          <span className="card-goal" data-card-field="goal" title={goal}>
+          <span
+            className="card-goal"
+            data-card-field="goal"
+            data-tooltip={goal}
+          >
             <Icon name="target" size={11} />
             <span className="truncate">{goal}</span>
           </span>
@@ -131,7 +135,7 @@ export function TaskCardContent({ task }: { task: Task }) {
           <span
             data-card-field="branch"
             className={`card-branch card-branch-name ${gone ? "gone" : ""}`}
-            title={
+            data-tooltip={
               gone
                 ? t("{0} no longer exists in the repository", [branch])
                 : branch

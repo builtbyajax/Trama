@@ -284,7 +284,8 @@ export function DatePicker({
                     <abbr
                       key={day.long}
                       role="columnheader"
-                      title={day.long}
+                      aria-label={day.long}
+                      data-tooltip={day.long}
                       className="date-weekday"
                     >
                       {day.short}

@@ -446,7 +446,10 @@ export function HistoryNav({
                               />
                             </span>
                             {task ? (
-                              <span className="history-task" title={task.title}>
+                              <span
+                                className="history-task"
+                                data-tooltip={task.title}
+                              >
                                 <Glyph
                                   who={task.assignee}
                                   profileId={task.agentProfileId}

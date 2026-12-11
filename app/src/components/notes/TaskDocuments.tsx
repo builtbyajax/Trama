@@ -111,7 +111,7 @@ export function TaskDocuments({
                   <span className="doc-name truncate">{noteName(d.path)}</span>
                   <span className="doc-path truncate">{d.path}</span>
                 </span>
-                <span className="doc-by" title={dateTime(d.createdAt)}>
+                <span className="doc-by" data-tooltip={dateTime(d.createdAt)}>
                   <Glyph who={d.actor} />
                   {d.actor === "agent" ? t("Agent") : t("You")},{" "}
                   {ago(d.createdAt)}

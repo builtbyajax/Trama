@@ -317,7 +317,7 @@ export function GoalRecap({
               </button>
               <span
                 className="recap-track"
-                title={t("{0} to {1}", [
+                data-tooltip={t("{0} to {1}", [
                   shortDay(task.createdAt),
                   shortDay(doneAt(task)),
                 ])}

@@ -230,7 +230,7 @@ export function Sidebar({
           aria-valuemax={SIDEBAR_MAX_WIDTH}
           aria-valuenow={Math.round(ownWidth)}
           tabIndex={0}
-          title={t("Drag to resize")}
+          data-tooltip={t("Drag to resize")}
           onPointerDown={startResize}
           onKeyDown={resizeWithKeys}
         />

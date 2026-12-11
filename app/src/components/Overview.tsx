@@ -241,7 +241,7 @@ function DashboardRow({ row }: { row: Row }) {
   return (
     <button type="button" className="dashboard-row" onClick={row.open}>
       <span className="dashboard-row-copy">
-        <strong className="truncate" title={row.title}>
+        <strong className="truncate" data-tooltip={row.title}>
           {row.title}
         </strong>
         <small className="dashboard-row-meta">
@@ -992,7 +992,10 @@ export function Overview({
                     >
                       <ProjectMark project={project} plain />
                       <span className="dashboard-row-copy">
-                        <strong className="truncate" title={project.name}>
+                        <strong
+                          className="truncate"
+                          data-tooltip={project.name}
+                        >
                           {project.name}
                         </strong>
                         <small>
@@ -1079,7 +1082,7 @@ export function Overview({
                   <span className="dashboard-row-copy">
                     <span className="dashboard-goal-title">
                       <Icon name="target" size={14} />
-                      <strong className="truncate" title={goal.name}>
+                      <strong className="truncate" data-tooltip={goal.name}>
                         {goal.name}
                       </strong>
                     </span>

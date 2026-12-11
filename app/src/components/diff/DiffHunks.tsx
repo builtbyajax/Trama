@@ -40,7 +40,10 @@ function Text({
         line.text
       )}
       {line.missingNewline && (
-        <span className="newline-note" title={t("No newline at end of file")}>
+        <span
+          className="newline-note"
+          data-tooltip={t("No newline at end of file")}
+        >
           {" "}
           ↵
         </span>

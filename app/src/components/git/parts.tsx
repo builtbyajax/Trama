@@ -7,7 +7,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { errorMessage } from "../../lib/api";
-import { changeLetter, changeTitle, splitPath, totals } from "../../lib/diff";
+import { changeLetter, splitPath, totals } from "../../lib/diff";
 import {
   frontState,
   type Front,
@@ -192,7 +192,7 @@ function PeekCard({
         <button
           type="button"
           className="commit-peek-hash"
-          title={commit.id}
+          data-tooltip={commit.id}
           aria-label={t("Copy hash {0}", [commit.shortId])}
           onClick={async () => {
             if (await onCopyHash(commit.id)) setCopyCount((count) => count + 1);
@@ -416,7 +416,7 @@ export function RefBadges({
       {hidden.length > 0 && (
         <span
           className="ref-more"
-          title={hidden
+          data-tooltip={hidden
             .map((ref) => ref.replace("HEAD -> ", "").replace("tag: ", ""))
             .join(", ")}
         >
@@ -452,7 +452,7 @@ function RefBadge({
         color: tint,
         background: `${tint}14`,
       }}
-      title={
+      data-tooltip={
         upstream
           ? t("{0}: in sync with {1}", [name, upstream])
           : current
@@ -476,7 +476,7 @@ function RefBadge({
 export function FilePath({ path }: { path: string }) {
   const { folder, name } = splitPath(path);
   return (
-    <span className="file-path" title={path}>
+    <span className="file-path">
       <span className="file-name">{name}</span>
       {/* Marks keep leading dots and slashes in place inside the right-to-left truncation. */}
       {folder && (
@@ -529,7 +529,6 @@ export function FileRows({
           <button
             type="button"
             className="file-item with-blocks"
-            title={`${changeTitle(f.change)}: ${f.oldPath ? `${f.oldPath} → ` : ""}${f.path}`}
             onClick={() => onOpen(f.path)}
           >
             <code className={`change-code ${f.change}`}>

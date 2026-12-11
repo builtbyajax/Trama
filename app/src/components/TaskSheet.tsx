@@ -504,7 +504,7 @@ export function TaskSheet({
                   task.repositoryBranch && (
                     <span
                       className="prop-chip ref"
-                      title={task.repositoryBranch}
+                      data-tooltip={task.repositoryBranch}
                     >
                       <Icon name="branch" size={12} />
                       <code className="truncate">{task.repositoryBranch}</code>

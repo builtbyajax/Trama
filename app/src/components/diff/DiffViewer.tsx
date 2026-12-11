@@ -9,7 +9,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { copyText } from "../../lib/api";
-import { changeTitle, totals } from "../../lib/diff";
+import { totals } from "../../lib/diff";
 import { animateVisiblePageReveal } from "../../lib/pageReveal";
 import type { FileDiff, GitCommit, Task } from "../../lib/types";
 import { DiffBlocks, PendingRing, when } from "../git/parts";
@@ -189,7 +189,6 @@ export function DiffViewer({
                 aria-current={index === current || undefined}
                 className={`file-item ${index === current ? "selected" : ""}`}
                 style={{ "--depth": depth } as CSSProperties}
-                title={`${changeTitle(file.change)}: ${file.path}`}
                 onClick={() => go(index)}
               >
                 <span
@@ -216,7 +215,7 @@ export function DiffViewer({
               className={`diff-folder ${holdsCurrent ? "holds-current" : ""}`}
               style={{ "--depth": depth } as CSSProperties}
               aria-expanded={open}
-              title={entry.path}
+              data-tooltip={entry.path}
               onClick={() => toggleFolder(entry.path)}
             >
               <span className={`tree-chevron ${open ? "open" : ""}`}>
@@ -403,7 +402,7 @@ export function DiffViewer({
               <button
                 type="button"
                 className={`diff-task ${task.assignee}`}
-                title={t("Open task")}
+                data-tooltip={t("Open task")}
                 onClick={() => onOpenTask(task)}
               >
                 <Glyph who={task.assignee} profileId={task.agentProfileId} />

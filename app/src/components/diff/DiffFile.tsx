@@ -95,11 +95,11 @@ export function DiffFile({
         </button>
         <code
           className={`diff-letter ${file.change}`}
-          title={changeTitle(file.change)}
+          data-tooltip={changeTitle(file.change)}
         >
           {changeLetter(file.change)}
         </code>
-        <code className="diff-path" title={file.path}>
+        <code className="diff-path" data-tooltip={file.path}>
           {/* Right-to-left truncation keeps the file name visible. */}
           {"\u200e"}
           {file.oldPath && <span>{`${file.oldPath} → `}</span>}

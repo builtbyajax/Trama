@@ -438,7 +438,7 @@ export function GitProject({
   const tools = (
     <>
       {error && (
-        <span className="git-error" role="alert" title={error}>
+        <span className="git-error" role="alert" data-tooltip={error}>
           <Icon name="warning" size={13} />
         </span>
       )}

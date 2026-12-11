@@ -456,7 +456,7 @@ export function HistoryDetail({
     title = commit.subject;
     meta = (
       <>
-        <span title={dateTime(commit.date)}>
+        <span data-tooltip={dateTime(commit.date)}>
           {commit.author}, {when(commit.date)}
         </span>
         {task && (

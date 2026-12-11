@@ -464,7 +464,7 @@ export function Vaults({
                           </span>
                           <span
                             className="vault-note-location"
-                            title={
+                            data-tooltip={
                               folder
                                 ? `${row.project.name} / ${folder}`
                                 : row.project.name
@@ -629,7 +629,7 @@ export function Vaults({
                     <li
                       key={project.id}
                       className="vault-folder-row"
-                      title={error}
+                      data-tooltip={error}
                     >
                       <ProjectMark project={project} />
                       <div className="row-text">

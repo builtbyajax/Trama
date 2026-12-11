@@ -343,7 +343,7 @@ export function Activity({
                   <time
                     className="entry-meta"
                     dateTime={new Date(e.at * 1000).toISOString()}
-                    title={dateTime(e.at)}
+                    data-tooltip={dateTime(e.at)}
                   >
                     {ago(e.at)}
                   </time>
@@ -381,7 +381,10 @@ export function Activity({
                         </Fragment>
                       ))}
                       {e.kind === "system" && (
-                        <span className="entry-meta" title={dateTime(e.at)}>
+                        <span
+                          className="entry-meta"
+                          data-tooltip={dateTime(e.at)}
+                        >
                           {" · "}
                           {ago(e.at)}
                         </span>
