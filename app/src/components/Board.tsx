@@ -1,10 +1,10 @@
+import { attachScrollFade } from "../hooks/scrollFade";
 import {
   DndContext,
   DragOverlay,
   MeasuringStrategy,
   PointerSensor,
   pointerWithin,
-  rectIntersection,
   useDroppable,
   useSensor,
   useSensors,
@@ -12,19 +12,27 @@ import {
   type DragMoveEvent,
   type DropAnimation,
 } from "@dnd-kit/core";
-import { useBoardKeyboard, type BoardColumns } from "../hooks/useBoardKeyboard";
+import { useBoardKeyboard, type BoardColumn } from "../hooks/useBoardKeyboard";
 import { useReducedMotion } from "../hooks/useReducedMotion";
+import { useBoardPan } from "../hooks/useBoardPan";
+import { useDragTilt } from "../hooks/useDragTilt";
 import type { CSSProperties, KeyboardEvent, ReactNode, RefObject } from "react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   boardStatuses,
-  byPosition,
   statusTitle,
+  taskCountLabel,
+  type FlowStage,
   type Goal,
   type Task,
   type TaskStatus,
 } from "../lib/types";
+import { laneSections } from "../lib/lanes";
+import { stageName } from "../lib/flow";
+import { pageRevealTiming } from "../lib/pageReveal";
+import { boardColumnBasis, type BoardColumnWidth } from "../lib/boardWidth";
 import { Icon, StatusIcon } from "./Icon";
+import { countRevealOffset, RollingCount } from "./RollingCount";
 import {
   BranchesContext,
   GoalNamesContext,
@@ -33,9 +41,22 @@ import {
 } from "./TaskCard";
 import type { MenuRequest } from "./TaskMenu";
 import { t } from "../lib/i18n";
+import { ariaKeys, shortcutLabel, shortcuts } from "../lib/shortcuts";
+
+const columnPageSize = 48;
+// Start rolling as each column becomes readable during the staggered reveal.
+const columnCountDelay = (index: number) =>
+  Math.min(index, 6) * pageRevealTiming.stagger + countRevealOffset;
 
 interface BoardProps {
+  previewLimit?: number;
+  columnWidth?: BoardColumnWidth;
+  /** What the filters keep: the other cards stay in their place, faded. */
+  matches?: (task: Task) => boolean;
+  projectId?: string;
   tasks: Task[];
+  /** The project's flow: one column per stage of the board's statuses, in the flow's order. */
+  stages?: FlowStage[];
   /** The project's local branches; null while unknown. */
   branches?: string[] | null;
   /** Goals named on the cards; left out when the board shows a single goal. */
@@ -47,30 +68,35 @@ interface BoardProps {
   /** Task whose right-click menu is open. */
   menuId?: string | null;
   onMenu?: (request: MenuRequest) => void;
-  /** `afterId` is the visible card the task goes after, or null for the top of the column. */
-  onMove: (taskId: string, status: TaskStatus, afterId: string | null) => void;
+  /**
+   * `afterId` is the visible card the task goes after, or null for the top of the section.
+   * `stageId` is the section it was dropped on, which sets the task's stage.
+   */
+  onMove: (
+    taskId: string,
+    status: TaskStatus,
+    afterId: string | null,
+    stageId?: string,
+  ) => void | Promise<void>;
   onOpen: (task: Task) => void;
-  /** Concluded tasks under the same filters, the latest first: a column at the end, closed or open. */
+  /** Concluded tasks under the same filters, the latest first: the board's last column. */
   concluded?: Task[];
-  doneOpen?: boolean;
-  onDoneOpen?: (open: boolean) => void;
   onArchive?: () => void;
+  /** The ⋯ of a stage's column, which shows on hover or focus. */
+  onColumnMenu?: (stage: FlowStage, trigger: HTMLElement) => void;
+  /** The stage whose menu is open. */
+  columnMenuId?: string | null;
+  /** Offered by the empty board, with no task yet. */
+  onNewTask?: () => void;
 }
 
 /** Where a dragged card would land: a column and an index among the other cards in it. */
 interface Drop {
+  columnId: string;
   status: TaskStatus;
   index: number;
 }
 
-// The bar to conclude lies over the columns and wins; otherwise the column under the pointer
-// wins, and the overlay rectangle is only a fallback for the gaps.
-const collision: CollisionDetection = (args) => {
-  const hits = pointerWithin(args);
-  const done = hits.find((hit) => hit.id === "done");
-  if (done) return [done];
-  return hits.length ? hits : rectIntersection(args);
-};
 // A card let go outside any column flies back upright into its outline, which it then replaces
 // at once: no tilt left at the end, no fade in after it, no jump. The end is measured from where
 // both cards really are, since dnd-kit's own measure can be a few pixels off and the card would
@@ -95,6 +121,9 @@ const returnAnimation: DropAnimation = {
   sideEffects: ({ active, dragOverlay }) => {
     active.node.dataset.returning = "";
     dragOverlay.node.dataset.returning = "";
+    dragOverlay.node
+      .querySelector(".card.drag-overlay")
+      ?.removeAttribute("data-drop-target");
     return () => {
       active.node.style.transition = "none";
       delete active.node.dataset.returning;
@@ -103,8 +132,9 @@ const returnAnimation: DropAnimation = {
     };
   },
 };
-const cardGap = 8;
-const edge = 56;
+/** A column of the board, with the stage it stands for when the project has one. */
+type Lane = BoardColumn & { stage?: FlowStage };
+const edge = 112;
 /** A stage's colour for what it holds, the accent when there is none. */
 export const laneOf = (status: TaskStatus | undefined) =>
   status ? ({ "--lane": `var(--s-${status})` } as CSSProperties) : undefined;
@@ -112,13 +142,19 @@ export const laneOf = (status: TaskStatus | undefined) =>
 const measuring = { droppable: { strategy: MeasuringStrategy.Always } };
 
 /**
- * Four columns in the stored manual order. While a card is dragged it leaves its place and a slot
- * of the same height follows the pointer between the other cards, so the slot is exactly where the
- * card will land; outside any column the slot returns to the card's original place. A card dropped
- * on the bar that rises at the bottom while dragging is concluded and goes to the Archive.
+ * A column per stage of the flow, each in the stored manual order, and the concluded tasks last
+ * when given. While a card is dragged it leaves its place and a slot of the same height follows
+ * the pointer between the other cards, so the slot is exactly where the card will land; outside
+ * any column the slot returns to the card's original place. A card dropped on the done column, or
+ * without one on the bar that rises at the bottom while dragging, is concluded.
  */
 export function Board({
+  columnWidth = "standard",
   tasks,
+  previewLimit,
+  stages = [],
+  matches,
+  projectId: _projectId = "",
   branches = null,
   goals = [],
   landedId,
@@ -128,18 +164,26 @@ export function Board({
   onMove,
   onOpen,
   concluded,
-  doneOpen = false,
-  onDoneOpen,
   onArchive,
+  onColumnMenu,
+  columnMenuId,
+  onNewTask,
 }: BoardProps) {
   const goalNames = useMemo(
     () => new Map(goals.map((goal) => [goal.id, goal.name])),
     [goals],
   );
-  const [drag, setDrag] = useState<{ task: Task; height: number } | null>(null);
+  const [drag, setDrag] = useState<{
+    task: Task;
+    height: number;
+    /** Where the pointer took the card, relative to its corner: the pivot of its tilt. */
+    grab: { x: number; y: number } | null;
+  } | null>(null);
   const [drop, setDrop] = useState<Drop | null>(null);
   // Set when a drop changes the card's place: the overlay must vanish instead of flying back.
   const [landing, setLanding] = useState(false);
+  const [sourceOffscreen, setSourceOffscreen] = useState(false);
+  const [waitingMove, setWaitingMove] = useState(false);
   const box = useRef<SVGSVGElement>(null);
   const zone = useRef<HTMLDivElement>(null);
   const [flight, setFlight] = useState<{ task: Task; rect: DOMRect } | null>(
@@ -148,74 +192,238 @@ export function Board({
   const lastDrop = useRef(Number.NEGATIVE_INFINITY);
   const dropRef = useRef<Drop | null>(null);
   const pointer = useRef<{ x: number; y: number } | null>(null);
-  const bodies = useRef(new Map<TaskStatus, HTMLDivElement>());
+  /** Each column's scrolling body, which holds its cards. */
+  const bodies = useRef(new Map<string, HTMLDivElement>());
+  const droppedCard = useRef<{
+    taskId: string;
+    columnId: string;
+    scrollTop: number;
+    index: number;
+    sameColumn: boolean;
+  } | null>(null);
+  const board = useRef<HTMLDivElement>(null);
+  const collision: CollisionDetection = (args) => {
+    const bounds = board.current?.getBoundingClientRect();
+    const point = args.pointerCoordinates;
+    // Columns beyond the board's visible edge can still report a hit while scrolling.
+    if (bounds && point && (point.x < bounds.left || point.x >= bounds.right))
+      return [];
+    const hits = pointerWithin(args);
+    const done = hits.find((hit) => hit.id === "done");
+    return done ? [done] : hits;
+  };
+  const landingTarget = useRef<DOMRect | null>(null);
+  const flyingCard = useRef<string | null>(null);
+  const releasedTask = useRef<Task | null>(null);
+  const dropScroll = useRef<Map<string, number> | null>(null);
+  const moveAnimation = useMemo<DropAnimation>(
+    () => ({
+      duration: 220,
+      easing: "cubic-bezier(.2,.8,.2,1)",
+      keyframes: ({ active, dragOverlay, transform: { initial } }) => {
+        const from = dragOverlay.node.getBoundingClientRect();
+        const to = landingTarget.current ?? active.node.getBoundingClientRect();
+        return [
+          { transform: `translate3d(${initial.x}px, ${initial.y}px, 0)` },
+          {
+            transform: `translate3d(${initial.x + to.left - from.left}px, ${initial.y + to.top - from.top}px, 0)`,
+          },
+        ];
+      },
+      sideEffects: ({ active, dragOverlay }) => {
+        const id = String(active.id);
+        flyingCard.current = id;
+        active.node.dataset.landing = "";
+        dragOverlay.node.dataset.returning = "";
+        const selector = `[data-task-id="${CSS.escape(id)}"]`;
+        board.current
+          ?.querySelectorAll<HTMLElement>(selector)
+          .forEach((card) => {
+            card.dataset.landing = "";
+          });
+        return () => {
+          delete active.node.dataset.landing;
+          board.current
+            ?.querySelectorAll<HTMLElement>(selector)
+            .forEach((card) => {
+              delete card.dataset.landing;
+            });
+          if (flyingCard.current === id) flyingCard.current = null;
+        };
+      },
+    }),
+    [],
+  );
   const reduceMotion = useReducedMotion();
+  const tilt = useDragTilt(Boolean(drag), drag?.grab ?? null, reduceMotion);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
   );
-  const columns = useMemo(() => {
-    const result = {} as BoardColumns;
-    for (const status of boardStatuses)
-      result[status] = tasks
-        .filter((task) => task.status === status)
-        .sort(byPosition);
-    return result;
-  }, [tasks]);
+  const columns = useMemo<Lane[]>(
+    () =>
+      laneSections(boardStatuses, stages, tasks).map((section) => ({
+        id: section.id,
+        name: section.stage
+          ? stageName(section.stage)
+          : statusTitle[section.status],
+        status: section.status,
+        stageId: section.stage?.id,
+        stage: section.stage,
+        tasks: section.tasks,
+      })),
+    [stages, tasks],
+  );
+  const columnOf = (task: Task) =>
+    columns.find((column) => column.tasks.includes(task));
+  useLayoutEffect(() => {
+    const pending = droppedCard.current;
+    if (!pending) return;
+    const column = columns.find((item) => item.id === pending.columnId);
+    const index = (column?.tasks ?? concluded ?? []).findIndex(
+      (task) => task.id === pending.taskId,
+    );
+    if (index < 0 || (pending.sameColumn && index !== pending.index)) return;
+    const body =
+      pending.columnId === "done"
+        ? board.current?.querySelector<HTMLElement>(".done-column .column-body")
+        : bodies.current.get(pending.columnId);
+    const card = body?.querySelector<HTMLElement>(
+      `[data-task-id="${CSS.escape(pending.taskId)}"]`,
+    );
+    if (!body || !card) return;
+    if (flyingCard.current === pending.taskId) card.dataset.landing = "";
+    // The slot can disappear before an asynchronous move arrives; restore its viewport then.
+    body.scrollTop = pending.scrollTop;
+    const bounds = body.getBoundingClientRect();
+    const rect = card.getBoundingClientRect();
+    if (rect.height > body.clientHeight || rect.top < bounds.top)
+      body.scrollTop += rect.top - bounds.top;
+    else if (rect.bottom > bounds.bottom)
+      body.scrollTop += rect.bottom - bounds.bottom;
+    droppedCard.current = null;
+  }, [columns, concluded]);
   const keyboard = useBoardKeyboard(columns, onMove);
+  useBoardPan(board, Boolean(drag), () => {
+    if (keyboard.move) keyboard.cancel();
+  });
+  const empty = Boolean(onNewTask) && !tasks.length && !concluded?.length;
   // A concluded card dragged out of the done column is reopened where it lands.
   const origin = !drag
     ? null
     : drag.task.status === "done"
-      ? { status: drag.task.status, index: 0 }
-      : {
-          status: drag.task.status,
-          index: columns[drag.task.status].findIndex(
-            (t) => t.id === drag.task.id,
-          ),
-        };
+      ? { columnId: "", status: drag.task.status, index: 0 }
+      : (() => {
+          const column = columnOf(drag.task);
+          return {
+            columnId: column?.id ?? "",
+            status: drag.task.status,
+            index: column?.tasks.findIndex((t) => t.id === drag.task.id) ?? 0,
+          };
+        })();
   const atOrigin =
     !drop ||
     !origin ||
-    (drop.status === origin.status && drop.index === origin.index);
+    (drop.columnId === origin.columnId && drop.index === origin.index);
+  const pendingDrop = droppedCard.current;
+  const awaitingDrop =
+    !drag &&
+    waitingMove &&
+    landing &&
+    releasedTask.current &&
+    pendingDrop &&
+    columns
+      .find((column) => column.id === pendingDrop.columnId)
+      ?.tasks.findIndex((task) => task.id === pendingDrop.taskId) !==
+      pendingDrop.index
+      ? pendingDrop
+      : null;
   function setDropTo(next: Drop | null) {
     const current = dropRef.current;
-    if (current?.status === next?.status && current?.index === next?.index)
+    if (current?.columnId === next?.columnId && current?.index === next?.index)
       return;
+    dropScroll.current = new Map(
+      [...bodies.current].map(([id, body]) => [id, body.scrollTop]),
+    );
     dropRef.current = next;
     setDrop(next);
   }
+  useLayoutEffect(() => {
+    // Removing the slot and revealing the origin must not restore WebKit's old viewport.
+    dropScroll.current?.forEach((top, id) => {
+      const body = bodies.current.get(id);
+      if (body && body.scrollTop !== top) body.scrollTop = top;
+    });
+    dropScroll.current = null;
+  }, [drop]);
   useEffect(() => {
     document.documentElement.classList.toggle("is-dragging", Boolean(drag));
-    return () => document.documentElement.classList.remove("is-dragging");
+    // Sensor deltas include scroll compensation. Card hit testing needs the real pointer.
+    const trackPointer = (event: PointerEvent) => {
+      pointer.current = { x: event.clientX, y: event.clientY };
+    };
+    if (drag) window.addEventListener("pointermove", trackPointer, true);
+    return () => {
+      document.documentElement.classList.remove("is-dragging");
+      window.removeEventListener("pointermove", trackPointer, true);
+    };
   }, [drag]);
-  // Long columns scroll by themselves while the pointer rests near their top or bottom edge.
+  // Long columns scroll by themselves while the pointer rests near their top or bottom edge, and
+  // the board near its sides, faster the closer the pointer gets.
   useEffect(() => {
     if (!drag) return;
     let frame = 0;
-    const tick = () => {
+    let lastTick = performance.now();
+    const tick = (now: number) => {
+      const elapsed = Math.min(32, now - lastTick) / 1000;
+      lastTick = now;
       const point = pointer.current;
-      const status = dropRef.current?.status;
-      const body = status && bodies.current.get(status);
-      if (point && body) {
-        const rect = body.getBoundingClientRect();
+      const node = board.current;
+      if (point && node) {
+        const rect = node.getBoundingClientRect();
+        const columnBounds = node
+          .querySelector(".column")
+          ?.getBoundingClientRect();
+        const withinColumns =
+          columnBounds &&
+          point.y >= columnBounds.top &&
+          point.y <= columnBounds.bottom;
+        const reach = Math.min(140, rect.width * 0.15);
+        const left = point.x - rect.left;
+        const right = rect.right - point.x;
+        const pace = (gap: number) =>
+          Math.ceil((Math.min(reach, reach - gap) / reach) * 28);
+        if (withinColumns && left < reach) node.scrollLeft -= pace(left);
+        else if (withinColumns && right < reach) node.scrollLeft += pace(right);
+      }
+      const id = dropRef.current?.columnId;
+      const body = id ? bodies.current.get(id) : undefined;
+      if (point && body && id) {
+        const rect = (body.parentElement ?? body).getBoundingClientRect();
         // The bar to conclude covers the end of the column, so scrolling starts above it.
         const bottom = Math.min(
           rect.bottom,
           zone.current?.getBoundingClientRect().top ?? rect.bottom,
         );
-        const inside = point.x >= rect.left && point.x <= rect.right;
+        const inside =
+          point.x >= rect.left &&
+          point.x <= rect.right &&
+          point.y >= rect.top &&
+          point.y <= bottom;
         const up = point.y - rect.top;
         const down = bottom - point.y;
+        const reach = Math.min(edge, (bottom - rect.top) / 3);
+        const pace = (distance: number) =>
+          1500 * Math.pow(Math.max(0, Math.min(1, 1 - distance / reach)), 1.5);
         const speed =
-          inside && up < edge && up > -40
-            ? -Math.ceil((edge - Math.max(0, up)) / 4)
-            : inside && down < edge && down > -40
-              ? Math.ceil((edge - Math.max(0, down)) / 4)
+          inside && up < reach
+            ? -pace(up)
+            : inside && down < reach
+              ? pace(down)
               : 0;
         if (speed) {
           const before = body.scrollTop;
-          body.scrollTop += speed;
-          if (body.scrollTop !== before) locate(status);
+          body.scrollTop += speed * elapsed;
+          if (body.scrollTop !== before) locate(id);
         }
       }
       frame = requestAnimationFrame(tick);
@@ -223,49 +431,58 @@ export function Board({
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [drag]);
-  /** Index among the other cards of `status` under the pointer, ignoring the slot's own height. */
-  function locate(status: TaskStatus | null) {
+  /** Insert before or after the visible midpoint of each card, using the pointer itself. */
+  function locate(id: string | null) {
     const point = pointer.current;
     const dragged = drag?.task;
-    if (!status || !point || !dragged || !origin) {
+    if (!id || !point || !dragged || !origin) {
       setDropTo(origin);
       return;
     }
-    if (status === "done") {
-      setDropTo({ status, index: 0 });
+    if (id === "done") {
+      setDropTo({ columnId: "", status: "done", index: 0 });
       return;
     }
-    const body = bodies.current.get(status);
-    if (!body) return;
-    const current = dropRef.current;
-    const slotIndex = current?.status === status ? current.index : -1;
-    // The slot may still be opening (slot-in animation), so measure it instead of assuming its
-    // final height; at the origin the outlined card itself holds the place.
-    const slot = body.querySelector<HTMLElement>(".drop-slot");
-    const shift =
-      (slot ? slot.getBoundingClientRect().height : (drag?.height ?? 0)) +
-      cardGap;
+    const column = columns.find((item) => item.id === id);
+    const body = bodies.current.get(id);
+    if (!column || !body) return;
     const cards = [
       ...body.querySelectorAll<HTMLElement>(".card[data-task-id]"),
     ].filter((card) => card.dataset.taskId !== dragged.id);
     let index = 0;
     cards.forEach((card, i) => {
       const rect = card.getBoundingClientRect();
-      const offset = slotIndex >= 0 && i >= slotIndex ? shift : 0;
-      if (rect.top - offset + rect.height / 2 < point.y) index = i + 1;
+      if (rect.top + rect.height / 2 < point.y) index = i + 1;
     });
-    setDropTo({ status, index });
+    setDropTo({ columnId: id, status: column.status, index });
   }
   function track(event: DragMoveEvent) {
     const start = event.activatorEvent as PointerEvent | null;
-    if (start && "clientX" in start)
+    if (!pointer.current && start && "clientX" in start)
       pointer.current = {
         x: start.clientX + event.delta.x,
         y: start.clientY + event.delta.y,
       };
-    locate((event.over?.id as TaskStatus | undefined) ?? null);
+    locate((event.over?.id as string | undefined) ?? null);
   }
   function finish() {
+    const viewport = board.current?.getBoundingClientRect();
+    const source =
+      drag &&
+      board.current
+        ?.querySelector(`[data-task-id="${CSS.escape(drag.task.id)}"]`)
+        ?.getBoundingClientRect();
+    // dnd-kit scrolls the source into view before running a drop animation.
+    setSourceOffscreen(
+      Boolean(
+        viewport &&
+        source &&
+        (source.right <= viewport.left ||
+          source.left >= viewport.right ||
+          source.bottom <= viewport.top ||
+          source.top >= viewport.bottom),
+      ),
+    );
     setDrag(null);
     setDropTo(null);
     pointer.current = null;
@@ -275,8 +492,40 @@ export function Board({
     const task = drag?.task;
     const target = dropRef.current;
     const moved = Boolean(task && target && !atOrigin);
+    landingTarget.current = moved
+      ? (board.current
+          ?.querySelector<HTMLElement>(".drop-slot")
+          ?.getBoundingClientRect() ?? null)
+      : null;
+    if (task && target && moved) {
+      const columnId = target.status === "done" ? "done" : target.columnId;
+      const body =
+        columnId === "done"
+          ? board.current?.querySelector<HTMLElement>(
+              ".done-column .column-body",
+            )
+          : bodies.current.get(columnId);
+      if (body && columnId === "done" && concluded) {
+        const rect = body.getBoundingClientRect();
+        const style = getComputedStyle(body);
+        landingTarget.current = new DOMRect(
+          rect.left + parseFloat(style.paddingLeft),
+          rect.top + parseFloat(style.paddingTop),
+        );
+      }
+      if (body)
+        droppedCard.current = {
+          taskId: task.id,
+          columnId,
+          scrollTop: body.scrollTop,
+          index: target.index,
+          sameColumn: origin?.columnId === columnId,
+        };
+    }
+    releasedTask.current = moved ? (task ?? null) : null;
     finish();
     setLanding(moved);
+    setWaitingMove(moved);
     if (!task || !target || !moved) return;
     if (target.status === "done") {
       // Into the box of the bar; the done column takes the card in place instead.
@@ -286,8 +535,20 @@ export function Board({
       onMove(task.id, "done", null);
       return;
     }
-    const others = columns[target.status].filter((t) => t.id !== task.id);
-    onMove(task.id, target.status, others[target.index - 1]?.id ?? null);
+    const column = columns.find((item) => item.id === target.columnId);
+    const others = (column?.tasks ?? []).filter((t) => t.id !== task.id);
+    const confirmation = onMove(
+      task.id,
+      target.status,
+      others[target.index - 1]?.id ?? null,
+      column?.stageId,
+    );
+    if (confirmation) {
+      const settled = () => {
+        if (releasedTask.current?.id === task.id) setWaitingMove(false);
+      };
+      void confirmation.then(settled, settled);
+    }
   };
   const open = (task: Task) => {
     // A pointer released over the card right after a drag must not open it.
@@ -302,7 +563,7 @@ export function Board({
           sensors={sensors}
           collisionDetection={collision}
           measuring={measuring}
-          autoScroll={{ threshold: { x: 0.12, y: 0 }, acceleration: 14 }}
+          autoScroll={false}
           accessibility={{
             screenReaderInstructions: {
               draggable: t(
@@ -310,25 +571,37 @@ export function Board({
               ),
             },
           }}
-          onDragStart={({ active }) => {
+          onDragStart={({ active, activatorEvent }) => {
+            landingTarget.current = null;
+            droppedCard.current = null;
+            releasedTask.current = null;
             keyboard.cancel();
             setLanding(false);
+            setSourceOffscreen(false);
             const task =
               tasks.find((item) => item.id === active.id) ??
               concluded?.find((item) => item.id === active.id);
             if (!task) return;
+            const rect = active.rect.current.initial;
             setDrag({
               task,
-              height: active.rect.current.initial?.height ?? 64,
+              height: rect?.height ?? 64,
+              grab:
+                rect && activatorEvent && "clientX" in activatorEvent
+                  ? {
+                      x: (activatorEvent as PointerEvent).clientX - rect.left,
+                      y: (activatorEvent as PointerEvent).clientY - rect.top,
+                    }
+                  : null,
             });
+            const column = columnOf(task);
             setDropTo(
-              task.status === "done"
-                ? { status: "done", index: 0 }
+              task.status === "done" || !column
+                ? { columnId: "", status: "done", index: 0 }
                 : {
+                    columnId: column.id,
                     status: task.status,
-                    index: columns[task.status].findIndex(
-                      (t) => t.id === task.id,
-                    ),
+                    index: column.tasks.findIndex((t) => t.id === task.id),
                   },
             );
           }}
@@ -339,28 +612,46 @@ export function Board({
         >
           <div className="board-area">
             <div
-              className={`board scroll ${drag ? "dragging" : ""} ${concluded ? "with-done" : ""}`}
+              ref={board}
+              className={`board scroll ${drag ? "dragging" : ""} ${empty ? "empty" : ""}`}
+              style={
+                {
+                  "--board-column-width": boardColumnBasis(columnWidth),
+                } as CSSProperties
+              }
             >
-              {boardStatuses.map((status) => {
+              {columns.map((column, index) => {
                 const preview =
-                  keyboard.move?.status === status ? keyboard.move : null;
+                  keyboard.move?.column === column.id ? keyboard.move : null;
                 return (
                   <Column
-                    key={status}
-                    status={status}
-                    tasks={columns[status]}
+                    key={column.id}
+                    column={column}
+                    countDelay={columnCountDelay(index)}
+                    previewLimit={previewLimit}
+                    matches={matches}
                     bodyRef={(node) => {
-                      if (node) bodies.current.set(status, node);
-                      else bodies.current.delete(status);
+                      if (node) bodies.current.set(column.id, node);
+                      else bodies.current.delete(column.id);
                     }}
                     draggedId={drag?.task.id}
+                    settlingId={landing ? releasedTask.current?.id : null}
                     slot={
-                      drag && drop?.status === status && !atOrigin
-                        ? { index: drop.index, height: drag.height }
-                        : undefined
+                      drag && drop && !atOrigin && drop.columnId === column.id
+                        ? { index: drop.index, task: drag.task }
+                        : awaitingDrop?.columnId === column.id &&
+                            releasedTask.current
+                          ? {
+                              index: awaitingDrop.index,
+                              task: releasedTask.current,
+                            }
+                          : undefined
                     }
                     target={
-                      (drag && drop?.status === status && !atOrigin) ||
+                      (drag &&
+                        drop &&
+                        drop.columnId === column.id &&
+                        !atOrigin) ||
                       Boolean(preview && keyboard.changed)
                     }
                     keyboardSlot={
@@ -368,12 +659,15 @@ export function Board({
                         ? { index: preview.index, task: keyboard.task }
                         : undefined
                     }
+                    empty={empty}
                     reduceMotion={reduceMotion}
                     keyboardId={keyboard.move?.taskId}
                     landedId={landedId}
                     selectedId={selectedId}
                     menuId={menuId}
                     onMenu={drag ? undefined : onMenu}
+                    onColumnMenu={onColumnMenu}
+                    columnMenuId={columnMenuId}
                     onKeyboard={keyboard.handle}
                     onOpen={open}
                   />
@@ -382,18 +676,40 @@ export function Board({
               {concluded && (
                 <DoneColumn
                   tasks={concluded}
-                  open={doneOpen}
-                  dragging={Boolean(drag)}
-                  over={drop?.status === "done"}
+                  countDelay={columnCountDelay(columns.length)}
+                  previewLimit={previewLimit}
+                  empty={empty}
+                  over={Boolean(drag) && drop?.status === "done"}
+                  landedId={landedId}
                   selectedId={selectedId}
                   menuId={menuId}
                   onMenu={drag ? undefined : onMenu}
-                  onToggle={() => onDoneOpen?.(!doneOpen)}
                   onOpen={open}
                   onArchive={onArchive}
                 />
               )}
             </div>
+            {empty && (
+              <div className="board-empty">
+                <h2>{t("No tasks in this project")}</h2>
+                <p>
+                  {t(
+                    "Create the first task and choose who holds it. The columns follow the project's flow.",
+                  )}
+                </p>
+                <button
+                  type="button"
+                  className="button primary"
+                  aria-keyshortcuts={ariaKeys(shortcuts.newTask)}
+                  onClick={onNewTask}
+                >
+                  <span className="button-label">{t("New task")}</span>
+                  <kbd aria-hidden="true">
+                    {shortcutLabel(shortcuts.newTask)}
+                  </kbd>
+                </button>
+              </div>
+            )}
             {!concluded && (
               <ConcludeZone
                 zoneRef={zone}
@@ -408,16 +724,26 @@ export function Board({
             {keyboard.announcement}
           </span>
           <DragOverlay
-            // Over another column, the card takes on its colour.
-            style={laneOf(drag && !atOrigin ? drop?.status : undefined)}
-            // After a move the card is already drawn in its new place; animating back would send it
-            // to its old place first.
+            style={{ pointerEvents: "none" }}
             dropAnimation={
-              reduceMotion || !atOrigin || landing ? null : returnAnimation
+              reduceMotion || sourceOffscreen
+                ? null
+                : landing
+                  ? landingTarget.current
+                    ? moveAnimation
+                    : null
+                  : returnAnimation
             }
           >
             {drag && (
-              <div className="card drag-overlay">
+              <div
+                className="card drag-overlay"
+                ref={tilt}
+                style={laneOf(drop?.status ?? drag.task.status)}
+                data-drop-target={
+                  drop && drop.columnId !== origin?.columnId ? "" : undefined
+                }
+              >
                 <TaskCardContent task={drag.task} />
               </div>
             )}
@@ -440,43 +766,105 @@ export function Board({
 }
 
 function Column({
-  status,
-  tasks,
+  column,
+  countDelay,
+  previewLimit,
+  matches,
   bodyRef,
   draggedId,
+  settlingId,
   slot,
   target,
   keyboardSlot,
+  empty,
   reduceMotion,
   keyboardId,
   landedId,
   selectedId,
   menuId,
   onMenu,
+  onColumnMenu,
+  columnMenuId,
   onKeyboard,
   onOpen,
 }: {
-  status: TaskStatus;
-  tasks: Task[];
+  column: Lane;
+  countDelay: number;
+  previewLimit?: number;
+  matches?: (task: Task) => boolean;
   bodyRef: (node: HTMLDivElement | null) => void;
   draggedId?: string;
+  settlingId?: string | null;
   /** Pointer drag away from the card's original place. */
-  slot?: { index: number; height: number };
+  slot?: { index: number; task: Task };
   target: boolean;
   /** Keyboard move: a preview of the card where Space would drop it. */
   keyboardSlot?: { index: number; task: Task };
+  /** No task in the project yet: faint blocks stand for the cards to come. */
+  empty: boolean;
   reduceMotion: boolean;
   keyboardId?: string;
   landedId?: string | null;
   selectedId?: string | null;
   menuId?: string | null;
   onMenu?: (request: MenuRequest) => void;
+  onColumnMenu?: (stage: FlowStage, trigger: HTMLElement) => void;
+  columnMenuId?: string | null;
   onKeyboard: (task: Task, event: KeyboardEvent<HTMLDivElement>) => boolean;
   onOpen: (task: Task) => void;
 }) {
-  const { setNodeRef } = useDroppable({ id: status });
-  const body = useRef<HTMLDivElement | null>(null);
+  const { setNodeRef } = useDroppable({ id: column.id });
+  const [limit, setLimit] = useState(columnPageSize);
+  const showMore = () => setLimit((value) => value + columnPageSize);
   const slotRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => attachScrollFade(listRef.current), []);
+  const positions = useRef(new Map<string, number>());
+  const shifts = useRef(new Map<HTMLElement, Animation>());
+  useLayoutEffect(() => {
+    if (previewLimit !== undefined) return;
+    const next = new Map<string, number>();
+    listRef.current
+      ?.querySelectorAll<HTMLElement>(".card[data-task-id]")
+      .forEach((node) => {
+        if (node.classList.contains("drag-hidden")) return;
+        const id = node.dataset.taskId!;
+        if (id === draggedId || id === settlingId) return;
+        const top = node.offsetTop;
+        next.set(id, top);
+        const previous = positions.current.get(id);
+        if (previous === undefined || previous === top) return;
+        const running = shifts.current.get(node);
+        const currentShift = running
+          ? new DOMMatrix(getComputedStyle(node).transform).m42
+          : 0;
+        running?.cancel();
+        if (!reduceMotion) {
+          const animation = node.animate(
+            [
+              { transform: `translateY(${previous - top + currentShift}px)` },
+              { transform: "translateY(0)" },
+            ],
+            { duration: 220, easing: "cubic-bezier(.2,.8,.2,1)" },
+          );
+          shifts.current.set(node, animation);
+          void animation.finished.then(
+            () => {
+              if (shifts.current.get(node) === animation)
+                shifts.current.delete(node);
+            },
+            () => {},
+          );
+        }
+      });
+    positions.current = next;
+  });
+  useEffect(
+    () => () => {
+      shifts.current.forEach((animation) => animation.cancel());
+    },
+    [],
+  );
   useEffect(() => {
     if (keyboardSlot)
       slotRef.current?.scrollIntoView({
@@ -495,6 +883,7 @@ function Column({
       task={task}
       order={order}
       hidden={state === "hidden"}
+      dimmed={matches ? !matches(task) : false}
       landed={landedId === task.id}
       selected={selectedId === task.id}
       menuOpen={menuId === task.id}
@@ -504,6 +893,19 @@ function Column({
       onOpen={() => onOpen(task)}
     />
   );
+  const { tasks, stage, status } = column;
+  const needed = Math.max(
+    slot ? slot.index + 2 : 0,
+    keyboardSlot ? keyboardSlot.index + 2 : 0,
+    tasks.findIndex((task) => task.id === (landedId ?? selectedId)) + 1,
+  );
+  const shown = matches ? tasks.filter(matches).length : tasks.length;
+  const shownTasks = tasks.slice(
+    0,
+    previewLimit ??
+      (shown === tasks.length ? Math.max(needed, limit) : tasks.length),
+  );
+  const more = previewLimit === undefined && shownTasks.length < tasks.length;
   const dragged = draggedId
     ? tasks.find((task) => task.id === draggedId)
     : undefined;
@@ -515,18 +917,22 @@ function Column({
     nodes = [
       <div
         key="slot"
-        className="drop-slot"
-        style={{ height: slot.height, order: slot.index }}
+        className="card drop-slot pointer-slot"
+        style={{ order: slot.index }}
         aria-hidden="true"
-      />,
-      ...tasks
+      >
+        <TaskCardContent task={{ ...slot.task, status }} />
+      </div>,
+      ...shownTasks
         .filter((task) => task !== dragged)
         .map((task, i) => card(task, null, i < slot.index ? i : i + 1)),
     ];
     if (dragged) nodes.push(card(dragged, "hidden"));
   } else {
     // At its original place the dragged card doubles as the slot.
-    nodes = tasks.map((task) => card(task, task === dragged ? "origin" : null));
+    nodes = shownTasks.map((task) =>
+      card(task, task === dragged ? "origin" : null),
+    );
     if (keyboardSlot) {
       // The preview index counts the other cards; the moved card keeps its place as an outline.
       const others = tasks.filter((task) => task.id !== keyboardSlot.task.id);
@@ -551,28 +957,77 @@ function Column({
       ref={setNodeRef}
       className={`column ${target ? "drop-target" : ""}`}
       style={laneOf(status)}
-      aria-label={statusTitle[status]}
+      aria-label={column.name}
+      data-status={status}
     >
       <header className="column-head">
         <StatusIcon status={status} />
-        <h2 className="name">{statusTitle[status]}</h2>
-        <span className="count" aria-label={t("{0} tasks", [tasks.length])}>
-          {tasks.length}
+        <h2 className="name">{column.name}</h2>
+        <span
+          className="count"
+          aria-label={taskCountLabel(tasks.length)}
+          data-filtered={shown !== tasks.length ? "" : undefined}
+        >
+          <RollingCount
+            value={shown}
+            animateOnMount={previewLimit === undefined}
+            mountDelay={countDelay}
+          />
+          {shown !== tasks.length && (
+            <>
+              {" "}
+              {t("of")} <RollingCount value={tasks.length} />
+            </>
+          )}
         </span>
+        {stage && onColumnMenu && (
+          <button
+            type="button"
+            className="column-more icon-button small"
+            disabled={Boolean(draggedId)}
+            aria-label={t("Options for {0}", [column.name])}
+            aria-haspopup="menu"
+            aria-expanded={columnMenuId === stage.id}
+            onClick={(event) => onColumnMenu(stage, event.currentTarget)}
+          >
+            <Icon name="more" size={14} />
+          </button>
+        )}
       </header>
       <div
         ref={(node) => {
-          body.current = node;
+          listRef.current = node;
           bodyRef(node);
         }}
         className="column-body scroll"
+        onScroll={
+          more
+            ? (event) => {
+                const { scrollHeight, scrollTop, clientHeight } =
+                  event.currentTarget;
+                if (scrollHeight - scrollTop - clientHeight < 240) showMore();
+              }
+            : undefined
+        }
       >
         {nodes}
-        {tasks.length === 0 && !slot && !keyboardSlot && (
-          <div className="column-empty">{t("No tasks")}</div>
+        {more && !slot && (
+          <button className="button small" type="button" onClick={showMore}>
+            {t("Show more")}
+          </button>
         )}
+        {empty && <EmptyColumnCards />}
       </div>
     </section>
+  );
+}
+
+function EmptyColumnCards() {
+  return (
+    <>
+      <i className="card-ghost" aria-hidden="true" />
+      <i className="card-ghost" aria-hidden="true" />
+    </>
   );
 }
 
@@ -580,105 +1035,76 @@ function Column({
 export const doneShown = 30;
 
 /**
- * The concluded tasks at the board's end: a narrow strip with their count, or opened, a column of
- * quiet cards that open the task where it is. A card dropped on either is concluded, in place of
- * the bar that rises below. The Archive keeps them all.
+ * The concluded tasks in the board's last column: quiet cards that open the task where it is. A
+ * card dropped on it is concluded, in place of the bar that rises below. The Archive keeps them all.
  */
 function DoneColumn({
   tasks,
-  open,
-  dragging,
+  countDelay,
+  previewLimit,
+  empty,
   over,
+  landedId,
   selectedId,
   menuId,
   onMenu,
-  onToggle,
   onOpen,
   onArchive,
 }: {
   tasks: Task[];
-  open: boolean;
-  dragging: boolean;
+  countDelay: number;
+  previewLimit?: number;
+  empty: boolean;
   over: boolean;
+  landedId?: string | null;
   selectedId?: string | null;
   menuId?: string | null;
   onMenu?: (request: MenuRequest) => void;
-  onToggle: () => void;
   onOpen: (task: Task) => void;
   onArchive?: () => void;
 }) {
-  const title = t("Done tasks");
+  const title = t("Delivered|tasks");
   const { setNodeRef } = useDroppable({ id: "done" });
-  // The column stays mounted while it narrows back to the strip (the lane's width transition in
-  // board.css), then gives way to it.
-  const reduceMotion = useReducedMotion();
-  const [shown, setShown] = useState(open);
-  useEffect(() => {
-    if (open) return setShown(true);
-    const timer = window.setTimeout(
-      () => setShown(false),
-      reduceMotion ? 0 : 260,
-    );
-    return () => window.clearTimeout(timer);
-  }, [open, reduceMotion]);
-  const lane = `done-lane ${open ? "open" : ""} ${dragging ? "dropping" : ""} ${over ? "drop-target" : ""}`;
-  if (!shown)
-    return (
-      <div ref={setNodeRef} className={lane}>
-        <button
-          type="button"
-          className="done-strip"
-          aria-expanded={false}
-          aria-label={`${title}, ${tasks.length}`}
-          data-tooltip={t("Show done tasks")}
-          onClick={onToggle}
-        >
-          <StatusIcon status="done" />
-          <span className="count">{tasks.length}</span>
-          <span className="done-strip-name">{title}</span>
-        </button>
-      </div>
-    );
   return (
-    <div ref={setNodeRef} className={lane}>
-      <section className="column done-column" aria-label={title}>
-        <header className="column-head">
-          <StatusIcon status="done" />
-          <h2 className="name">{title}</h2>
-          <span className="count">{tasks.length}</span>
-          <button
-            type="button"
-            className="icon-button small done-close"
-            aria-expanded
-            aria-label={t("Hide done tasks")}
-            data-tooltip={t("Hide done tasks")}
-            onClick={onToggle}
-          >
-            <Icon name="collapse" size={13} />
-          </button>
-        </header>
-        <div className="column-body scroll">
-          {tasks.slice(0, doneShown).map((task) => (
-            <TaskCard
-              key={task.id}
-              task={task}
-              selected={selectedId === task.id}
-              menuOpen={menuId === task.id}
-              onMenu={onMenu}
-              onOpen={() => onOpen(task)}
-            />
-          ))}
-          {tasks.length === 0 && (
-            <div className="column-empty">{t("No tasks")}</div>
-          )}
-          {tasks.length > doneShown && onArchive && (
-            <button type="button" className="done-more" onClick={onArchive}>
+    <section
+      ref={setNodeRef}
+      className={`column done-column ${over ? "drop-target" : ""}`}
+      style={laneOf("done")}
+      aria-label={title}
+    >
+      <header className="column-head">
+        <StatusIcon status="done" />
+        <h2 className="name">{title}</h2>
+        <span className="count" aria-label={taskCountLabel(tasks.length)}>
+          <RollingCount
+            value={tasks.length}
+            animateOnMount={previewLimit === undefined}
+            mountDelay={countDelay}
+          />
+        </span>
+      </header>
+      <div ref={attachScrollFade} className="column-body scroll">
+        {empty && <EmptyColumnCards />}
+        {tasks.slice(0, previewLimit ?? doneShown).map((task) => (
+          <TaskCard
+            key={task.id}
+            task={task}
+            landed={landedId === task.id}
+            selected={selectedId === task.id}
+            menuOpen={menuId === task.id}
+            onMenu={onMenu}
+            onOpen={() => onOpen(task)}
+          />
+        ))}
+        {tasks.length > doneShown && onArchive && (
+          <button type="button" className="done-more" onClick={onArchive}>
+            <span className="button-label">
               {t("See all {0} in the Archive", [tasks.length])}
-            </button>
-          )}
-        </div>
-      </section>
-    </div>
+            </span>
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
 

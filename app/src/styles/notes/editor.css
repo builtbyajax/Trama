@@ -44,6 +44,7 @@
 .note-tools .note-done {
   color: var(--on-accent);
   gap: 6px;
+  height: var(--h-md);
 }
 .note-tools .note-done:hover {
   background: var(--accent-hover);
@@ -183,12 +184,6 @@
   .tree-toggle {
     display: inline-grid;
   }
-  .note-bar {
-    padding-left: 8px;
-  }
-  .note-crumb {
-    display: none;
-  }
   .note-page {
     padding: 24px 22px 80px;
   }
@@ -203,12 +198,27 @@
 .notes-setup p {
   line-height: 1.5;
 }
-.notes-setup-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 8px;
-}
 .notes-setup .input-row {
   width: 100%;
+}
+
+.note-tools .segmented.note-view {
+  border-radius: 999px;
+  box-shadow: none;
+  padding: 3px;
+  height: var(--h-md);
+}
+.note-tools .note-view button {
+  width: 28px;
+  padding: 0;
+  border-radius: 999px;
+}
+.note-tools .note-view button[aria-checked="true"] {
+  box-shadow: none;
+}
+
+.note-tools > .note-follow:not(.button) {
+  border-radius: 999px;
+  padding: 0 10px;
+  gap: 6px;
 }

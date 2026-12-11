@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import { changeLetter, changeTitle, pairLines } from "../../lib/diff";
 import type { FileDiff } from "../../lib/types";
 import { DiffBlocks } from "../git/parts";
-import { Icon } from "../Icon";
+import { CopyIcon, Icon } from "../Icon";
 import { DiffHunks } from "./DiffHunks";
 import { t } from "../../lib/i18n";
 import { Segmented } from "../Segmented";
@@ -25,7 +25,7 @@ function estimate(file: FileDiff, layout: "side" | "inline") {
     rows +=
       1 +
       (layout === "side" ? pairLines(hunk.lines).length : hunk.lines.length);
-  return rows * ROW + 8;
+  return rows * ROW;
 }
 
 /**
@@ -34,6 +34,7 @@ function estimate(file: FileDiff, layout: "side" | "inline") {
  * opens at once.
  */
 export function DiffFile({
+  projectId,
   file,
   index,
   layout,
@@ -42,8 +43,10 @@ export function DiffFile({
   root,
   onToggle,
   onLayout,
+  copied,
   onCopy,
 }: {
+  projectId: string;
   file: FileDiff;
   index: number;
   layout: "side" | "inline";
@@ -52,10 +55,13 @@ export function DiffFile({
   root: RefObject<HTMLElement | null>;
   onToggle: () => void;
   onLayout: (layout: "side" | "inline") => void;
+  copied: boolean;
   onCopy: () => void;
 }) {
   const ref = useRef<HTMLElement>(null);
   const [near, setNear] = useState(eager);
+  const [retainBody, setRetainBody] = useState(!collapsed);
+  if (!collapsed && !retainBody) setRetainBody(true);
   useEffect(() => {
     if (near || !ref.current) return;
     const observer = new IntersectionObserver(
@@ -89,11 +95,11 @@ export function DiffFile({
         </button>
         <code
           className={`diff-letter ${file.change}`}
-          title={changeTitle(file.change)}
+          data-tooltip={changeTitle(file.change)}
         >
           {changeLetter(file.change)}
         </code>
-        <code className="diff-path" title={file.path}>
+        <code className="diff-path" data-tooltip={file.path}>
           {/* Right-to-left truncation keeps the file name visible. */}
           {"\u200e"}
           {file.oldPath && <span>{`${file.oldPath} → `}</span>}
@@ -129,29 +135,41 @@ export function DiffFile({
           data-tooltip-align="end"
           onClick={onCopy}
         >
-          <Icon name="copy" size={13} />
+          <CopyIcon copied={copied} size={13} />
         </button>
       </header>
-      {!collapsed && (
-        <div
-          className={`diff-file-body ${layout}`}
-          style={near ? undefined : { height: estimate(file, layout) }}
-        >
-          {!near ? null : file.isBinary ? (
-            <p className="diff-placeholder">
-              {t("Binary file, or too large to preview.")}
-            </p>
-          ) : file.hunks.length === 0 ? (
-            <p className="diff-placeholder">
-              {file.change === "renamed"
-                ? t("File renamed with no content changes.")
-                : t("No text changes in this file.")}
-            </p>
-          ) : (
-            <DiffHunks file={file} layout={layout} />
-          )}
-        </div>
-      )}
+      <div
+        className="diff-file-content"
+        inert={collapsed}
+        onTransitionEnd={(event) => {
+          if (
+            collapsed &&
+            event.target === event.currentTarget &&
+            event.propertyName === "opacity"
+          )
+            setRetainBody(false);
+        }}
+      >
+        {retainBody && (
+          <div className={`diff-file-body ${layout}`}>
+            {!near ? (
+              <div style={{ height: estimate(file, layout) }} />
+            ) : file.isBinary ? (
+              <p className="diff-placeholder">
+                {t("Binary file, or too large to preview.")}
+              </p>
+            ) : file.hunks.length === 0 ? (
+              <p className="diff-placeholder">
+                {file.change === "renamed"
+                  ? t("File renamed with no content changes.")
+                  : t("No text changes in this file.")}
+              </p>
+            ) : (
+              <DiffHunks projectId={projectId} file={file} layout={layout} />
+            )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

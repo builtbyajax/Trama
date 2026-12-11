@@ -1,3 +1,5 @@
+import { LoadingMark, SkeletonRows } from "./Loading";
+import { useOverlayExit } from "../hooks/useOverlayExit";
 import {
   useCallback,
   useEffect,
@@ -34,6 +36,7 @@ export function BranchMenu({
   const listId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(popup);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -117,16 +120,20 @@ export function BranchMenu({
       >
         <Icon name="branch" size={12} />
         {value ? (
-          <code className="truncate">{value}</code>
+          <code className="truncate button-label">{value}</code>
         ) : (
-          <span className="prop-chip-key">{t("No branch")}</span>
+          <span className="prop-chip-key button-label">{t("No branch")}</span>
         )}
         <Icon name="chevronDown" size={12} />
       </button>
       {open &&
         container &&
         createPortal(
-          <div ref={popup} className="popover-list category-menu" style={style}>
+          <div
+            ref={overlayRef}
+            className="popover-list category-menu"
+            style={style}
+          >
             <input
               autoFocus
               role="combobox"
@@ -150,7 +157,7 @@ export function BranchMenu({
               id={listId}
               role="listbox"
               aria-label={t("Local branches")}
-              className="scroll"
+              className="popover-rows scroll"
               onMouseDown={(event) => event.preventDefault()}
             >
               {options.map((option, index) => (
@@ -177,7 +184,10 @@ export function BranchMenu({
               {error ? (
                 <p className="popover-empty">{error}</p>
               ) : !known ? (
-                <p className="popover-empty">{t("Reading branches…")}</p>
+                <>
+                  <LoadingMark label={t("Reading branches…")} />
+                  <SkeletonRows />
+                </>
               ) : (
                 key &&
                 options.length === 0 && (

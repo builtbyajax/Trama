@@ -1,6 +1,7 @@
 import { useEffect, useState, type MouseEvent } from "react";
 import { errorMessage, revealLabel, revealPath } from "../../lib/api";
 import { noteName } from "../../lib/markdown";
+import { shortcutLabel } from "../../lib/shortcuts";
 import type { MenuItem } from "../Sidebar";
 import { t } from "../../lib/i18n";
 
@@ -15,6 +16,7 @@ export function useNoteMenus({
   closeTab,
   startCreating,
   startRenaming,
+  startMoving,
   confirmRemove,
   notify,
 }: {
@@ -29,9 +31,10 @@ export function useNoteMenus({
     text?: string | null,
     newTab?: boolean,
   ) => Promise<void>;
-  closeTab: (target: string) => Promise<void>;
+  closeTab: (target: string) => void;
   startCreating: (kind: "note" | "folder", folder?: string) => void;
   startRenaming: (target: string) => void;
+  startMoving: (target: string) => void;
   confirmRemove: (target: string, folder: boolean) => void;
   notify: (text: string, error?: boolean) => void;
 }) {
@@ -67,7 +70,7 @@ export function useNoteMenus({
         {
           label: t("Open in new tab"),
           icon: "external",
-          hint: "⌘ clique",
+          hint: t("{0}+click", [shortcutLabel(["mod"])]),
           onSelect: () => void open(note, null, null, true),
         },
         {
@@ -88,6 +91,11 @@ export function useNoteMenus({
           label: t("Rename"),
           icon: "rename",
           onSelect: () => startRenaming(note),
+        },
+        {
+          label: t("Move to…"),
+          icon: "folder",
+          onSelect: () => startMoving(note),
         },
         {
           label: revealLabel(),

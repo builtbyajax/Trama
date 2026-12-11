@@ -1,6 +1,12 @@
 //! The categories each project offers for its tasks.
 use super::*;
 
+pub(super) fn is_default_category(name: &str) -> bool {
+    DEFAULT_CATEGORIES
+        .iter()
+        .any(|category| category.eq_ignore_ascii_case(name.trim()))
+}
+
 impl Store {
     pub(super) fn remember_category(&self, project_id: &str, name: &str) -> Result<()> {
         let name = name.trim();
@@ -12,21 +18,10 @@ impl Store {
         }
         Ok(())
     }
-    /// The category a task gets when none is given: "Feature", or "Funcionalidade" in projects
-    /// created while the default categories were in Portuguese.
+    /// New tasks default to Bug, regardless of the project's other categories.
     pub fn default_category(&self, project_id: &str) -> Result<String> {
-        let names: Vec<String> = self
-            .categories()?
-            .into_iter()
-            .filter(|c| c.project_id == project_id)
-            .map(|c| c.name)
-            .collect();
-        let has = |name: &str| names.iter().any(|n| n.eq_ignore_ascii_case(name));
-        Ok(if !has("Feature") && has("Funcionalidade") {
-            "Funcionalidade".into()
-        } else {
-            DEFAULT_CATEGORIES[0].into()
-        })
+        self.project(project_id)?;
+        Ok("Bug".into())
     }
     /// Known categories of every project with how many tasks use each one.
     pub fn categories(&self) -> Result<Vec<Category>> {
@@ -83,50 +78,84 @@ impl Store {
         replacement: Option<&str>,
         actor: &str,
     ) -> Result<CategoryDeletion> {
+        self.delete_categories_as(project_id, &[name], replacement, actor)
+    }
+
+    pub fn delete_categories(
+        &self,
+        project_id: &str,
+        names: &[&str],
+        replacement: Option<&str>,
+    ) -> Result<CategoryDeletion> {
+        self.delete_categories_as(project_id, names, replacement, "user")
+    }
+
+    fn delete_categories_as(
+        &self,
+        project_id: &str,
+        names: &[&str],
+        replacement: Option<&str>,
+        actor: &str,
+    ) -> Result<CategoryDeletion> {
         validate_actor(actor)?;
-        let project = self.project(project_id)?;
-        let tx = sql(Transaction::new_unchecked(
-            &self.db,
-            TransactionBehavior::Immediate,
-        ))?;
-        let removed = sql(tx.execute(
+        if names.iter().any(|name| is_default_category(name)) {
+            return Err("Default categories cannot be deleted.".into());
+        }
+        let replacement = replacement.map(str::trim).filter(|replacement| {
+            !replacement.is_empty()
+                && !names
+                    .iter()
+                    .any(|name| replacement.eq_ignore_ascii_case(name.trim()))
+        });
+        self.write(|| {
+            let project = self.project(project_id)?;
+            let mut moved = 0;
+            for name in names {
+                moved +=
+                    self.delete_category_in_transaction(&project.id, name, replacement, actor)?;
+            }
+            Ok(CategoryDeletion { moved })
+        })
+    }
+
+    fn delete_category_in_transaction(
+        &self,
+        project_id: &str,
+        name: &str,
+        replacement: Option<&str>,
+        actor: &str,
+    ) -> Result<i64> {
+        let removed = sql(self.db.execute(
             "DELETE FROM task_categories WHERE project_id=? AND name=?",
-            params![project.id, name],
+            params![project_id, name],
         ))?;
-        let used: i64 = sql(tx.query_row(
+        let used: i64 = sql(self.db.query_row(
             "SELECT COUNT(*) FROM tasks WHERE project_id=? AND category=? COLLATE NOCASE",
-            params![project.id, name],
+            params![project_id, name],
             |r| r.get(0),
         ))?;
         if removed == 0 && used == 0 {
             return Err("The category doesn't exist in this project.".into());
         }
         if used > 0 {
-            let replacement = replacement
-                .map(str::trim)
-                .filter(|r| !r.is_empty() && !r.eq_ignore_ascii_case(name.trim()))
-                .ok_or("Choose which category the tasks will move to.")?;
-            sql(tx.execute(
-                "INSERT OR IGNORE INTO task_categories(project_id,name) VALUES(?,?)",
-                params![project.id, replacement],
-            ))?;
+            let replacement = replacement.ok_or("Choose which category the tasks will move to.")?;
             if replacement.chars().count() > 80 {
                 return Err("The category name can be up to 80 characters.".into());
             }
+            self.remember_category(project_id, replacement)?;
             let at = now();
             for task in self
-                .tasks(Some(&project.id))?
+                .tasks(Some(project_id))?
                 .iter()
                 .filter(|t| t.category.eq_ignore_ascii_case(name))
             {
                 self.record(&task.id, actor, "category", Some(replacement), at)?;
             }
-            sql(tx.execute(
+            sql(self.db.execute(
                 "UPDATE tasks SET category=?,updated_at=? WHERE project_id=? AND category=? COLLATE NOCASE",
-                params![replacement, at, project.id, name],
+                params![replacement, at, project_id, name],
             ))?;
         }
-        sql(tx.commit())?;
-        Ok(CategoryDeletion { moved: used })
+        Ok(used)
     }
 }

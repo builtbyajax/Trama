@@ -1,6 +1,7 @@
+import { useOverlayExit } from "../hooks/useOverlayExit";
+import { attachScrollFade } from "../hooks/scrollFade";
 import {
   Fragment,
-  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -8,11 +9,12 @@ import {
   type KeyboardEvent,
   type CSSProperties,
   type MouseEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactNode,
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
-import type { Project } from "../lib/types";
+import { taskCountLabel, type Project } from "../lib/types";
 import {
   ariaKeys,
   projectShortcut,
@@ -21,6 +23,7 @@ import {
 } from "../lib/shortcuts";
 import { Icon, type IconName } from "./Icon";
 import { KeyHint } from "./KeyHint";
+import { PopoverSearch } from "./PopoverSearch";
 import { AgentBot } from "./AgentBot";
 import {
   agentColor,
@@ -30,7 +33,10 @@ import {
 } from "../lib/agents";
 import { ProjectMark } from "./ProjectMark";
 import { locale, t } from "../lib/i18n";
-import { SidebarLeaving } from "./SidebarSlot";
+import {
+  SIDEBAR_MAX_WIDTH,
+  SIDEBAR_MIN_WIDTH,
+} from "../hooks/useSidebarLayout";
 import type { PreferencesSection } from "./Preferences";
 
 export type Destination =
@@ -41,10 +47,28 @@ export type Destination =
   | { kind: "preferences"; section?: PreferencesSection }
   | { kind: "project"; id: string };
 
+export const sidebarWorkItems = [
+  {
+    kind: "overview",
+    icon: "overview",
+    label: "Overview",
+    keys: shortcuts.overview,
+  },
+  {
+    kind: "archive",
+    icon: "archive",
+    label: "Archive",
+    keys: shortcuts.archive,
+  },
+  { kind: "notes", icon: "vault", label: "Vaults", keys: shortcuts.notes },
+  { kind: "agents", icon: "bot", label: "Agents", keys: undefined },
+] as const;
+
 interface SidebarProps {
   projects: Project[];
   /** Open tasks (not done) per project id. */
-  openCounts: Record<string, number>;
+  reviewCounts: Record<string, number>;
+  agentCounts: Record<string, number>;
   workingCount: number;
   updateAvailable?: boolean;
   destination: Destination;
@@ -53,16 +77,28 @@ interface SidebarProps {
   onEditProject: (project: Project) => void;
   onDeleteProject: (project: Project) => void;
   onMoveProject: (project: Project) => void;
-  /** Under the open project's row: its goals, as a list or, in the rail, a menu. */
-  projectExtra?: ReactNode;
   /** The workspace switcher, above everything else. */
   workspace?: ReactNode;
   onShortcuts: () => void;
-  /** Icons only, with names in tooltips: the Notes tab keeps it beside its own notes list. */
+  /** Icons only, with names in tooltips. The sidebar starts here and can expand. */
   rail?: boolean;
+  collapsed?: boolean;
+  preview?: boolean;
+  globalNavigation?: boolean;
+  /** The expanded width, dragged from the sidebar's edge and remembered by the app. */
+  width?: number;
+  onWidth?: (width: number) => void;
   /** The pointer resting on the open project's mark in the rail: shows its hidden notes list. */
   onPeek?: () => void;
   onPeekLeave?: () => void;
+  /** On a project's Notes, the sidebar holds its notes list instead of the navigation. */
+  historyHost?: (element: HTMLDivElement | null) => void;
+  notes?: {
+    project: Project;
+    /** Where the notes list is drawn. */
+    host: (element: HTMLDivElement | null) => void;
+    onBack: () => void;
+  };
 }
 
 // Project swatches stay clear of blue (you) and purple (the agent).
@@ -73,18 +109,24 @@ export const projectHues = [
   "#6CC8D6",
   "#E79AC2",
   "#C8C27A",
+  "#B69ADF",
+  "#86B3EC",
+  "#7DCBB5",
+  "#94CC9E",
+  "#D0B395",
+  "#ADADB9",
 ];
 export const projectColor = (project?: Project) =>
   projectHues[(project?.color ?? 0) % projectHues.length];
 
 /**
- * Navigation on the window background, beside the content island. Hiding it (⌘B) removes it
- * entirely. On a project's Notes tab it narrows to a rail of icons that stays put, so the notes
- * list is the one panel that hides.
+ * Navigation on the window background, beside the content island. It starts as a fixed rail of
+ * icons and expands on demand; its right edge can be dragged between the minimum and maximum.
  */
 export function Sidebar({
   projects,
-  openCounts,
+  reviewCounts,
+  agentCounts,
   workingCount,
   updateAvailable = false,
   destination,
@@ -93,19 +135,73 @@ export function Sidebar({
   onEditProject,
   onDeleteProject,
   onMoveProject,
-  projectExtra,
   workspace,
   onShortcuts,
   rail = false,
+  collapsed = false,
+  preview = false,
+  globalNavigation = false,
+  width = 232,
+  onWidth,
   onPeek,
   onPeekLeave,
+  notes,
+  historyHost,
 }: SidebarProps) {
+  const [ownWidth, setOwnWidth] = useState(width);
+  const widthRef = useRef(ownWidth);
+  useEffect(() => {
+    setOwnWidth(width);
+    widthRef.current = width;
+  }, [width]);
+  const resize = (next: number) => {
+    const clamp = Math.min(
+      SIDEBAR_MAX_WIDTH,
+      Math.max(SIDEBAR_MIN_WIDTH, Math.round(next)),
+    );
+    setOwnWidth(clamp);
+    widthRef.current = clamp;
+  };
+  const startResize = (event: ReactPointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = ownWidth;
+    document.body.classList.add("resizing-sidebar");
+    const move = (pointer: PointerEvent) =>
+      resize(startWidth + pointer.clientX - startX);
+    const end = () => {
+      window.removeEventListener("pointermove", move);
+      document.body.classList.remove("resizing-sidebar");
+      onWidth?.(widthRef.current);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end, { once: true });
+  };
+  const resizeWithKeys = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? 24 : 8;
+    let next = widthRef.current;
+    if (event.key === "ArrowLeft") next -= step;
+    else if (event.key === "ArrowRight") next += step;
+    else if (event.key === "Home") next = SIDEBAR_MIN_WIDTH;
+    else if (event.key === "End") next = SIDEBAR_MAX_WIDTH;
+    else return;
+    event.preventDefault();
+    resize(next);
+    onWidth?.(widthRef.current);
+  };
   const [menu, setMenu] = useState<{
     project: Project;
     x: number;
     y: number;
     trigger: HTMLElement;
   } | null>(null);
+  const local = !rail && Boolean(historyHost || notes);
+  const navigation = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (local && globalNavigation)
+      navigation.current?.querySelector<HTMLElement>(".nav-item")?.focus();
+    if (local && !globalNavigation) setMenu(null);
+  }, [local, globalNavigation]);
   const connected = [...useAgentProfiles().values()].filter(
     (p) => p.presence !== "offline",
   );
@@ -125,301 +221,396 @@ export function Sidebar({
       : t("The agent is on {0} tasks", [workingCount]);
   return (
     <nav
-      className={`sidebar ${rail ? "rail" : ""}`}
+      className={`sidebar ${rail ? "rail" : ""} ${collapsed ? "is-collapsed" : ""} ${preview ? "is-preview" : ""}`}
       aria-label={t("Navigation")}
+      data-local={local || undefined}
+      inert={collapsed && !preview}
+      style={
+        rail
+          ? undefined
+          : ({ "--sidebar-size": `${ownWidth}px` } as CSSProperties)
+      }
     >
-      {workspace}
-      <div className="sidebar-group">
-        <NavItem
-          rail={rail}
-          icon="overview"
-          label={t("Overview")}
-          keys={shortcuts.overview}
-          selected={destination.kind === "overview"}
-          onClick={() => onNavigate({ kind: "overview" })}
+      {!rail && !collapsed && (
+        <div
+          className="sidebar-resizer"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={t("Resize sidebar")}
+          aria-valuemin={SIDEBAR_MIN_WIDTH}
+          aria-valuemax={SIDEBAR_MAX_WIDTH}
+          aria-valuenow={Math.round(ownWidth)}
+          tabIndex={0}
+          data-tooltip={t("Drag to resize")}
+          onPointerDown={startResize}
+          onKeyDown={resizeWithKeys}
         />
-        <NavItem
-          rail={rail}
-          icon="archive"
-          label={t("Archive")}
-          target="archive"
-          keys={shortcuts.archive}
-          selected={destination.kind === "archive"}
-          onClick={() => onNavigate({ kind: "archive" })}
+      )}
+      {historyHost && !rail ? (
+        <div
+          className="sidebar-history"
+          ref={historyHost}
+          inert={globalNavigation}
         />
-        <NavItem
-          rail={rail}
-          icon="vault"
-          label={t("Vaults")}
-          keys={shortcuts.notes}
-          selected={destination.kind === "notes"}
-          onClick={() => onNavigate({ kind: "notes" })}
+      ) : notes && !rail ? (
+        <div
+          className="sidebar-notes"
+          ref={notes.host}
+          inert={globalNavigation}
         />
-        <NavItem
-          rail={rail}
-          icon="bot"
-          label={t("Agents")}
-          count={connected.length || undefined}
-          selected={destination.kind === "agents"}
-          onClick={() => onNavigate({ kind: "agents" })}
-        />
-      </div>
+      ) : null}
+      <div
+        ref={navigation}
+        className="sidebar-navigation"
+        data-open={local && globalNavigation ? "" : undefined}
+        inert={local && !globalNavigation}
+      >
+        {workspace}
+        {!rail && (
+          <div className="sidebar-section">
+            <span>{t("Work")}</span>
+          </div>
+        )}
+        <div className="sidebar-group">
+          {sidebarWorkItems.map(({ kind, icon, label, keys }) => (
+            <NavItem
+              key={kind}
+              rail={rail}
+              icon={icon}
+              label={t(label)}
+              target={kind === "archive" ? kind : undefined}
+              keys={keys}
+              count={
+                kind === "agents" ? connected.length || undefined : undefined
+              }
+              selected={destination.kind === kind}
+              onClick={() => onNavigate({ kind })}
+            />
+          ))}
+        </div>
 
-      <div className="sidebar-section">
-        <span>{t("Projects")}</span>
-        <button
-          type="button"
-          className="icon-button small"
-          aria-label={t("Add project")}
-          aria-keyshortcuts={ariaKeys(shortcuts.newProject)}
-          data-tooltip={t("Add project  {0}", [
-            shortcutLabel(shortcuts.newProject),
-          ])}
-          onClick={onAddProject}
-        >
-          <Icon name="plus" size={13} />
-        </button>
-      </div>
-      <div className="sidebar-group grow scroll">
-        {projects.map((project, index) => {
-          const open =
-            destination.kind === "project" && destination.id === project.id;
-          return (
-            <Fragment key={project.id}>
-              <NavItem
-                rail={rail}
-                onHover={open ? onPeek : undefined}
-                onLeave={open ? onPeekLeave : undefined}
-                label={project.name}
-                keys={projectShortcut(index)}
-                count={openCounts[project.id] || undefined}
-                leading={<ProjectMark project={project} />}
-                menuOpen={menu?.project.id === project.id}
-                onContextMenu={(event) => {
-                  event.preventDefault();
-                  const rect = event.currentTarget.getBoundingClientRect();
-                  // The context-menu key reports no pointer position; open under the row then.
-                  const keyboard = event.clientX === 0 && event.clientY === 0;
-                  setMenu({
-                    project,
-                    x: keyboard ? rect.left + 12 : event.clientX,
-                    y: keyboard ? rect.bottom : event.clientY,
-                    trigger: event.currentTarget,
-                  });
-                }}
-                selected={open}
-                onClick={() => onNavigate({ kind: "project", id: project.id })}
-              />
-              {open && projectExtra}
-            </Fragment>
-          );
-        })}
-        {projects.length === 0 && (
+        <div className="sidebar-section">
+          <span>{t("Projects")}</span>
           <button
             type="button"
-            className="sidebar-empty"
+            className="icon-button small"
+            aria-label={t("Add project")}
+            aria-keyshortcuts={ariaKeys(shortcuts.newProject)}
+            data-tooltip={t("Add project  {0}", [
+              shortcutLabel(shortcuts.newProject),
+            ])}
             onClick={onAddProject}
           >
-            <DashedOutline />
-            {t("Add your first project")}
+            <Icon name="plus" size={13} />
           </button>
-        )}
-      </div>
-
-      {connected.length > 0 ? (
-        <div
-          className={`agent-status ${rail ? "rail-faces" : "sessions"}`}
-          role="status"
-          aria-label={t("Connected agents")}
-        >
-          {rail && lead ? (
-            <>
-              <button
-                type="button"
-                className={`agent-face ${lead.presence}`}
-                aria-label={`${lead.displayName} · ${presenceTitle[lead.presence]}`}
-                data-tooltip={`${shortName(lead.displayName)} · ${presenceTitle[lead.presence]}`}
-                data-tooltip-side="right"
-                style={hopTiming(lead.id)}
-                onClick={() => onNavigate({ kind: "agents", id: lead.id })}
-              >
-                <AgentBot
-                  shape={lead.shape}
-                  eyes={lead.presence === "idle" ? "sleepy" : lead.eyes}
-                  color={agentColor(lead)}
-                  size={20}
+        </div>
+        <div className="sidebar-group grow scroll">
+          {projects.map((project, index) => {
+            const open =
+              destination.kind === "project" && destination.id === project.id;
+            return (
+              <Fragment key={project.id}>
+                <NavItem
+                  rail={rail}
+                  onHover={open ? onPeek : undefined}
+                  onLeave={open ? onPeekLeave : undefined}
+                  label={project.name}
+                  keys={projectShortcut(index)}
+                  signal={
+                    reviewCounts[project.id] > 0 ? (
+                      <span className="project-signals">
+                        <span className="project-review-count">
+                          {reviewCounts[project.id]}
+                        </span>
+                      </span>
+                    ) : agentCounts[project.id] > 0 ? (
+                      <span className="project-signals">
+                        <span className="project-agent-dot" />
+                      </span>
+                    ) : undefined
+                  }
+                  signalLabel={
+                    reviewCounts[project.id] || agentCounts[project.id]
+                      ? [
+                          reviewCounts[project.id]
+                            ? t("{0} waiting for you", [
+                                reviewCounts[project.id],
+                              ])
+                            : "",
+                          agentCounts[project.id]
+                            ? agentCounts[project.id] === 1
+                              ? t("Agent working on 1 task")
+                              : t("Agent working on {0} tasks", [
+                                  agentCounts[project.id],
+                                ])
+                            : "",
+                        ]
+                          .filter(Boolean)
+                          .join(", ")
+                      : undefined
+                  }
+                  railSignal={
+                    reviewCounts[project.id]
+                      ? "review"
+                      : agentCounts[project.id]
+                        ? "agent"
+                        : undefined
+                  }
+                  leading={<ProjectMark project={project} />}
+                  menuOpen={menu?.project.id === project.id}
+                  onContextMenu={(event) => {
+                    event.preventDefault();
+                    const rect = event.currentTarget.getBoundingClientRect();
+                    // The context-menu key reports no pointer position; open under the row then.
+                    const keyboard = event.clientX === 0 && event.clientY === 0;
+                    setMenu({
+                      project,
+                      x: keyboard ? rect.left + 12 : event.clientX,
+                      y: keyboard ? rect.bottom : event.clientY,
+                      trigger: event.currentTarget,
+                    });
+                  }}
+                  selected={open}
+                  onClick={() =>
+                    onNavigate({ kind: "project", id: project.id })
+                  }
                 />
-                {lead.presence === "idle" && (
-                  <span className="face-z" aria-hidden="true">
-                    z
-                  </span>
-                )}
-              </button>
-              {connected.length > 1 && (
-                <button
-                  type="button"
-                  className="agent-face more"
-                  onClick={() => onNavigate({ kind: "agents" })}
-                  aria-label={t("{0} more agents", [connected.length - 1])}
-                  data-tooltip={t("{0} more agents", [connected.length - 1])}
-                  data-tooltip-side="right"
-                >
-                  +{connected.length - 1}
-                </button>
-              )}
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                className="sidebar-section agent-heading"
-                onClick={() => onNavigate({ kind: "agents" })}
-              >
-                <span>{t("Agents")}</span>
-                <span className="agent-count">
-                  {active > 0 ? t("{0} working", [active]) : t("All stopped")}
-                </span>
-              </button>
-              <ul className="agent-faces">
-                {faces.map((p) => {
-                  return (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        className={`agent-face ${p.presence}`}
-                        aria-label={`${p.displayName} · ${presenceTitle[p.presence]}`}
-                        data-tooltip={`${shortName(p.displayName)} · ${presenceTitle[p.presence]}`}
-                        style={hopTiming(p.id)}
-                        onClick={() =>
-                          onNavigate({
-                            kind: "agents",
-                            // Its panel already open: clicking it again closes it.
-                            id:
-                              destination.kind === "agents" &&
-                              destination.id === p.id
-                                ? undefined
-                                : p.id,
-                          })
-                        }
-                      >
-                        <AgentBot
-                          shape={p.shape}
-                          eyes={p.presence === "idle" ? "sleepy" : p.eyes}
-                          color={agentColor(p)}
-                          size={20}
-                        />
-                        {p.presence === "idle" && (
-                          <span className="face-z" aria-hidden="true">
-                            z
-                          </span>
-                        )}
-                      </button>
-                    </li>
-                  );
-                })}
-                {hidden.length > 0 && (
-                  <li>
-                    <button
-                      type="button"
-                      className="agent-face more"
-                      onClick={() => onNavigate({ kind: "agents" })}
-                      aria-label={t("{0} more agents", [hidden.length])}
-                      data-tooltip={t("{0} more agents", [hidden.length])}
-                    >
-                      +{hidden.length}
-                    </button>
-                  </li>
-                )}
-              </ul>
-            </>
+              </Fragment>
+            );
+          })}
+          {projects.length === 0 && (
+            <button
+              type="button"
+              className="sidebar-empty"
+              onClick={onAddProject}
+            >
+              <DashedOutline />
+              <span className="button-label">
+                {t("Add your first project")}
+              </span>
+            </button>
           )}
         </div>
-      ) : workingCount > 0 ? (
-        <div
-          className="agent-status"
-          role="status"
-          data-tooltip={rail ? agentLine : undefined}
-          data-tooltip-side="right"
-        >
-          <span className="agent-pulse" aria-hidden="true" />
-          <span>{agentLine}</span>
-        </div>
-      ) : (
-        // An empty slot where the faces go: it opens Agents, which shows how to connect one.
-        <button
-          type="button"
-          className="agent-status none"
-          data-tooltip={rail ? t("No agent connected") : undefined}
-          data-tooltip-side="right"
-          aria-label={t("No agent connected")}
-          onClick={() => onNavigate({ kind: "agents" })}
-        >
-          <AgentBot
-            shape="blob"
-            eyes="sleepy"
-            color="var(--ink-off)"
-            size={16}
+
+        {connected.length > 0 ? (
+          <div
+            className={`agent-status ${rail ? "rail-faces" : "sessions"}`}
+            role="status"
+            aria-label={t("Connected agents")}
+          >
+            {rail && lead ? (
+              <>
+                <button
+                  type="button"
+                  className={`agent-face ${lead.presence}`}
+                  aria-label={`${lead.displayName} · ${presenceTitle[lead.presence]}`}
+                  data-tooltip={`${shortName(lead.displayName)} · ${presenceTitle[lead.presence]}`}
+                  data-tooltip-side="right"
+                  style={hopTiming(lead.id)}
+                  onClick={() => onNavigate({ kind: "agents", id: lead.id })}
+                >
+                  <AgentBot
+                    shape={lead.shape}
+                    eyes={lead.presence === "idle" ? "sleepy" : lead.eyes}
+                    color={agentColor(lead)}
+                    size={20}
+                  />
+                  {lead.presence === "idle" && (
+                    <span className="face-z" aria-hidden="true">
+                      z
+                    </span>
+                  )}
+                </button>
+                {connected.length > 1 && (
+                  <button
+                    type="button"
+                    className="agent-face more"
+                    onClick={() => onNavigate({ kind: "agents" })}
+                    aria-label={t("{0} more agents", [connected.length - 1])}
+                    data-tooltip={t("{0} more agents", [connected.length - 1])}
+                    data-tooltip-side="right"
+                  >
+                    +{connected.length - 1}
+                  </button>
+                )}
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="sidebar-section agent-heading"
+                  onClick={() => onNavigate({ kind: "agents" })}
+                >
+                  <span>{t("Agents")}</span>
+                  <span className="agent-count">
+                    {active > 0 ? t("{0} working", [active]) : t("All stopped")}
+                  </span>
+                </button>
+                <ul className="agent-faces">
+                  {faces.map((p) => {
+                    return (
+                      <li key={p.id}>
+                        <button
+                          type="button"
+                          className={`agent-face ${p.presence}`}
+                          aria-label={`${p.displayName} · ${presenceTitle[p.presence]}`}
+                          data-tooltip={`${shortName(p.displayName)} · ${presenceTitle[p.presence]}`}
+                          style={hopTiming(p.id)}
+                          onClick={() =>
+                            onNavigate({
+                              kind: "agents",
+                              // Its panel already open: clicking it again closes it.
+                              id:
+                                destination.kind === "agents" &&
+                                destination.id === p.id
+                                  ? undefined
+                                  : p.id,
+                            })
+                          }
+                        >
+                          <AgentBot
+                            shape={p.shape}
+                            eyes={p.presence === "idle" ? "sleepy" : p.eyes}
+                            color={agentColor(p)}
+                            size={20}
+                          />
+                          {p.presence === "idle" && (
+                            <span className="face-z" aria-hidden="true">
+                              z
+                            </span>
+                          )}
+                        </button>
+                      </li>
+                    );
+                  })}
+                  {hidden.length > 0 && (
+                    <li>
+                      <button
+                        type="button"
+                        className="agent-face more"
+                        onClick={() => onNavigate({ kind: "agents" })}
+                        aria-label={t("{0} more agents", [hidden.length])}
+                        data-tooltip={t("{0} more agents", [hidden.length])}
+                      >
+                        +{hidden.length}
+                      </button>
+                    </li>
+                  )}
+                </ul>
+              </>
+            )}
+          </div>
+        ) : workingCount > 0 ? (
+          <div
+            className="agent-status sessions"
+            role="status"
+            aria-label={agentLine}
+          >
+            <button
+              type="button"
+              className="sidebar-section agent-heading"
+              onClick={() => onNavigate({ kind: "agents" })}
+            >
+              <span>{t("Agents")}</span>
+              <span className="agent-count">
+                {taskCountLabel(workingCount)}
+              </span>
+            </button>
+            <ul className="agent-faces">
+              <li>
+                <button
+                  type="button"
+                  className="agent-face"
+                  aria-label={agentLine}
+                  data-tooltip={agentLine}
+                  onClick={() => onNavigate({ kind: "agents" })}
+                >
+                  <span className="glyph agent" aria-hidden="true" />
+                </button>
+              </li>
+            </ul>
+          </div>
+        ) : (
+          // An empty slot where the faces go: it opens Agents, which shows how to connect one.
+          <button
+            type="button"
+            className="agent-status none"
+            data-tooltip={rail ? t("No agent connected") : undefined}
+            data-tooltip-side="right"
+            aria-label={t("No agent connected")}
+            onClick={() => onNavigate({ kind: "agents" })}
+          >
+            <AgentBot
+              shape="blob"
+              eyes="sleepy"
+              color="var(--ink-off)"
+              size={16}
+            />
+            {!rail && <span>{t("No agent connected")}</span>}
+          </button>
+        )}
+        {menu && (!local || globalNavigation) && (
+          <ContextMenu
+            x={menu.x}
+            y={menu.y}
+            className="sidebar-popover"
+            label={t("Actions for {0}", [menu.project.name])}
+            items={[
+              {
+                label: t("Edit project…"),
+                icon: "pencil",
+                onSelect: () => onEditProject(menu.project),
+              },
+              {
+                label: t("Move to another workspace…"),
+                icon: "arrowRight",
+                onSelect: () => onMoveProject(menu.project),
+              },
+              {
+                label: t("Delete project…"),
+                icon: "trash",
+                danger: true,
+                onSelect: () => onDeleteProject(menu.project),
+              },
+            ]}
+            onClose={(restoreFocus) => {
+              if (restoreFocus) menu.trigger.focus();
+              setMenu(null);
+            }}
           />
-          {!rail && <span>{t("No agent connected")}</span>}
-        </button>
-      )}
-      {menu && (
-        <ContextMenu
-          x={menu.x}
-          y={menu.y}
-          label={t("Actions for {0}", [menu.project.name])}
-          items={[
-            {
-              label: t("Edit project…"),
-              icon: "pencil",
-              onSelect: () => onEditProject(menu.project),
-            },
-            {
-              label: t("Move to another workspace…"),
-              icon: "arrowRight",
-              onSelect: () => onMoveProject(menu.project),
-            },
-            {
-              label: t("Delete project…"),
-              icon: "trash",
-              danger: true,
-              onSelect: () => onDeleteProject(menu.project),
-            },
-          ]}
-          onClose={(restoreFocus) => {
-            if (restoreFocus) menu.trigger.focus();
-            setMenu(null);
-          }}
-        />
-      )}
-      <div className="sidebar-footer">
-        <NavItem
-          rail={rail}
-          icon="gear"
-          label={t("Preferences")}
-          notice={updateAvailable}
-          keys={shortcuts.preferences}
-          selected={destination.kind === "preferences"}
-          onClick={() =>
-            onNavigate({
-              kind: "preferences",
-              ...(updateAvailable && { section: "updates" }),
-            })
-          }
-        />
-        <NavItem
-          rail={rail}
-          icon="keyboard"
-          label={t("Keyboard shortcuts")}
-          keys={shortcuts.help}
-          onClick={onShortcuts}
-        />
+        )}
+        <div className="sidebar-footer">
+          <NavItem
+            rail={rail}
+            icon="keyboard"
+            label={t("Keyboard shortcuts")}
+            keys={shortcuts.help}
+            onClick={onShortcuts}
+          />
+          <NavItem
+            rail={rail}
+            icon="gear"
+            label={t("Preferences")}
+            notice={updateAvailable}
+            keys={shortcuts.preferences}
+            selected={destination.kind === "preferences"}
+            onClick={() =>
+              onNavigate({
+                kind: "preferences",
+                ...(updateAvailable && { section: "updates" }),
+              })
+            }
+          />
+        </div>
       </div>
     </nav>
   );
 }
 
 interface NavItemProps {
+  signal?: ReactNode;
+  signalLabel?: string;
+  railSignal?: "review" | "agent";
   label: string;
   icon?: IconName;
   leading?: ReactNode;
@@ -428,6 +619,8 @@ interface NavItemProps {
   target?: string;
   notice?: boolean;
   selected?: boolean;
+  /** A project whose pages are listed under it. */
+  expanded?: boolean;
   keys?: string[];
   menuOpen?: boolean;
   rail?: boolean;
@@ -440,6 +633,9 @@ interface NavItemProps {
 
 /** Sidebar row. Its shortcut shows in a tooltip on hover and as a badge while ⌘ is held. */
 export function NavItem({
+  signal,
+  signalLabel,
+  railSignal,
   label,
   icon,
   leading,
@@ -447,6 +643,7 @@ export function NavItem({
   target,
   notice = false,
   selected,
+  expanded,
   keys,
   menuOpen,
   rail,
@@ -459,25 +656,30 @@ export function NavItem({
   return (
     <button
       type="button"
-      className={`nav-item ${selected ? "selected" : ""} ${menuOpen ? "menu-open" : ""}`}
+      className={`nav-item ${selected ? "selected" : ""} ${expanded ? "expanded" : ""} ${menuOpen ? "menu-open" : ""}`}
       aria-current={selected ? "page" : undefined}
+      aria-expanded={expanded || undefined}
       data-nav={target}
       aria-label={
-        count !== undefined
-          ? `${label}, ${count}`
-          : notice
-            ? `${label}, ${t("Update available")}`
-            : label
+        signalLabel
+          ? `${label}, ${signalLabel}`
+          : count !== undefined
+            ? `${label}, ${count}`
+            : notice
+              ? `${label}, ${t("Update available")}`
+              : label
       }
       aria-keyshortcuts={keys && ariaKeys(keys)}
       data-tooltip={
-        onHover
-          ? undefined
-          : hint
-            ? `${label}  ${hint}`
-            : rail
-              ? label
-              : undefined
+        signalLabel
+          ? `${label}, ${signalLabel}${hint ? `  ${hint}` : ""}`
+          : onHover
+            ? undefined
+            : hint
+              ? `${label}  ${hint}`
+              : rail
+                ? label
+                : undefined
       }
       data-tooltip-side="right"
       onMouseEnter={onHover}
@@ -488,8 +690,19 @@ export function NavItem({
       <span className="nav-leading">
         {leading ?? (icon && <Icon name={icon} size={15} />)}
         {notice && <span className="nav-update-indicator" />}
+        {rail && railSignal && (
+          <span
+            className={`project-rail-dot ${railSignal}`}
+            aria-hidden="true"
+          />
+        )}
       </span>
       <span className="nav-label">{label}</span>
+      {signal && (
+        <span className="nav-project-signals" aria-hidden="true">
+          {signal}
+        </span>
+      )}
       {count !== undefined && <span className="nav-count">{count}</span>}
       <KeyHint keys={keys} />
     </button>
@@ -497,12 +710,13 @@ export function NavItem({
 }
 
 export interface MenuItem {
+  id?: string;
   label: string;
   /** Left out, the row keeps the icon's room so labels stay aligned. */
   icon?: IconName;
   /** Drawn in the icon's place, for rows that stand for something with its own mark. */
   leading?: ReactNode;
-  /** The current choice among the rows: a check at the end. */
+  /** The current choice among the rows: a check in the icon's slot, or at the end beside a mark. */
   checked?: boolean;
   /** Shows `checked` as a blue row instead of the check, for lists of named things like goals. */
   highlight?: boolean;
@@ -541,7 +755,9 @@ export function ContextMenu({
   anchor,
   heading,
   width,
+  align = "start",
   search,
+  fadeRows = false,
   className = "",
 }: {
   x: number;
@@ -554,13 +770,20 @@ export function ContextMenu({
   /** A quiet title above the rows. */
   heading?: string;
   width?: number;
+  align?: "start" | "end";
   /** A field above the rows that narrows them by name, with what to say when none is left. */
-  search?: { label: string; empty: (query: string) => string };
+  search?: {
+    label: string;
+    empty: (query: string) => string;
+    create?: (query: string) => MenuItem;
+  };
+  fadeRows?: boolean;
   className?: string;
 }) {
-  const leaving = useContext(SidebarLeaving);
   const ref = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(ref);
   const field = useRef<HTMLInputElement>(null);
+  const scroll = useRef<HTMLDivElement>(null);
   const [query, setQuery] = useState("");
   const needle = fold(query.trim());
   // Narrowed, the rows lose their groups: a heading or line would stand for rows left out.
@@ -570,6 +793,16 @@ export function ContextMenu({
         .map((item) => ({ ...item, separated: false, section: undefined }))
     : items.filter((item) => !item.pinned);
   const pinned = items.filter((item) => item.pinned);
+  if (
+    needle &&
+    search?.create &&
+    !items.some((item) => !item.pinned && fold(item.label) === needle)
+  )
+    rows.push(search.create(query.trim()));
+  const showRows = rows.length > 0 || Boolean(search);
+  useLayoutEffect(() => {
+    if (fadeRows && showRows) return attachScrollFade(scroll.current);
+  }, [fadeRows, showRows]);
   const [position, setPosition] = useState({ left: x, top: y });
   // With a search, the width found on opening stays, so narrowing the rows doesn't shrink it.
   const [opened, setOpened] = useState<number>();
@@ -581,7 +814,10 @@ export function ContextMenu({
     setPosition({
       left: Math.max(
         margin,
-        Math.min(x, window.innerWidth - menu.offsetWidth - margin),
+        Math.min(
+          align === "end" ? x - menu.offsetWidth : x,
+          window.innerWidth - menu.offsetWidth - margin,
+        ),
       ),
       top: Math.max(
         margin,
@@ -595,7 +831,7 @@ export function ContextMenu({
       checked ??
       menu.querySelector<HTMLElement>("[role^=menuitem]")
     )?.focus({ preventScroll: true });
-  }, [x, y]);
+  }, [x, y, align]);
   useEffect(() => {
     const outside = (event: Event) => {
       const target = event.target as Node;
@@ -652,57 +888,68 @@ export function ContextMenu({
       onClose(true);
     }
   }
-  const row = (item: MenuItem, index: number) => [
-    item.separated && index > 0 && (
-      <div
-        key={`${item.label}-line`}
-        role="separator"
-        className="menu-separator"
-      />
-    ),
-    item.section && (
-      <div
-        key={`${item.label}-section`}
-        className="menu-heading"
-        aria-hidden="true"
+  const row = (item: MenuItem, index: number) => {
+    // A choice keeps a slot on the left for its check, chosen or not, so the labels line up. A row
+    // with its own mark keeps that one slot for the mark, and the check goes to the end.
+    const choice = item.checked !== undefined && !item.highlight;
+    const checkAtEnd = choice && item.leading !== undefined;
+    return [
+      item.separated && index > 0 && (
+        <div
+          key={`${item.label}-line`}
+          role="separator"
+          className="menu-separator"
+        />
+      ),
+      item.section && (
+        <div
+          key={`${item.label}-section`}
+          className="menu-heading"
+          aria-hidden="true"
+        >
+          {item.section}
+        </div>
+      ),
+      <button
+        key={item.id ?? item.label}
+        type="button"
+        role={item.checked === undefined ? "menuitem" : "menuitemradio"}
+        aria-checked={item.checked}
+        tabIndex={-1}
+        className={`popover-option ${item.danger ? "danger" : ""} ${item.muted ? "muted" : ""} ${item.highlight && item.checked ? "current" : ""}`}
+        onClick={() => {
+          onClose(false);
+          item.onSelect();
+        }}
       >
-        {item.section}
-      </div>
-    ),
-    <button
-      key={item.label}
-      type="button"
-      role={item.checked === undefined ? "menuitem" : "menuitemradio"}
-      aria-checked={item.checked}
-      tabIndex={-1}
-      className={`popover-option ${item.danger ? "danger" : ""} ${item.muted ? "muted" : ""} ${item.highlight && item.checked ? "current" : ""}`}
-      onClick={() => {
-        onClose(false);
-        item.onSelect();
-      }}
-    >
-      {item.leading ??
-        (item.icon ? (
-          <Icon name={item.icon} size={14} />
-        ) : (
-          <span className="menu-icon-space" aria-hidden="true" />
-        ))}
-      <span className="popover-label">{item.label}</span>
-      {item.tag && <span className="version-tag">{item.tag}</span>}
-      {item.hint && <kbd className="popover-hint">{item.hint}</kbd>}
-      {item.checked && !item.highlight && (
-        <span className="menu-check" aria-hidden="true">
-          <Icon name="check" size={14} />
-        </span>
-      )}
-    </button>,
-  ];
+        {choice && !checkAtEnd && (
+          <span className="menu-check" aria-hidden="true">
+            {item.checked && <Icon name="check" size={14} />}
+          </span>
+        )}
+        {item.leading ??
+          (item.icon ? (
+            <Icon name={item.icon} size={14} />
+          ) : (
+            !choice && <span className="menu-icon-space" aria-hidden="true" />
+          ))}
+        <span className="popover-label">{item.label}</span>
+        {item.tag && <span className="version-tag">{item.tag}</span>}
+        {item.hint && <kbd className="popover-hint">{item.hint}</kbd>}
+        {checkAtEnd && (
+          <span className="menu-check end" aria-hidden="true">
+            {item.checked && <Icon name="check" size={14} />}
+          </span>
+        )}
+      </button>,
+    ];
+  };
   return createPortal(
     <div
-      ref={ref}
+      ref={overlayRef}
       role="menu"
       aria-label={label}
-      className={`popover-list context-menu ${leaving ? "leaving" : ""} ${className}`}
+      className={`popover-list context-menu ${className}`}
       style={{ position: "fixed", ...position, width: width ?? opened }}
       onKeyDown={keyDown}
       onContextMenu={(event) => event.preventDefault()}
@@ -713,31 +960,27 @@ export function ContextMenu({
         </div>
       )}
       {search && (
-        <div className="menu-search">
-          <Icon name="search" size={13} />
-          <input
-            ref={field}
-            aria-label={search.label}
-            placeholder={search.label}
-            autoComplete="off"
-            spellCheck={false}
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
+        <PopoverSearch
+          ref={field}
+          aria-label={search.label}
+          placeholder={search.label}
+          maxLength={search.create ? 80 : undefined}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      )}
+      {showRows && (
+        <div ref={scroll} className="popover-rows menu-rows">
+          {rows.map(row)}
+          {rows.length === 0 && search && (
+            <p className="menu-empty">{search.empty(query.trim())}</p>
+          )}
         </div>
       )}
-      <div className="menu-rows">
-        {rows.map(row)}
-        {rows.length === 0 && search && (
-          <p className="menu-empty">{search.empty(query.trim())}</p>
-        )}
-      </div>
-      {pinned.length > 0 && (
-        <>
-          <div role="separator" className="menu-separator" />
-          {pinned.map(row)}
-        </>
+      {rows.length > 0 && pinned.length > 0 && (
+        <div role="separator" className="menu-separator" />
       )}
+      {pinned.map(row)}
     </div>,
     document.body,
   );

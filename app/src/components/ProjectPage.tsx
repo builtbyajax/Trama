@@ -1,126 +1,43 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
+import { t } from "../lib/i18n";
 import {
+  boardStatuses,
   goalProgress,
-  isAgentWorking,
   statusTitle,
+  taskCountLabel as taskCount,
+  type BoardView,
+  type FlowStage,
   type Goal,
   type Task,
   type TaskStatus,
 } from "../lib/types";
-import { Glyph } from "./BoardFilters";
 import { daysUntil, relativeDay } from "./DatePicker";
-import { dayOf, targetOf, timing } from "./GoalRecap";
-import {
-  concludedDay,
-  goalDay,
-  GoalProgressBar,
-  goalStage,
-  type GoalStage,
-} from "./Goals";
+import { concludedDay, goalDay, goalStage } from "./Goals";
+import { GoalBoardTransition } from "./GoalBoardTransition";
+import { GoalThumbnail } from "./GoalThumbnail";
 import { Icon, StatusIcon } from "./Icon";
+import { ProjectPulse } from "./ProjectPulse";
 import { ContextMenu, type MenuItem } from "./Sidebar";
-import { t } from "../lib/i18n";
 
-const DAY = 86_400;
-const WEEK = 7 * DAY;
-const seconds = () => Date.now() / 1000;
-/** The legend under the goals, from done to the work not started. */
-const barOrder: TaskStatus[] = [
-  "done",
-  "review",
-  "inProgress",
-  "todo",
-  "backlog",
-];
-/** A goal card's open tasks, the ones waiting for you first. */
-const openOrder: TaskStatus[] = ["review", "inProgress", "todo"];
-const GOAL_TASKS = 4;
-/** The side lists show this many before a way to see them all. */
-const SIDE_TASKS = 8;
 /** Past this many days away, a target shows its date instead of the days left. */
 const NEAR = 30;
-
-/** Which goals the page lists. */
-export type GoalStageFilter = "all" | GoalStage;
-
-/**
- * Under the project's name on its page, in place of the task count: what waits for your review,
- * what the agent is working on and what was done this week, each a way into it.
- */
-export function ProjectPulse({
-  tasks,
-  onReview,
-  onOpenTask,
-  onWorking,
-  onDone,
-}: {
-  /** The project's tasks, done ones included. */
-  tasks: Task[];
-  onReview: () => void;
-  onOpenTask: (task: Task) => void;
-  onWorking: () => void;
-  onDone: () => void;
-}) {
-  const now = useNow();
-  const review = tasks.filter((task) => task.status === "review").length;
-  const working = tasks.filter(isAgentWorking);
-  const doneWeek = tasks.filter(
-    (task) =>
-      task.status === "done" &&
-      (task.archivedAt ?? task.updatedAt) >= now - WEEK,
-  ).length;
-  const open = tasks.filter((task) => task.status !== "done").length;
-  if (!review && !working.length && !doneWeek)
-    return <>{open === 1 ? t("1 task") : t("{0} tasks", [open])}</>;
-  return (
-    <span className="project-pulse">
-      {review > 0 && (
-        <button type="button" className="pulse-chip review" onClick={onReview}>
-          <span className="dot s-review" />
-          {review === 1
-            ? t("1 waiting for you")
-            : t("{0} waiting for you", [review])}
-        </button>
-      )}
-      {working.length > 0 && (
-        <button
-          type="button"
-          className="pulse-chip"
-          onClick={() =>
-            working.length === 1 ? onOpenTask(working[0]) : onWorking()
-          }
-        >
-          <Glyph who="agent" profileId={working[0].agentProfileId} />
-          {working.length === 1
-            ? t("1 with the agent now")
-            : t("{0} with the agent now", [working.length])}
-        </button>
-      )}
-      {doneWeek > 0 && (
-        <button type="button" className="pulse-chip" onClick={onDone}>
-          <span className="dot s-done" />
-          {doneWeek === 1
-            ? t("1 done this week")
-            : t("{0} done this week", [doneWeek])}
-        </button>
-      )}
-    </span>
-  );
-}
+const recentGoalLimit = 5;
+const projectStatuses: TaskStatus[] = [...boardStatuses, "done"];
 
 /**
- * The project's first tab: its goals by stage, each with its open tasks and who has them, then
- * the work outside goals and what was done lately.
+ * The project's first tab: the latest work, totals by status, then
+ * its goals: those under way with their board, those still to start and the concluded ones.
  */
 export function ProjectPage({
   tasks,
   goals,
-  stage,
-  manual,
-  onStage,
-  onAutoOrder,
+  stages,
+  boardView,
   onOpenTask,
+  onSendTask,
   onOpenGoal,
+  onOpenStatus,
+  onNewGoal,
   onEditGoal,
   onCompleteGoal,
   onReopenGoal,
@@ -131,14 +48,15 @@ export function ProjectPage({
   tasks: Task[];
   /** The project's goals, in the order the page lists them. */
   goals: Goal[];
-  stage: GoalStageFilter;
-  /** The goals keep the order they were dragged to, not their progress. */
-  manual: boolean;
-  onStage: (stage: GoalStageFilter) => void;
-  onAutoOrder: () => void;
+  stages: FlowStage[];
+  /** The view the Board tab is on, which the thumbnails follow. */
+  boardView: BoardView;
   onOpenTask: (task: Task) => void;
-  /** Opens the board on a goal; "" is the tasks without one. */
+  onSendTask: (task: Task) => Promise<void>;
+  /** Opens the board on a goal, "" for tasks without one, or "*" for every task. */
   onOpenGoal: (goalId: string) => void;
+  onOpenStatus: (status: TaskStatus) => void;
+  onNewGoal: () => void;
   onEditGoal: (goal: Goal) => void;
   onCompleteGoal: (goal: Goal) => void;
   onReopenGoal: (goal: Goal) => void;
@@ -152,25 +70,30 @@ export function ProjectPage({
     y: number;
     trigger: HTMLElement;
   } | null>(null);
-  const stages = new Map(
-    goals.map((goal) => [goal.id, goalStage(goal, tasks)]),
-  );
-  const count = (key: GoalStage) =>
-    goals.filter((goal) => stages.get(goal.id) === key).length;
-  const filters: { key: GoalStageFilter; label: string; count: number }[] = [
-    { key: "all", label: t("All|filter"), count: goals.length },
-    { key: "started", label: t("In progress"), count: count("started") },
-    { key: "waiting", label: t("Not started"), count: count("waiting") },
-    { key: "concluded", label: t("Concluded"), count: count("concluded") },
-  ];
-  const shown =
-    stage === "all"
-      ? goals
-      : goals.filter((goal) => stages.get(goal.id) === stage);
-  const outside = byOpen(tasks.filter((task) => task.goalId === null));
-  const done = tasks
-    .filter((task) => task.status === "done")
-    .sort((a, b) => doneAt(b) - doneAt(a));
+  const counts = { backlog: 0, todo: 0, inProgress: 0, review: 0, done: 0 };
+  for (const task of tasks) counts[task.status]++;
+  const showBacklog =
+    counts.backlog > 0 || stages.some((stage) => stage.status === "backlog");
+  const statuses = showBacklog
+    ? projectStatuses
+    : projectStatuses.filter((status) => status !== "backlog");
+  const byGoal = useMemo(() => {
+    const result = new Map<string | null, Task[]>();
+    for (const task of tasks)
+      result.set(task.goalId, [...(result.get(task.goalId) ?? []), task]);
+    return result;
+  }, [tasks]);
+  const sections = {
+    started: goals.filter((goal) => goalStage(goal, tasks) === "started"),
+    waiting: goals.filter((goal) => goalStage(goal, tasks) === "waiting"),
+    concluded: goals.filter((goal) => goalStage(goal, tasks) === "concluded"),
+  };
+  const loose = byGoal.get(null) ?? [];
+  const loosePreview = [...loose].sort(
+    (a, b) =>
+      Number(a.status === "done") - Number(b.status === "done") ||
+      b.updatedAt - a.updatedAt,
+  )[0];
   const menuItems = (goal: Goal): MenuItem[] => {
     const progress = goalProgress(goal, tasks);
     const items: MenuItem[] = [
@@ -201,163 +124,225 @@ export function ProjectPage({
     });
     return items;
   };
-
+  const thumbnail = (goal: Goal) => (
+    <GoalThumbnail
+      key={goal.id}
+      goal={goal}
+      tasks={byGoal.get(goal.id) ?? []}
+      stages={stages}
+      view={boardView}
+      onEnter={onOpenGoal}
+      onMenu={(x, y, trigger, target) =>
+        setMenu({ goal: target, x, y, trigger })
+      }
+    />
+  );
+  const goalRow = (goal: Goal) => (
+    <GoalRow
+      key={goal.id}
+      goal={goal}
+      count={byGoal.get(goal.id)?.length ?? 0}
+      onOpen={() => onOpenGoal(goal.id)}
+      onMenu={(x, y, trigger) => setMenu({ goal, x, y, trigger })}
+    />
+  );
   return (
     <div className="page scroll project-page">
       <div className="page-inner wide">
-        <div className="project-columns">
-          <section className="project-goals" aria-labelledby="project-goals">
-            <div className="project-section-head">
-              <h2 id="project-goals">{t("Goals")}</h2>
-              {goals.length > 0 && (
-                <div
-                  className="chips"
-                  role="radiogroup"
-                  aria-label={t("Filter goals")}
-                >
-                  {filters.map((filter) => (
-                    <button
-                      key={filter.key}
-                      type="button"
-                      role="radio"
-                      aria-checked={stage === filter.key}
-                      className={`chip-button ${stage === filter.key ? "on" : ""}`}
-                      onClick={() => onStage(filter.key)}
-                    >
-                      <span className="truncate">{filter.label}</span>
-                      <span className="chip-count">{filter.count}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {manual && (
+        <ProjectPulse
+          tasks={tasks}
+          goals={goals}
+          onOpenTask={onOpenTask}
+          onSendTask={onSendTask}
+        />
+
+        <section className="project-task-views" aria-label={t("Tasks")}>
+          <GoalBoardTransition goalId="*">
+            <button
+              type="button"
+              className="project-task-view project-task-map"
+              data-goal-board-anchor="*"
+              aria-labelledby="project-task-map-title"
+              aria-describedby="project-task-map-count"
+              onClick={() => onOpenGoal("*")}
+            >
+              <span className="project-task-view-top">
+                <Icon name="navBoard" size={17} />
+                <span id="project-task-map-count">
+                  {taskCount(tasks.length)}
+                </span>
+              </span>
+              <span className="project-task-map-lanes" aria-hidden="true">
+                {statuses.map((status) => (
+                  <span
+                    key={status}
+                    className="project-task-map-lane"
+                    data-status={status}
+                  >
+                    {Array.from(
+                      { length: Math.min(counts[status], 3) },
+                      (_, index) => (
+                        <span key={index} />
+                      ),
+                    )}
+                  </span>
+                ))}
+              </span>
+              <span className="project-task-view-bottom">
+                <strong id="project-task-map-title">{t("Every task")}</strong>
+                <Icon name="arrowUpRight" />
+              </span>
+            </button>
+          </GoalBoardTransition>
+          <GoalBoardTransition goalId="">
+            <button
+              type="button"
+              className="project-task-view project-task-triage"
+              data-goal-board-anchor=""
+              aria-labelledby="project-task-triage-title"
+              aria-describedby="project-task-triage-count project-task-triage-preview"
+              onClick={() => onOpenGoal("")}
+            >
+              <span className="project-task-view-top">
+                <Icon name="inbox" size={17} />
+                <span id="project-task-triage-count">
+                  {taskCount(loose.length)}
+                </span>
+              </span>
+              <span
+                id="project-task-triage-preview"
+                className="project-task-triage-preview"
+                data-empty={loosePreview ? undefined : ""}
+              >
+                {loosePreview && <Icon name="task" size={14} />}
+                <span className="truncate">
+                  {loosePreview?.title ?? t("No tasks without a goal")}
+                </span>
+              </span>
+              <span className="project-task-view-bottom">
+                <strong id="project-task-triage-title">
+                  {t("Tasks without a goal")}
+                </strong>
+                <Icon name="arrowUpRight" />
+              </span>
+            </button>
+          </GoalBoardTransition>
+        </section>
+
+        <section aria-labelledby="project-statuses">
+          <h2 id="project-statuses" className="project-section-title">
+            {t("Tasks by status")}
+          </h2>
+          <ul className="project-statuses">
+            {statuses.map((status) => (
+              <li key={status}>
                 <button
                   type="button"
-                  className="button small ghost project-order"
-                  data-tooltip={t(
-                    "The goals are in the order you dragged them to",
-                  )}
-                  onClick={onAutoOrder}
+                  className="project-status"
+                  data-status={status}
+                  onClick={() => onOpenStatus(status)}
                 >
-                  <Icon name="chevronUpDown" size={12} />
-                  {t("Sort by progress")}
+                  <span className="project-status-label">
+                    <StatusIcon status={status} />
+                    <span className="button-label">{statusTitle[status]}</span>
+                  </span>
+                  <span className="project-status-count">{counts[status]}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="project-goals" aria-labelledby="project-goals">
+          <h2 id="project-goals" className="project-section-title">
+            {t("Goals")}
+          </h2>
+          {goals.length === 0 && (
+            <div className="project-goals-empty">
+              <div>
+                <h3>{t("Your first goal")}</h3>
+                <p>{t("See the goal's tasks on their own board.")}</p>
+                <button
+                  type="button"
+                  className="button primary"
+                  onClick={onNewGoal}
+                >
+                  <Icon name="plus" />
+                  <span className="button-label">{t("Create goal")}</span>
+                </button>
+              </div>
+              <div className="project-goals-empty-preview" aria-hidden="true">
+                <span className="project-goals-empty-preview-title">
+                  <Icon name="target" />
+                  <span />
+                </span>
+                <span className="project-goals-empty-preview-progress" />
+                <div className="project-goals-empty-preview-lanes">
+                  <span>
+                    <i />
+                    <i />
+                  </span>
+                  <span>
+                    <i />
+                  </span>
+                  <span>
+                    <i />
+                  </span>
+                </div>
+              </div>
+            </div>
+          )}
+          {sections.started.length > 0 && (
+            <section
+              className="project-goal-group"
+              aria-labelledby="project-started"
+            >
+              <h3 id="project-started" className="project-goal-group-title">
+                {t("In progress")}
+              </h3>
+              <div className="goal-thumbnail-grid">
+                {sections.started.map(thumbnail)}
+              </div>
+            </section>
+          )}
+
+          {sections.waiting.length > 0 && (
+            <section
+              className="project-goal-group"
+              aria-labelledby="project-waiting"
+            >
+              <h3 id="project-waiting" className="project-goal-group-title">
+                {t("Not started")}
+              </h3>
+              <ul className="goal-rows">{sections.waiting.map(goalRow)}</ul>
+            </section>
+          )}
+
+          {sections.concluded.length > 0 && (
+            <section
+              className="project-goal-group"
+              aria-labelledby="project-concluded"
+            >
+              <h3 id="project-concluded" className="project-goal-group-title">
+                {t("Recently delivered")}
+              </h3>
+              <ul className="goal-rows">
+                {sections.concluded.slice(0, recentGoalLimit).map(goalRow)}
+              </ul>
+              {sections.concluded.length > recentGoalLimit && (
+                <button
+                  type="button"
+                  className="button ghost small"
+                  onClick={onArchive}
+                >
+                  <span className="button-label">
+                    {t("See all in the Archive")}
+                  </span>
                 </button>
               )}
-              {shown.length > 0 && (
-                <ul className="project-legend" aria-hidden="true">
-                  {barOrder.map((status) => (
-                    <li key={status}>
-                      <span className={`dot s-${status}`} />
-                      {status === "done" ? t("Done") : statusTitle[status]}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-            {shown.length === 0 ? (
-              <p className="block-empty">
-                {goals.length === 0
-                  ? t("No goals yet. Create one to follow a group of tasks.")
-                  : stage === "concluded"
-                    ? t("No concluded goals.")
-                    : stage === "waiting"
-                      ? t("Every open goal has started.")
-                      : t("No goal has started yet.")}
-              </p>
-            ) : (
-              <ul className="project-goal-list">
-                {shown.map((goal) => (
-                  <GoalCard
-                    key={goal.id}
-                    goal={goal}
-                    stage={stages.get(goal.id)!}
-                    tasks={tasks.filter((task) => task.goalId === goal.id)}
-                    menuOpen={menu?.goal.id === goal.id}
-                    onOpen={() => onOpenGoal(goal.id)}
-                    onOpenTask={onOpenTask}
-                    onMenu={(x, y, trigger) => setMenu({ goal, x, y, trigger })}
-                  />
-                ))}
-              </ul>
-            )}
-          </section>
-
-          <aside className="project-side">
-            {outside.length > 0 && (
-              <section aria-labelledby="project-outside">
-                <h2 id="project-outside" className="project-section-title">
-                  {t("Outside goals")}
-                  <span className="project-section-count">
-                    {outside.length}
-                  </span>
-                </h2>
-                <ul className="project-box">
-                  {outside.slice(0, SIDE_TASKS).map((task) => (
-                    <TaskRow
-                      key={task.id}
-                      task={task}
-                      status
-                      onOpen={onOpenTask}
-                    />
-                  ))}
-                  {outside.length > SIDE_TASKS && (
-                    <li>
-                      <button
-                        type="button"
-                        className="project-task more"
-                        onClick={() => onOpenGoal("")}
-                      >
-                        {t("See the {0} on the board", [outside.length])}
-                      </button>
-                    </li>
-                  )}
-                </ul>
-              </section>
-            )}
-            {done.length > 0 && (
-              <section aria-labelledby="project-done">
-                <h2 id="project-done" className="project-section-title">
-                  {t("Recently done")}
-                </h2>
-                <ul className="project-box">
-                  {done.slice(0, SIDE_TASKS).map((task) => (
-                    <TaskRow
-                      key={task.id}
-                      task={task}
-                      onOpen={onOpenTask}
-                      end={
-                        task.pullRequestNumber !== null ? (
-                          <span className="project-ref">
-                            {`${t("PR")} ${task.pullRequestNumber}`}
-                          </span>
-                        ) : task.commitHash ? (
-                          <span className="project-ref">
-                            {task.commitHash.slice(0, 7)}
-                          </span>
-                        ) : (
-                          <span className="project-when">
-                            {doneDay(doneAt(task))}
-                          </span>
-                        )
-                      }
-                    />
-                  ))}
-                  {done.length > SIDE_TASKS && (
-                    <li>
-                      <button
-                        type="button"
-                        className="project-task more done"
-                        onClick={onArchive}
-                      >
-                        {t("See all {0} in the Archive", [done.length])}
-                      </button>
-                    </li>
-                  )}
-                </ul>
-              </section>
-            )}
-          </aside>
-        </div>
+            </section>
+          )}
+        </section>
       </div>
       {menu && (
         <ContextMenu
@@ -376,174 +361,83 @@ export function ProjectPage({
   );
 }
 
-/** The current time in seconds, refreshed each minute. */
-function useNow() {
-  const [now, setNow] = useState(seconds);
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(seconds()), 60_000);
-    return () => window.clearInterval(timer);
-  }, []);
-  return now;
-}
-
-/** The open tasks, Backlog left out, the ones waiting for you first. */
-const byOpen = (tasks: Task[]) =>
-  tasks
-    .filter((task) => openOrder.includes(task.status))
-    .sort(
-      (a, b) =>
-        openOrder.indexOf(a.status) - openOrder.indexOf(b.status) ||
-        a.position - b.position,
-    );
-const doneAt = (task: Task) => task.archivedAt ?? task.updatedAt;
-/** When a task was done: today, yesterday or its day. */
-function doneDay(at: number) {
-  const days = Math.round((dayOf(seconds()) - dayOf(at)) / DAY);
-  return days === 0
-    ? t("today")
-    : days === 1
-      ? t("yesterday")
-      : concludedDay(at);
-}
-
-/** A task in the page's lists: who has it, its status when asked, its title and what ends it. */
-function TaskRow({
-  task,
-  status = false,
-  end,
+/** A goal in a line: version, name, how many tasks and when it is due or was concluded. */
+function GoalRow({
+  goal,
+  count,
   onOpen,
+  onMenu,
 }: {
-  task: Task;
-  status?: boolean;
-  end?: ReactNode;
-  onOpen: (task: Task) => void;
+  goal: Goal;
+  count: number;
+  onOpen: () => void;
+  onMenu: (x: number, y: number, trigger: HTMLElement) => void;
 }) {
+  const away = goal.targetDate ? daysUntil(goal.targetDate) : null;
   return (
     <li>
       <button
         type="button"
-        className="project-task"
-        onClick={() => onOpen(task)}
+        className="goal-row"
+        aria-haspopup="menu"
+        onClick={onOpen}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          onMenu(event.clientX, event.clientY, event.currentTarget);
+        }}
+        onKeyDown={(event) => {
+          if (!(event.shiftKey && event.key === "F10")) return;
+          event.preventDefault();
+          const rect = event.currentTarget.getBoundingClientRect();
+          onMenu(rect.left, rect.bottom + 4, event.currentTarget);
+        }}
       >
-        <span className="project-who">
-          <Glyph who={task.assignee} profileId={task.agentProfileId} />
-        </span>
-        {status && (
-          <span className="project-status" title={statusTitle[task.status]}>
-            <StatusIcon status={task.status} size={13} />
-          </span>
-        )}
-        <span className="truncate">{task.title}</span>
-        {end}
-      </button>
-    </li>
-  );
-}
-
-/**
- * One goal: its name and version, when it is due, a dot per task and how many are done. A
- * started one lists its open tasks and who has each, a concluded one how it landed against the
- * target. The whole card opens the goal, and a right click or Shift+F10 its actions.
- */
-function GoalCard({
-  goal,
-  stage,
-  tasks,
-  menuOpen,
-  onOpen,
-  onOpenTask,
-  onMenu,
-}: {
-  goal: Goal;
-  stage: GoalStage;
-  /** The goal's tasks. */
-  tasks: Task[];
-  menuOpen: boolean;
-  onOpen: () => void;
-  onOpenTask: (task: Task) => void;
-  /** The goal's actions, at a point, given back to the trigger when they close. */
-  onMenu: (x: number, y: number, trigger: HTMLElement) => void;
-}) {
-  const done = tasks.filter((task) => task.status === "done").length;
-  const open = stage === "started" ? byOpen(tasks) : [];
-  const target = targetOf(goal);
-  const late =
-    goal.completedAt !== null &&
-    target !== null &&
-    dayOf(goal.completedAt) > target;
-  const away = goal.targetDate ? daysUntil(goal.targetDate) : null;
-  return (
-    <li
-      className={`project-goal ${stage} ${menuOpen ? "menu-open" : ""}`}
-      onContextMenu={(event) => {
-        event.preventDefault();
-        const name =
-          event.currentTarget.querySelector<HTMLElement>(".project-goal-name")!;
-        onMenu(event.clientX, event.clientY, name);
-      }}
-    >
-      <div className="project-goal-head">
-        <button
-          type="button"
-          className="project-goal-name"
-          aria-haspopup="menu"
-          onClick={onOpen}
-          onKeyDown={(event) => {
-            if (
-              !(event.shiftKey && event.key === "F10") &&
-              event.key !== "ContextMenu"
-            )
-              return;
-            event.preventDefault();
-            // No pointer position from the keyboard: open under the name.
-            const rect = event.currentTarget.getBoundingClientRect();
-            onMenu(rect.left, rect.bottom + 4, event.currentTarget);
-          }}
+        <svg
+          className="icon"
+          width={13}
+          height={13}
+          viewBox="0 0 13 13"
+          aria-hidden="true"
         >
-          <Icon name={stage === "concluded" ? "check" : "target"} size={13} />
-          <span className="truncate">{goal.name}</span>
-          {goal.version && <span className="version-tag">{goal.version}</span>}
-        </button>
-        {goal.completedAt === null && goal.targetDate && away !== null && (
-          <span
-            className={`project-goal-day ${away < 0 ? "late" : ""}`}
-            data-tooltip={goalDay(goal.targetDate)}
-          >
-            {Math.abs(away) <= NEAR
-              ? relativeDay(goal.targetDate)
-              : goalDay(goal.targetDate)}
-          </span>
-        )}
-        {tasks.length > 0 && <GoalProgressBar goal={goal} tasks={tasks} />}
-        <span className="project-goal-count">
-          {tasks.length === 0
-            ? t("No tasks yet")
-            : t("{0} of {1}", [done, tasks.length])}
-        </span>
-      </div>
-      {goal.completedAt !== null && (
-        <p className={`project-goal-done ${late ? "late" : ""}`}>
-          {timing(target, goal.completedAt)}
-        </p>
-      )}
-      {open.length > 0 && (
-        <ul className="project-goal-tasks">
-          {open.slice(0, GOAL_TASKS).map((task) => (
-            <TaskRow key={task.id} task={task} status onOpen={onOpenTask} />
-          ))}
-          {open.length > GOAL_TASKS && (
-            <li>
-              <button
-                type="button"
-                className="project-task more"
-                onClick={onOpen}
-              >
-                {t("See the {0} on the board", [open.length])}
-              </button>
-            </li>
+          {goal.completedAt !== null ? (
+            <path d="M3 7l2.5 2.5L10 4" />
+          ) : (
+            <>
+              <circle cx={6.5} cy={6.5} r={4.5} />
+              <circle cx={6.5} cy={6.5} r={2.25} />
+              <circle
+                cx={6.5}
+                cy={6.5}
+                r={0.65}
+                fill="currentColor"
+                stroke="none"
+              />
+            </>
           )}
-        </ul>
-      )}
+        </svg>
+        {goal.version && <span className="version-tag">{goal.version}</span>}
+        <span className="truncate">{goal.name}</span>
+        <span className="goal-row-meta">
+          {count === 0 ? t("No tasks yet") : taskCount(count)}
+        </span>
+        <span
+          className={`goal-row-meta ${away !== null && away < 0 && goal.completedAt === null ? "late" : ""}`}
+        >
+          {goal.completedAt !== null ? (
+            <time dateTime={new Date(goal.completedAt * 1000).toISOString()}>
+              {concludedDay(goal.completedAt)}
+            </time>
+          ) : goal.targetDate && away !== null ? (
+            Math.abs(away) <= NEAR ? (
+              relativeDay(goal.targetDate)
+            ) : (
+              goalDay(goal.targetDate)
+            )
+          ) : (
+            ""
+          )}
+        </span>
+      </button>
     </li>
   );
 }

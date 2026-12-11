@@ -1,3 +1,4 @@
+import { categoryIcon } from "../lib/categories";
 import { createContext, useContext, type KeyboardEvent } from "react";
 import { useDraggable } from "@dnd-kit/core";
 import { ago, statusTitle, type Task } from "../lib/types";
@@ -10,10 +11,11 @@ import {
   shortName,
 } from "../lib/agents";
 import { AgentBot } from "./AgentBot";
-import { AgentTrail } from "./AgentTrail";
 import { Glyph } from "./BoardFilters";
 import { Icon } from "./Icon";
 import { menuRequest, type MenuRequest } from "./TaskMenu";
+import { AreaMark } from "./AreaMark";
+import { CardFieldsContext } from "../lib/taskCards";
 import { t } from "../lib/i18n";
 
 /** The board project's local branches, to mark a card whose branch is gone; null while unknown. */
@@ -22,19 +24,41 @@ export const BranchesContext = createContext<string[] | null>(null);
 export const GoalNamesContext = createContext<Map<string, string>>(new Map());
 
 export function TaskCardContent({ task }: { task: Task }) {
-  const work = useWorkState(task);
+  const fields = useContext(CardFieldsContext);
+  const workState = useWorkState(task);
+  const work = fields.owner ? workState : null;
   const agent = task.assignee === "agent";
   const profile = useAgentProfile(agent ? task.agentProfileId : null);
   const branches = useContext(BranchesContext);
   const branch = task.repositoryBranch;
-  const goal = useContext(GoalNamesContext).get(task.goalId ?? "");
+  const goalName = useContext(GoalNamesContext).get(task.goalId ?? "");
+  const goal = fields.goal ? goalName : undefined;
   // A done task's branch is expected to go once it is merged; only open work warns.
   const gone = Boolean(
     branch && branches && task.status !== "done" && !branches.includes(branch),
   );
+  const pullRequest = fields.pullRequest &&
+    (task.pullRequestNumber || task.pullRequestUrl) && (
+      <span className="card-pr" data-card-field="pullRequest">
+        {t("PR")} {task.pullRequestNumber ?? "↗"}
+      </span>
+    );
+  const documents = fields.documents && task.documentCount > 0 && (
+    <span
+      className="card-docs"
+      data-card-field="documents"
+      aria-label={
+        task.documentCount === 1
+          ? t("1 attached note")
+          : t("{0} attached notes", [task.documentCount])
+      }
+    >
+      <Icon name="clip" size={11} />
+      {task.documentCount}
+    </span>
+  );
   return (
     <>
-      {work === "live" && <AgentTrail />}
       {profile && work && (
         // While it works, the character walks along the card's top edge; stopped, it sits there
         // and dozes. In the other stages it stays small in the meta line, like your own mark.
@@ -56,57 +80,93 @@ export function TaskCardContent({ task }: { task: Task }) {
           )}
         </span>
       )}
-      <div className="card-top">
-        <span className="card-category" title={task.category}>
-          {task.category}
-        </span>
+      <div className="card-title">{task.title}</div>
+      <div className="card-meta">
+        {fields.owner && !(profile && work) && (
+          <Glyph who={task.assignee} profileId={task.agentProfileId} />
+        )}
+        {(fields.owner || fields.updated) && (
+          <span className="card-owner">
+            {fields.owner && (
+              <span data-card-field="owner">
+                {agent ? agentName(profile) : t("You")}
+              </span>
+            )}
+            {fields.owner && fields.updated && (
+              <span className="card-meta-separator">{", "}</span>
+            )}
+            {fields.updated && (
+              <span data-card-field="updated">{ago(task.updatedAt)}</span>
+            )}
+            {work === "stopped" && ` · ${t("Stopped")}`}
+          </span>
+        )}
+      </div>
+      <div className="card-fields">
+        {fields.category && (
+          <span
+            className="card-category"
+            data-card-field="category"
+            data-tooltip={task.category}
+          >
+            <Icon name={categoryIcon(task.category)} size={12} />
+            <span className="truncate">{task.category}</span>
+          </span>
+        )}
+        {fields.area && task.area && (
+          <span className="card-area" data-card-field="area">
+            <AreaMark area={task.area} size={12} />
+            <span className="truncate">{task.area}</span>
+          </span>
+        )}
         {goal && (
-          <span className="card-goal" title={goal}>
+          <span
+            className="card-goal"
+            data-card-field="goal"
+            data-tooltip={goal}
+          >
             <Icon name="target" size={11} />
             <span className="truncate">{goal}</span>
           </span>
         )}
       </div>
-      <div className="card-title">{task.title}</div>
-      {branch && (
-        <span
-          className={`card-branch ${gone ? "gone" : ""}`}
-          title={
-            gone
-              ? t("{0} no longer exists in the repository", [branch])
-              : branch
-          }
-        >
-          <Icon name="branch" size={11} />
-          <span className="truncate">{branch}</span>
-        </span>
-      )}
-      <div className="card-meta">
-        {!(profile && work) && (
-          <Glyph who={task.assignee} profileId={task.agentProfileId} />
-        )}
-        <span className="truncate">
-          {agent ? agentName(profile) : t("You")}, {ago(task.updatedAt)}
-        </span>
-        {task.documentCount > 0 && (
+      <div className="card-fields">
+        {fields.branch && branch && (
           <span
-            className="card-docs"
-            aria-label={
-              task.documentCount === 1
-                ? t("1 attached note")
-                : t("{0} attached notes", [task.documentCount])
+            data-card-field="branch"
+            className={`card-branch card-branch-name ${gone ? "gone" : ""}`}
+            data-tooltip={
+              gone
+                ? t("{0} no longer exists in the repository", [branch])
+                : branch
             }
           >
-            <Icon name="clip" size={11} />
-            {task.documentCount}
+            <Icon name="branch" size={11} />
+            <span className="truncate">{branch}</span>
           </span>
         )}
-        {task.pullRequestNumber && (
-          <span className="card-pr">
-            {t("PR")} {task.pullRequestNumber}
+        {fields.commit && task.commitHash && (
+          <span className="card-branch" data-card-field="commit">
+            <Icon name="commit" size={11} />
+            <code>{task.commitHash.slice(0, 8)}</code>
           </span>
         )}
+        {pullRequest}
       </div>
+      <div className="card-fields">
+        {fields.checklist && task.checksTotal > 0 && (
+          <span className="card-branch" data-card-field="checklist">
+            <Icon name="check" size={11} />
+            {task.checksDone}/{task.checksTotal}
+          </span>
+        )}
+        {documents}
+      </div>
+      {fields.summary && task.agentSummary && (
+        <p className="card-summary" data-card-field="summary">
+          {task.agentSummary}
+        </p>
+      )}
     </>
   );
 }
@@ -116,6 +176,7 @@ export function TaskCard({
   onOpen,
   landed = false,
   hidden = false,
+  dimmed = false,
   selected = false,
   keyboardActive = false,
   menuOpen = false,
@@ -128,6 +189,8 @@ export function TaskCard({
   landed?: boolean;
   /** Dragged away from its place: kept mounted for the drag, but out of the layout. */
   hidden?: boolean;
+  /** Left out by the filters: it stays in its place, faded. */
+  dimmed?: boolean;
   /** Open in the task sheet. */
   selected?: boolean;
   keyboardActive?: boolean;
@@ -149,6 +212,7 @@ export function TaskCard({
     work === "stopped" && "stopped",
     (isDragging || keyboardActive) && "drag-origin",
     hidden && "drag-hidden",
+    dimmed && "dimmed",
     landed && "landed",
     selected && "selected",
     menuOpen && "menu-open",
@@ -163,6 +227,12 @@ export function TaskCard({
       style={{ ...(work && agentTint(profile)), order }}
       {...listeners}
       {...attributes}
+      onMouseDown={(event) => {
+        if (event.button !== 0) return;
+        // WebKit otherwise starts its own edge scrolling alongside the pointer sensor.
+        event.preventDefault();
+        event.currentTarget.focus({ preventScroll: true });
+      }}
       onClick={() => {
         if (!isDragging) onOpen();
       }}

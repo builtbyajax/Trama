@@ -1,33 +1,20 @@
-import {
-  useState,
-  type CSSProperties,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   chooseDirectory,
   deleteProject,
   saveProject,
   validateRepository,
   errorMessage,
-  folderExample,
 } from "../lib/api";
 import type { Project } from "../lib/types";
+import { FormError } from "./FormError";
+import { PendingButton } from "./PendingButton";
+import { AppearancePicker } from "./AppearancePicker";
 import { Field } from "./Field";
-import { Icon, type IconName } from "./Icon";
-import { Modal } from "./Modal";
-import { initialOf, projectIcons } from "./ProjectMark";
-import { projectHues } from "./Sidebar";
+import { Icon } from "./Icon";
+import { Modal, ModalActions } from "./Modal";
+export { ColorPicker } from "./ColorPicker";
 import { t } from "../lib/i18n";
-
-const hueNames = [
-  t("Amber"),
-  t("Green"),
-  t("Coral"),
-  t("Cyan"),
-  t("Pink"),
-  t("Olive"),
-];
 
 /**
  * Creates or edits a project. Tasks belong to the project, not to the folder, so pointing it at
@@ -48,14 +35,23 @@ export function ProjectComposer({
   onDelete?: (project: Project) => void;
 }) {
   const [name, setName] = useState(project?.name ?? "");
+  const nameFocused = useRef(false);
   const [path, setPath] = useState(project?.repositoryPath ?? "");
   const [color, setColor] = useState(project?.color ?? defaultColor);
-  const [icon, setIcon] = useState<string | null>(project?.icon ?? null);
+  const [icon, setIcon] = useState<string | null>(
+    project ? project.icon : "folder",
+  );
   const [notesFolder, setNotesFolder] = useState(
     project?.documentsFolder ?? "",
   );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const repositoryFolderLabel = t(
+    path ? "Change repository folder" : "Choose repository folder",
+  );
+  const notesFolderLabel = t(
+    notesFolder ? "Change notes folder" : "Choose notes folder",
+  );
   async function choose() {
     try {
       const chosen = await chooseDirectory();
@@ -91,7 +87,8 @@ export function ProjectComposer({
     <Modal
       title={project ? t("Edit project") : t("Add project")}
       onClose={onClose}
-      className="project-modal"
+      className="project-modal project-composer"
+      hideClose
     >
       <form className="modal-form" onSubmit={submit}>
         <div className="modal-body scroll">
@@ -105,275 +102,107 @@ export function ProjectComposer({
                 autoComplete="off"
                 maxLength={80}
                 value={name}
+                onFocus={(event) => {
+                  if (project && !nameFocused.current) {
+                    const input = event.currentTarget;
+                    input.setSelectionRange(
+                      input.value.length,
+                      input.value.length,
+                    );
+                  }
+                  nameFocused.current = true;
+                }}
                 onChange={(e) => setName(e.target.value)}
                 placeholder={t("E.g. Atlas")}
               />
             )}
           </Field>
-          <Field label={t("Color")}>
-            {({ id, labelId }) => (
-              <ColorPicker
-                id={id}
-                labelId={labelId}
-                value={color}
-                onChange={setColor}
-              />
-            )}
-          </Field>
-          <Field label={t("Icon")}>
-            {({ id, labelId }) => (
-              <IconPicker
-                id={id}
-                labelId={labelId}
-                name={name}
-                hue={projectHues[color % projectHues.length]}
-                value={icon}
-                onChange={setIcon}
-              />
-            )}
-          </Field>
-          <Field
-            label={t("Local repository, optional")}
-            hint={
-              project
-                ? t(
-                    "If the repository moved, point to the new folder. The tasks and activity stay in the project.",
-                  )
-                : t(
-                    "Without a repository, the board works normally, but the Git history is unavailable.",
-                  )
-            }
+          <AppearancePicker
+            name={name}
+            color={color}
+            icon={icon}
+            onColor={setColor}
+            onIcon={setIcon}
+          />
+          <section
+            className="project-folders"
+            aria-label={t("Folders · optional")}
           >
-            {({ id, describedBy }) => (
-              <div className="input-row">
-                <input
-                  id={id}
-                  className="path-input"
-                  aria-describedby={describedBy}
-                  aria-invalid={Boolean(error) || undefined}
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={path}
-                  title={path || undefined}
-                  onChange={(e) => setPath(e.target.value)}
-                  placeholder={t("/path/to/repository")}
+            <h3>{t("Folders · optional")}</h3>
+            <div className="project-folder-row">
+              <Icon name="branch" size={17} />
+              <span
+                className="project-folder-detail"
+                data-tooltip={path || undefined}
+              >
+                {t("Local repository")}
+              </span>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={repositoryFolderLabel}
+                data-tooltip={repositoryFolderLabel}
+                onClick={choose}
+              >
+                <Icon name={path ? "arrowsSwap" : "folderPlus"} size={15} />
+              </button>
+            </div>
+            <div className="project-folder-row">
+              <Icon name="book" size={17} />
+              <span
+                className="project-folder-detail"
+                data-tooltip={notesFolder || undefined}
+              >
+                {t("Notes")}
+              </span>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label={notesFolderLabel}
+                data-tooltip={notesFolderLabel}
+                onClick={() =>
+                  void chooseDirectory(t("Project notes folder"))
+                    .then((chosen) => chosen && setNotesFolder(chosen))
+                    .catch((e) => setError(errorMessage(e)))
+                }
+              >
+                <Icon
+                  name={notesFolder ? "arrowsSwap" : "folderPlus"}
+                  size={15}
                 />
-                <button
-                  type="button"
-                  className="button"
-                  aria-label={t("Choose repository folder")}
-                  onClick={choose}
-                >
-                  <Icon name="folder" size={14} />
-                  {t("Choose…")}
-                </button>
-              </div>
-            )}
-          </Field>
-          <Field
-            label={t("Notes folder, optional")}
-            hint={t(
-              "The project's vault, with its .md notes. They show up in the Notes tab.",
-            )}
-          >
-            {({ id, describedBy }) => (
-              <div className="input-row">
-                <input
-                  id={id}
-                  className="path-input"
-                  aria-describedby={describedBy}
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={notesFolder}
-                  title={notesFolder || undefined}
-                  onChange={(e) => setNotesFolder(e.target.value)}
-                  placeholder={folderExample()}
-                />
-                <button
-                  type="button"
-                  className="button"
-                  aria-label={t("Choose notes folder")}
-                  onClick={() =>
-                    void chooseDirectory(t("Project notes folder"))
-                      .then((chosen) => chosen && setNotesFolder(chosen))
-                      .catch((e) => setError(errorMessage(e)))
-                  }
-                >
-                  <Icon name="folder" size={14} />
-                  {t("Choose…")}
-                </button>
-              </div>
-            )}
-          </Field>
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
+              </button>
+            </div>
+          </section>
+          <FormError message={error} />
         </div>
-        <footer className="modal-footer">
-          {project && onDelete ? (
-            <span className="footer-hint">
+        <ModalActions
+          onCancel={onClose}
+          leading={
+            project &&
+            onDelete && (
               <button
                 type="button"
                 className="button danger"
                 onClick={() => onDelete(project)}
               >
-                {t("Delete project…")}
+                <span className="button-label">{t("Delete project…")}</span>
               </button>
+            )
+          }
+        >
+          <PendingButton
+            type="submit"
+            className="button primary"
+            pending={busy}
+            pendingLabel={project ? t("Saving") : t("Creating")}
+          >
+            <span className="button-label">
+              {project ? t("Save project") : t("Create project")}
             </span>
-          ) : (
-            <span className="footer-hint">
-              {t("Each project keeps its own queue.")}
-            </span>
-          )}
-          <button type="button" className="button" onClick={onClose}>
-            {t("Cancel")}
-          </button>
-          <button className="button primary" disabled={busy} aria-busy={busy}>
-            {busy
-              ? t("Saving…")
-              : project
-                ? t("Save project")
-                : t("Create project")}
-          </button>
-        </footer>
+          </PendingButton>
+        </ModalActions>
       </form>
     </Modal>
-  );
-}
-
-/** Palette as a radio group: arrows move and choose, like native radios. */
-export function ColorPicker({
-  id,
-  labelId,
-  value,
-  onChange,
-  palette = projectHues.map((hue, index) => ({
-    value: hue,
-    name: hueNames[index],
-  })),
-}: {
-  id: string;
-  labelId: string;
-  /** None chosen yet: the first color takes the focus. */
-  value: number | null;
-  onChange: (value: number) => void;
-  /** The colors to choose from; the projects' by default. */
-  palette?: { value: string; name: string }[];
-}) {
-  const focused = value ?? 0;
-  function keyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const step =
-      event.key === "ArrowRight" || event.key === "ArrowDown"
-        ? 1
-        : event.key === "ArrowLeft" || event.key === "ArrowUp"
-          ? -1
-          : 0;
-    if (!step) return;
-    event.preventDefault();
-    const next = (focused + step + palette.length) % palette.length;
-    onChange(next);
-    event.currentTarget
-      .querySelector<HTMLElement>(`[data-hue="${next}"]`)
-      ?.focus();
-  }
-  return (
-    <div
-      className="color-picker"
-      role="radiogroup"
-      aria-labelledby={labelId}
-      onKeyDown={keyDown}
-    >
-      {palette.map(({ value: hue, name }, index) => (
-        <button
-          key={hue}
-          id={index === focused ? id : undefined}
-          type="button"
-          role="radio"
-          aria-checked={index === value}
-          aria-label={name}
-          data-tooltip={name}
-          data-hue={index}
-          tabIndex={index === focused ? 0 : -1}
-          className="color-option"
-          style={{ background: hue }}
-          onClick={() => onChange(index)}
-        />
-      ))}
-    </div>
-  );
-}
-
-/** The initial, then the project glyphs, as one radio group tinted with the chosen color. */
-export function IconPicker({
-  id,
-  labelId,
-  name,
-  hue,
-  value,
-  onChange,
-}: {
-  id: string;
-  labelId: string;
-  name: string;
-  hue: string;
-  value: string | null;
-  onChange: (value: string | null) => void;
-}) {
-  const options: { value: string | null; label: string }[] = [
-    { value: null, label: t("Name's initial") },
-    ...projectIcons.map((icon) => ({ value: icon.name, label: icon.label })),
-  ];
-  const at = Math.max(
-    0,
-    options.findIndex((option) => option.value === value),
-  );
-  function keyDown(event: KeyboardEvent<HTMLDivElement>) {
-    const step =
-      event.key === "ArrowRight" || event.key === "ArrowDown"
-        ? 1
-        : event.key === "ArrowLeft" || event.key === "ArrowUp"
-          ? -1
-          : 0;
-    if (!step) return;
-    event.preventDefault();
-    const next = (at + step + options.length) % options.length;
-    onChange(options[next].value);
-    event.currentTarget
-      .querySelector<HTMLElement>(`[data-option="${next}"]`)
-      ?.focus();
-  }
-  return (
-    <div
-      className="icon-picker"
-      role="radiogroup"
-      aria-labelledby={labelId}
-      style={{ "--hue": hue } as CSSProperties}
-      onKeyDown={keyDown}
-    >
-      {options.map((option, index) => (
-        <button
-          key={option.value ?? ""}
-          id={index === at ? id : undefined}
-          type="button"
-          role="radio"
-          aria-checked={index === at}
-          aria-label={option.label}
-          data-tooltip={option.label}
-          data-option={index}
-          tabIndex={index === at ? 0 : -1}
-          className="icon-option"
-          onClick={() => onChange(option.value)}
-        >
-          {option.value ? (
-            <Icon name={option.value as IconName} size={15} />
-          ) : (
-            initialOf(name || "A")
-          )}
-        </button>
-      ))}
-    </div>
   );
 }
 
@@ -394,6 +223,7 @@ export function ProjectDelete({
   return (
     <Modal
       title={t("Delete project?")}
+      hideClose
       className="confirm-modal"
       onClose={onClose}
     >
@@ -410,22 +240,14 @@ export function ProjectDelete({
                 ])}
           {t(". The repository folder is not touched. This can't be undone.")}
         </p>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError message={error} />
       </div>
-      <footer className="modal-footer">
-        <span className="footer-hint" />
-        <button type="button" className="button" onClick={onClose}>
-          {t("Cancel")}
-        </button>
-        <button
+      <ModalActions onCancel={onClose}>
+        <PendingButton
           type="button"
           className="button danger"
-          disabled={busy}
-          aria-busy={busy}
+          pending={busy}
+          pendingLabel={t("Deleting")}
           onClick={() => {
             setBusy(true);
             deleteProject(project.id)
@@ -436,9 +258,9 @@ export function ProjectDelete({
               });
           }}
         >
-          {busy ? t("Deleting…") : t("Delete project")}
-        </button>
-      </footer>
+          <span className="button-label">{t("Delete project")}</span>
+        </PendingButton>
+      </ModalActions>
     </Modal>
   );
 }

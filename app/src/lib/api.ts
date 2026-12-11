@@ -1,4 +1,6 @@
 import type {
+  Area,
+  FlowStage,
   Category,
   Snapshot,
   Task,
@@ -7,7 +9,7 @@ import type {
   TaskDetails,
   TaskEvent,
   TaskNote,
-  SearchResult,
+  WorkspaceSearch,
   GitSnapshot,
   CommitDetails,
   FileDiff,
@@ -43,6 +45,10 @@ export async function call<T>(
   return body.result;
 }
 export const loadSnapshot = () => call<Snapshot>("load_snapshot");
+export const pollSnapshot = (version: string | null) =>
+  call<{ version: string; snapshot: Snapshot | null }>("poll_snapshot", {
+    version,
+  });
 export const saveProject = (
   name: string,
   repositoryPath: string | null,
@@ -99,13 +105,6 @@ export const saveGoal = (
     targetDate,
     version,
   });
-/** Puts the goal right after `afterId` in its project's list (or at the top). */
-export const moveGoal = (goal: Goal, afterId: string | null) =>
-  call<Goal[]>("move_goal", {
-    goalId: goal.id,
-    projectId: goal.projectId,
-    afterId,
-  });
 export const completeGoal = (goal: Goal, completed: boolean) =>
   call<Goal>("complete_goal", {
     goalId: goal.id,
@@ -117,16 +116,20 @@ export const deleteGoal = (goal: Goal) =>
   call<null>("delete_goal", { goalId: goal.id, projectId: goal.projectId });
 export const createCategory = (projectId: string, name: string) =>
   call<Category>("create_category", { projectId, name });
-export const deleteCategory = (
+export const deleteCategories = (
   projectId: string,
-  name: string,
+  names: string[],
   replacement: string | null,
 ) =>
-  call<{ moved: number }>("delete_category", {
+  call<{ moved: number }>("delete_categories", {
     projectId,
-    name,
+    names,
     replacement,
   });
+export const createArea = (projectId: string, name: string) =>
+  call<Area>("create_area", { projectId, name });
+export const deleteAreas = (projectId: string, names: string[]) =>
+  call<number>("delete_areas", { projectId, names });
 export const deleteTask = (task: Task) =>
   call<void>("delete_task", { taskId: task.id, projectId: task.projectId });
 export const taskDetails = (task: Task) =>
@@ -148,8 +151,8 @@ export const deleteNote = (task: Task, noteId: string) =>
     taskId: task.id,
     projectId: task.projectId,
   });
-export const searchTasks = (query: string) =>
-  call<SearchResult[]>("search_tasks", { query });
+export const searchWorkspace = (query: string) =>
+  call<WorkspaceSearch>("search_workspace", { query });
 /** Local branches of the project's repository, most recently committed first. */
 export const listBranches = (projectId: string) =>
   call<string[]>("list_branches", { projectId });
@@ -159,6 +162,12 @@ export const gitCommitDetails = (projectId: string, commitId: string) =>
   call<CommitDetails>("git_commit_details", { projectId, commitId });
 export const gitWorkingDiff = (projectId: string) =>
   call<FileDiff[]>("git_working_diff", { projectId });
+export const gitDiffContext = (
+  projectId: string,
+  blob: string,
+  start: number,
+  count: number,
+) => call<string[]>("git_diff_context", { projectId, blob, start, count });
 /** What the commits after `base` up to `head` changed together. */
 export const gitRangeDiff = (projectId: string, base: string, head: string) =>
   call<FileDiff[]>("git_range_diff", { projectId, base, head });
@@ -266,6 +275,8 @@ export const createDocumentFolder = (projectId: string, path: string) =>
 /** Renames a note or folder in place and returns its new path; attachments follow it. */
 export const renameDocument = (projectId: string, path: string, name: string) =>
   call<string>("rename_document", { projectId, path, name });
+export const moveDocument = (projectId: string, path: string, folder: string) =>
+  call<string>("move_document", { projectId, path, folder });
 /** Moves a note or folder, with what is inside it, to the system's trash. */
 export const trashDocument = (projectId: string, path: string) =>
   call<void>("trash_document", { projectId, path });
@@ -321,3 +332,28 @@ export async function revealPath(path: string): Promise<void> {
 /** Readable message for errors from the Tauri IPC (strings) and the dev bridge (Error). */
 export const errorMessage = (error: unknown) =>
   known(error instanceof Error ? error.message : String(error));
+
+export const moveFlowTask = (
+  task: Task,
+  stageId: string,
+  afterId: string | null,
+) =>
+  call<Task>("move_flow_task", {
+    taskId: task.id,
+    projectId: task.projectId,
+    stageId,
+    afterId,
+  });
+export const saveFlowStage = (
+  projectId: string,
+  stageId: string | null,
+  name: string,
+  status: Task["status"],
+) => call<FlowStage>("save_flow_stage", { projectId, stageId, name, status });
+export const moveFlowStage = (
+  projectId: string,
+  stageId: string,
+  afterId: string | null,
+) => call<FlowStage[]>("move_flow_stage", { projectId, stageId, afterId });
+export const deleteFlowStage = (projectId: string, stageId: string) =>
+  call<null>("delete_flow_stage", { projectId, stageId });

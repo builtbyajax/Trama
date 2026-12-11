@@ -1,29 +1,44 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { nextBoardStatus } from "../lib/boardKeyboard";
-import { statusTitle, type Task, type TaskStatus } from "../lib/types";
+import type { Task, TaskStatus } from "../lib/types";
 import { t } from "../lib/i18n";
 
-export type BoardColumns = Record<TaskStatus, Task[]>;
+/** A board column, left to right: a stage, or a status without one. */
+export interface BoardColumn {
+  id: string;
+  name: string;
+  status: TaskStatus;
+  /** Set when the column is a stage: a card dropped in it takes that stage. */
+  stageId?: string;
+  tasks: Task[];
+}
 /** A keyboard move in progress: target column and index among the column's other cards. */
-type Move = { taskId: string; status: TaskStatus; index: number };
+type Move = { taskId: string; column: string; index: number };
 
 /**
  * Keyboard moves: Space picks a card up, ←/→ choose the column (entering at the top, as before),
  * ↑/↓ choose the position, Space drops it and Esc cancels.
  */
 export function useBoardKeyboard(
-  columns: BoardColumns,
-  onMove: (id: string, status: TaskStatus, afterId: string | null) => void,
+  columns: BoardColumn[],
+  onMove: (
+    id: string,
+    status: TaskStatus,
+    afterId: string | null,
+    stageId?: string,
+  ) => void,
 ) {
   const [move, setMove] = useState<Move | null>(null);
   const current = useRef<Move | null>(null);
-  const committed = useRef<{ id: string; status: TaskStatus } | null>(null);
+  const committed = useRef<{ id: string; column: string } | null>(null);
   const [announcement, setAnnouncement] = useState("");
-  const all = Object.values(columns).flat();
-  const others = (status: TaskStatus, taskId: string) =>
-    columns[status].filter((task) => task.id !== taskId);
+  const all = columns.flatMap((column) => column.tasks);
+  const columnOf = (task: Task) =>
+    columns.find((column) => column.tasks.some((t) => t.id === task.id));
+  const byId = (id: string) => columns.find((column) => column.id === id);
+  const others = (id: string, taskId: string) =>
+    (byId(id)?.tasks ?? []).filter((task) => task.id !== taskId);
   const originIndex = (task: Task) =>
-    columns[task.status].findIndex((t) => t.id === task.id);
+    columnOf(task)?.tasks.findIndex((t) => t.id === task.id) ?? 0;
   function update(value: Move | null) {
     current.current = value;
     setMove(value);
@@ -37,7 +52,7 @@ export function useBoardKeyboard(
     const finished = committed.current;
     if (
       finished &&
-      columns[finished.status]?.some((t) => t.id === finished.id)
+      byId(finished.column)?.tasks.some((t) => t.id === finished.id)
     ) {
       // Keep focus on the moved card once it is drawn in its new place.
       const card = document.querySelector<HTMLElement>(
@@ -50,8 +65,8 @@ export function useBoardKeyboard(
     if (current.current && !all.some((t) => t.id === current.current?.taskId))
       update(null);
   }, [columns]);
-  const where = (status: TaskStatus, index: number, total: number) =>
-    t("{0}, position {1} of {2}", [statusTitle[status], index + 1, total + 1]);
+  const where = (id: string, index: number, total: number) =>
+    t("{0}, position {1} of {2}", [byId(id)?.name ?? "", index + 1, total + 1]);
   function handle(task: Task, event: KeyboardEvent<HTMLDivElement>): boolean {
     const active = current.current?.taskId === task.id ? current.current : null;
     const stop = () => {
@@ -62,26 +77,35 @@ export function useBoardKeyboard(
       stop();
       if (active) {
         update(null);
-        const list = others(active.status, task.id);
+        const list = others(active.column, task.id);
+        const column = byId(active.column);
         const unchanged =
-          active.status === task.status && active.index === originIndex(task);
-        if (!unchanged) {
-          committed.current = { id: task.id, status: active.status };
-          onMove(task.id, active.status, list[active.index - 1]?.id ?? null);
+          active.column === columnOf(task)?.id &&
+          active.index === originIndex(task);
+        if (!unchanged && column) {
+          committed.current = { id: task.id, column: column.id };
+          onMove(
+            task.id,
+            column.status,
+            list[active.index - 1]?.id ?? null,
+            column.stageId,
+          );
         }
         setAnnouncement(
           unchanged
             ? t("{0}. Stays in the same place.", [task.title])
             : t("{0}. Moved to {1}.", [
                 task.title,
-                where(active.status, active.index, list.length),
+                where(active.column, active.index, list.length),
               ]),
         );
       } else {
         committed.current = null;
+        const column = columnOf(task);
+        if (!column) return false;
         update({
           taskId: task.id,
-          status: task.status,
+          column: column.id,
           index: originIndex(task),
         });
         setAnnouncement(
@@ -100,22 +124,22 @@ export function useBoardKeyboard(
     }
     let next: Move | null = null;
     if (event.code === "ArrowLeft" || event.code === "ArrowRight") {
-      const status = nextBoardStatus(
-        active.status,
-        event.code === "ArrowRight" ? 1 : -1,
-      );
+      const at = columns.findIndex((column) => column.id === active.column);
+      const step = event.code === "ArrowRight" ? 1 : -1;
+      const column =
+        columns[Math.max(0, Math.min(columns.length - 1, at + step))].id;
       next = {
         ...active,
-        status,
+        column,
         index:
-          status === active.status
+          column === active.column
             ? active.index
-            : status === task.status
+            : column === columnOf(task)?.id
               ? originIndex(task)
               : 0,
       };
     } else if (event.code === "ArrowUp" || event.code === "ArrowDown") {
-      const last = others(active.status, task.id).length;
+      const last = others(active.column, task.id).length;
       const step = event.code === "ArrowDown" ? 1 : -1;
       next = {
         ...active,
@@ -127,7 +151,7 @@ export function useBoardKeyboard(
     update(next);
     setAnnouncement(
       t("Target: {0}. Press Space to drop or Esc to cancel.", [
-        where(next.status, next.index, others(next.status, task.id).length),
+        where(next.column, next.index, others(next.column, task.id).length),
       ]),
     );
     return true;
@@ -143,7 +167,7 @@ export function useBoardKeyboard(
     changed: Boolean(
       move &&
       task &&
-      (move.status !== task.status || move.index !== originIndex(task)),
+      (move.column !== columnOf(task)?.id || move.index !== originIndex(task)),
     ),
   };
 }

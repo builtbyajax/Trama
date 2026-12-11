@@ -5,10 +5,61 @@ use crate::{
     workspaces,
 };
 use serde_json::{json, Value};
+use std::{path::PathBuf, sync::Mutex};
+
+#[derive(Default)]
+struct SnapshotReader {
+    generation: u64,
+    workspace: Option<(PathBuf, Store)>,
+}
+
+impl SnapshotReader {
+    fn poll(&mut self, path: PathBuf, known: Option<&str>) -> store::Result<Value> {
+        if !self
+            .workspace
+            .as_ref()
+            .is_some_and(|(open, _)| open == &path)
+        {
+            self.workspace = Some((path.clone(), Store::open(&path)?));
+            self.generation += 1;
+        }
+        let (_, store) = self.workspace.as_ref().expect("workspace opened above");
+        store.check_supported_schema()?;
+        store.end_stale_sessions()?;
+        let (data, local, idle) = store.snapshot_version()?;
+        let version = format!("{}:{data}:{local}:{idle}", self.generation);
+        let snapshot = if known == Some(&version) {
+            None
+        } else {
+            Some(store.snapshot()?)
+        };
+        Ok(json!({"version": version, "snapshot": snapshot}))
+    }
+}
+
+static SNAPSHOT_READER: Mutex<SnapshotReader> = Mutex::new(SnapshotReader {
+    generation: 0,
+    workspace: None,
+});
+
+fn snapshot_reader() -> std::sync::MutexGuard<'static, SnapshotReader> {
+    SNAPSHOT_READER
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+}
 fn text<'a>(args: &'a Value, name: &str) -> store::Result<&'a str> {
     args[name]
         .as_str()
         .ok_or_else(|| format!("Missing argument: {name}"))
+}
+fn names(args: &Value) -> store::Result<Vec<&str>> {
+    args["names"]
+        .as_array()
+        .filter(|names| !names.is_empty())
+        .ok_or("Choose at least one item.")?
+        .iter()
+        .map(|name| name.as_str().ok_or_else(|| "Invalid name.".into()))
+        .collect()
 }
 fn encoded<T: serde::Serialize>(value: store::Result<T>) -> store::Result<Value> {
     serde_json::to_value(value?).map_err(|e| e.to_string())
@@ -16,6 +67,26 @@ fn encoded<T: serde::Serialize>(value: store::Result<T>) -> store::Result<Value>
 pub fn execute(command: &str, args: Value) -> store::Result<Value> {
     // Workspace commands come before opening the database: they choose which one that is.
     let workspace = || text(&args, "path");
+    // Keep workspace changes and their reader in sync, including closing a file before deletion.
+    let mut reader = matches!(
+        command,
+        "poll_snapshot"
+            | "open_workspace"
+            | "create_workspace"
+            | "switch_workspace"
+            | "remove_workspace"
+            | "delete_workspace"
+    )
+    .then(snapshot_reader);
+    if command == "poll_snapshot" {
+        return reader
+            .as_mut()
+            .expect("reader acquired above")
+            .poll(store::default_database_path()?, args["version"].as_str());
+    }
+    if let Some(reader) = &mut reader {
+        reader.workspace = None;
+    }
     match command {
         "list_workspaces" => return encoded(Ok(workspaces::list())),
         "dismiss_organized" => return encoded(workspaces::dismiss_organized()),
@@ -23,14 +94,13 @@ pub fn execute(command: &str, args: Value) -> store::Result<Value> {
         "set_keep_awake" => return encoded(workspaces::set_keep_awake(text(&args, "mode")?)),
         // The MCP server ships next to the app's executable, so Preferences can show the command.
         "agent_path" => {
-            let name = if cfg!(windows) {
-                "trama-agent.exe"
-            } else {
-                "trama-agent"
-            };
             return encoded(
                 std::env::current_exe()
-                    .map(|exe| exe.with_file_name(name).to_string_lossy().into_owned())
+                    .map(|exe| {
+                        exe.with_file_name(crate::process::agent_executable())
+                            .to_string_lossy()
+                            .into_owned()
+                    })
                     .map_err(|e| e.to_string()),
             );
         }
@@ -127,6 +197,27 @@ pub fn execute(command: &str, args: Value) -> store::Result<Value> {
             }
             encoded(store.edit_task(task()?, patch))
         }
+        "save_flow_stage" => encoded(store.save_flow_stage(
+            project()?,
+            args["stageId"].as_str(),
+            text(&args, "name")?,
+            text(&args, "status")?,
+        )),
+        "move_flow_stage" => encoded(store.move_flow_stage(
+            project()?,
+            text(&args, "stageId")?,
+            args["afterId"].as_str(),
+        )),
+        "delete_flow_stage" => {
+            encoded(store.delete_flow_stage(project()?, text(&args, "stageId")?))
+        }
+        "move_flow_task" => encoded(store.move_flow_task(
+            task()?,
+            project()?,
+            text(&args, "stageId")?,
+            args["afterId"].as_str(),
+            "user",
+        )),
         "move_task" => encoded(store.move_task(
             task()?,
             project()?,
@@ -139,6 +230,13 @@ pub fn execute(command: &str, args: Value) -> store::Result<Value> {
             text(&args, "name")?,
             args["replacement"].as_str(),
         )),
+        "delete_categories" => encoded(store.delete_categories(
+            project()?,
+            &names(&args)?,
+            args["replacement"].as_str(),
+        )),
+        "create_area" => encoded(store.create_area(project()?, text(&args, "name")?)),
+        "delete_areas" => encoded(store.delete_areas(project()?, &names(&args)?, "user")),
         "save_goal" => encoded(store.save_goal(
             args["goalId"].as_str(),
             project()?,
@@ -147,9 +245,6 @@ pub fn execute(command: &str, args: Value) -> store::Result<Value> {
             args["targetDate"].as_str(),
             args["version"].as_str(),
         )),
-        "move_goal" => {
-            encoded(store.move_goal(text(&args, "goalId")?, project()?, args["afterId"].as_str()))
-        }
         "complete_goal" => encoded(
             store.complete_goal(
                 text(&args, "goalId")?,
@@ -193,6 +288,11 @@ pub fn execute(command: &str, args: Value) -> store::Result<Value> {
         "rename_document" => {
             encoded(store.rename_document(project()?, text(&args, "path")?, text(&args, "name")?))
         }
+        "move_document" => encoded(store.move_document(
+            project()?,
+            text(&args, "path")?,
+            args["folder"].as_str().ok_or("Missing folder.")?,
+        )),
         "trash_document" => encoded(documents::trash(
             &store.documents_root(project()?)?,
             text(&args, "path")?,
@@ -213,10 +313,25 @@ pub fn execute(command: &str, args: Value) -> store::Result<Value> {
             encoded(store.detach_document(task()?, project()?, text(&args, "path")?, "user"))
         }
         "search_tasks" => encoded(store.search(text(&args, "query")?)),
+        "search_workspace" => encoded(store.search_workspace(text(&args, "query")?)),
         "list_branches" => encoded(git::local_branches(&path()?)),
-        "git_snapshot" => encoded(git::snapshot(&path()?, 100)),
+        "git_snapshot" => encoded(git::history(&path()?, 100)),
         "git_commit_details" => encoded(git::commit_details(&path()?, text(&args, "commitId")?)),
         "git_working_diff" => encoded(git::working_diff(&path()?)),
+        "git_diff_context" => {
+            let line_number = |key: &str| {
+                args[key]
+                    .as_u64()
+                    .and_then(|number| usize::try_from(number).ok())
+                    .ok_or_else(|| "Invalid diff context.".to_string())
+            };
+            encoded(git::diff_context(
+                &path()?,
+                text(&args, "blob")?,
+                line_number("start")?,
+                line_number("count")?,
+            ))
+        }
         "git_range_diff" => encoded(git::range_diff(
             &path()?,
             text(&args, "base")?,
@@ -233,12 +348,20 @@ pub fn execute(command: &str, args: Value) -> store::Result<Value> {
     }
 }
 
-/// The browser preview has no Tauri dialog; the development bridge asks macOS for a folder.
-#[cfg(feature = "dev-bridge")]
+/// The development bridge opens the native folder picker for the browser preview.
+#[cfg(all(feature = "dev-bridge", windows))]
 fn choose_directory(title: &str, default: Option<&str>) -> store::Result<Option<String>> {
-    if !cfg!(target_os = "macos") {
-        return Err("The browser's folder picker only exists on macOS.".into());
+    let mut dialog = rfd::FileDialog::new().set_title(title);
+    if let Some(path) = default.filter(|path| std::path::Path::new(path).is_dir()) {
+        dialog = dialog.set_directory(path);
     }
+    Ok(dialog
+        .pick_folder()
+        .map(|path| path.to_string_lossy().into_owned()))
+}
+
+#[cfg(all(feature = "dev-bridge", target_os = "macos"))]
+fn choose_directory(title: &str, default: Option<&str>) -> store::Result<Option<String>> {
     let quote = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
     let location = default
         .filter(|d| std::path::Path::new(d).is_dir())
@@ -260,12 +383,23 @@ fn choose_directory(title: &str, default: Option<&str>) -> store::Result<Option<
     Ok((!path.is_empty()).then(|| path.trim_end_matches('/').to_string()))
 }
 
-/// The browser preview's stand-in for the app's file dialog: a database file from Finder.
-#[cfg(feature = "dev-bridge")]
+#[cfg(all(feature = "dev-bridge", not(any(windows, target_os = "macos"))))]
+fn choose_directory(_: &str, _: Option<&str>) -> store::Result<Option<String>> {
+    Err("The browser's folder picker is unavailable on this platform.".into())
+}
+
+/// The development bridge opens the native workspace file picker for the browser preview.
+#[cfg(all(feature = "dev-bridge", windows))]
 fn choose_file(title: &str) -> store::Result<Option<String>> {
-    if !cfg!(target_os = "macos") {
-        return Err("The browser's file picker only exists on macOS.".into());
-    }
+    Ok(rfd::FileDialog::new()
+        .set_title(title)
+        .add_filter("Trama", &["sqlite", "db"])
+        .pick_file()
+        .map(|path| path.to_string_lossy().into_owned()))
+}
+
+#[cfg(all(feature = "dev-bridge", target_os = "macos"))]
+fn choose_file(title: &str) -> store::Result<Option<String>> {
     let script = format!(
         "POSIX path of (choose file with prompt \"{}\" of type {{\"sqlite\", \"db\"}})",
         title.replace('\\', "\\\\").replace('"', "\\\"")
@@ -276,4 +410,35 @@ fn choose_file(title: &str) -> store::Result<Option<String>> {
         .map_err(|e| e.to_string())?;
     let path = String::from_utf8_lossy(&output.stdout).trim().to_string();
     Ok((output.status.success() && !path.is_empty()).then_some(path))
+}
+
+#[cfg(all(feature = "dev-bridge", not(any(windows, target_os = "macos"))))]
+fn choose_file(_: &str) -> store::Result<Option<String>> {
+    Err("The browser's file picker is unavailable on this platform.".into())
+}
+
+#[cfg(test)]
+mod snapshot_reader_tests {
+    use super::*;
+
+    #[test]
+    fn polls_without_writing_and_notices_another_connection_commit() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("workspace.sqlite");
+        let writer = Store::open(&path).unwrap();
+        let mut reader = SnapshotReader::default();
+        let first = reader.poll(path.clone(), None).unwrap();
+        let version = first["version"].as_str();
+        writer.db.execute_batch("BEGIN IMMEDIATE").unwrap();
+        let unchanged = reader.poll(path.clone(), version).unwrap();
+        assert!(unchanged["snapshot"].is_null());
+        let opened = Store::open(&path).unwrap();
+        assert!(opened.snapshot().unwrap().projects.is_empty());
+        writer.db.execute_batch(
+            "INSERT INTO projects (id, name, created_at) VALUES ('new', 'New project', 0); COMMIT;",
+        ).unwrap();
+        let updated = reader.poll(path, version).unwrap();
+        assert_ne!(updated["version"], first["version"]);
+        assert_eq!(updated["snapshot"]["projects"][0]["name"], "New project");
+    }
 }

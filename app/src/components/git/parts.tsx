@@ -6,24 +6,17 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { copyText, errorMessage } from "../../lib/api";
-import { changeLetter, changeTitle, splitPath, totals } from "../../lib/diff";
+import { errorMessage } from "../../lib/api";
+import { changeLetter, splitPath, totals } from "../../lib/diff";
 import {
   frontState,
   type Front,
   type Fronts,
   type Reach,
 } from "../../lib/fronts";
-import { Icon } from "../Icon";
+import { CopyIcon, Icon } from "../Icon";
 import { dateTime, type FileDiff, type GitCommit } from "../../lib/types";
 import { locale, t } from "../../lib/i18n";
-
-export const prState = (state: string) =>
-  state === "open"
-    ? t("Open|state")
-    : state === "merged"
-      ? t("Merged")
-      : t("Closed");
 
 const day = new Intl.DateTimeFormat(locale, {
   day: "2-digit",
@@ -135,6 +128,7 @@ function PeekCard({
   refs,
   files,
   at,
+  onCopyHash,
   onEnter,
   onLeave,
 }: {
@@ -142,10 +136,11 @@ function PeekCard({
   refs?: ReactNode;
   files?: () => Promise<FileDiff[]>;
   at: { left: number; top: number };
+  onCopyHash: (hash: string) => Promise<boolean>;
   onEnter: () => void;
   onLeave: () => void;
 }) {
-  const [copied, setCopied] = useState<"" | "done" | "failed">("");
+  const [copyCount, setCopyCount] = useState(0);
   const [sum, setSum] = useState<{
     count: number;
     additions: number;
@@ -162,10 +157,10 @@ function PeekCard({
     };
   }, []);
   useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(""), 1500);
+    if (!copyCount) return;
+    const timer = window.setTimeout(() => setCopyCount(0), 1500);
     return () => window.clearTimeout(timer);
-  }, [copied]);
+  }, [copyCount]);
   // The card is a child of the row in React, so its clicks must not select or open the commit.
   const stop = (event: { stopPropagation: () => void }) =>
     event.stopPropagation();
@@ -194,25 +189,17 @@ function PeekCard({
             {when(commit.date)} ({dateTime(commit.date)})
           </span>
         </span>
-        {copied && (
-          <span className="commit-peek-done">
-            {copied === "done" ? t("Hash copied") : t("Couldn't copy")}
-          </span>
-        )}
         <button
           type="button"
           className="commit-peek-hash"
-          title={commit.id}
+          data-tooltip={commit.id}
           aria-label={t("Copy hash {0}", [commit.shortId])}
-          onClick={() =>
-            void copyText(commit.id).then(
-              () => setCopied("done"),
-              () => setCopied("failed"),
-            )
-          }
+          onClick={async () => {
+            if (await onCopyHash(commit.id)) setCopyCount((count) => count + 1);
+          }}
         >
-          <Icon name={copied === "done" ? "check" : "copy"} size={12} />
-          {commit.shortId}
+          <CopyIcon copied={copyCount > 0} size={12} />
+          <span className="button-label">{commit.shortId}</span>
         </button>
       </span>
       <span className="commit-peek-subject">{commit.subject}</span>
@@ -256,6 +243,7 @@ function PeekCard({
  */
 function useCommitPeek(
   commit: GitCommit,
+  onCopyHash: (hash: string) => Promise<boolean>,
   refs?: ReactNode,
   files?: () => Promise<FileDiff[]>,
 ) {
@@ -316,6 +304,7 @@ function useCommitPeek(
         refs={refs}
         files={files}
         at={at}
+        onCopyHash={onCopyHash}
         onEnter={() => {
           card.current = true;
           clear();
@@ -335,6 +324,7 @@ export function CommitPeek({
   commit,
   refs,
   files,
+  onCopyHash,
   children,
 }: {
   commit: GitCommit;
@@ -342,11 +332,12 @@ export function CommitPeek({
   refs?: ReactNode;
   /** Its changed files, loaded when the card opens for the count of lines. */
   files?: () => Promise<FileDiff[]>;
+  onCopyHash: (hash: string) => Promise<boolean>;
   children: (
     handlers: ReturnType<typeof useCommitPeek>["handlers"],
   ) => ReactNode;
 }) {
-  const { handlers, peek } = useCommitPeek(commit, refs, files);
+  const { handlers, peek } = useCommitPeek(commit, onCopyHash, refs, files);
   return (
     <>
       {children(handlers)}
@@ -425,7 +416,7 @@ export function RefBadges({
       {hidden.length > 0 && (
         <span
           className="ref-more"
-          title={hidden
+          data-tooltip={hidden
             .map((ref) => ref.replace("HEAD -> ", "").replace("tag: ", ""))
             .join(", ")}
         >
@@ -437,7 +428,7 @@ export function RefBadges({
 }
 
 /** A branch or tag pointing at a commit, tinted with its line in the graph. */
-export function RefBadge({
+function RefBadge({
   label,
   tint,
   local,
@@ -456,13 +447,12 @@ export function RefBadge({
   if (name === "HEAD" || name.endsWith("/HEAD")) return null;
   return (
     <span
-      className={`ref-badge ${remote ? "remote" : ""}`}
+      className="ref-badge"
       style={{
         color: tint,
-        borderColor: `${tint}66`,
         background: `${tint}14`,
       }}
-      title={
+      data-tooltip={
         upstream
           ? t("{0}: in sync with {1}", [name, upstream])
           : current
@@ -474,7 +464,6 @@ export function RefBadge({
                 : name
       }
     >
-      {current && <span className="ref-current" aria-hidden="true" />}
       {/* The cloud marks a commit already on the remote: a remote branch, or a local one in sync. */}
       {!tag && (
         <Icon name={remote || upstream ? "cloud" : "branch"} size={10} />
@@ -487,22 +476,12 @@ export function RefBadge({
 export function FilePath({ path }: { path: string }) {
   const { folder, name } = splitPath(path);
   return (
-    <span className="file-path" title={path}>
+    <span className="file-path">
       <span className="file-name">{name}</span>
       {/* Marks keep leading dots and slashes in place inside the right-to-left truncation. */}
       {folder && (
         <span className="file-folder">{`‎${folder.replace(/\/$/, "")}‎`}</span>
       )}
-    </span>
-  );
-}
-
-export function DiffStats({ files }: { files: FileDiff[] }) {
-  const sum = totals(files);
-  return (
-    <span className="diff-stats">
-      <b>+{sum.additions}</b>
-      <i>−{sum.deletions}</i>
     </span>
   );
 }
@@ -550,7 +529,6 @@ export function FileRows({
           <button
             type="button"
             className="file-item with-blocks"
-            title={`${changeTitle(f.change)}: ${f.oldPath ? `${f.oldPath} → ` : ""}${f.path}`}
             onClick={() => onOpen(f.path)}
           >
             <code className={`change-code ${f.change}`}>

@@ -1,3 +1,4 @@
+import { useOverlayExit } from "../hooks/useOverlayExit";
 import {
   useCallback,
   useEffect,
@@ -10,6 +11,8 @@ import {
 import { createPortal } from "react-dom";
 import { searchKey, usePopover } from "../hooks/usePopover";
 import { Icon } from "./Icon";
+import { FilterPill } from "./FilterPill";
+import { PopoverSearch } from "./PopoverSearch";
 import { t } from "../lib/i18n";
 
 export interface SelectOption<T extends string> {
@@ -49,7 +52,10 @@ export function Select<T extends string>({
   disabled = false,
   search,
   align,
+  popupMinWidth,
+  popupMaxHeight,
   mark,
+  filterPill,
 }: {
   value: T;
   options: SelectOption<T>[];
@@ -66,13 +72,19 @@ export function Select<T extends string>({
   search?: string;
   /** "end" opens the list from the trigger's right edge, towards the left. */
   align?: "start" | "end";
+  popupMinWidth?: number;
+  popupMaxHeight?: number;
   /** Shown in the trigger instead of the chosen option's icon. */
   mark?: ReactNode;
+  /** Render as a filter pill, with a separate reset action when the filter is active. */
+  filterPill?: { label: string; onClear?: () => void };
 }) {
   const listId = useId();
   const optionId = (index: number) => `${listId}-o${index}`;
   const trigger = useRef<HTMLButtonElement>(null);
+  const pill = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(list);
   const typed = useRef({ text: "", at: 0 });
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -90,11 +102,19 @@ export function Select<T extends string>({
   // A form field's list matches the field; a small chip's list needs room beyond the chip. Lists
   // with group headings run longer, so they get the room to show whole. A searchable list holds
   // names, which need more room still.
-  const { style, container } = usePopover(open, trigger, list, close, {
-    minWidth: searching ? 230 : size === "sm" ? 180 : 0,
-    maxHeight: options.some((option) => option.group) ? 440 : undefined,
-    align,
-  });
+  const { style, container } = usePopover(
+    open,
+    filterPill ? pill : trigger,
+    list,
+    close,
+    {
+      minWidth: popupMinWidth ?? (searching ? 230 : size === "sm" ? 180 : 0),
+      maxHeight:
+        popupMaxHeight ??
+        (options.some((option) => option.group) ? 440 : undefined),
+      align,
+    },
+  );
   const selected = options.find((option) => option.value === value);
   useEffect(() => {
     if (open)
@@ -192,47 +212,77 @@ export function Select<T extends string>({
         }
     }
   }
+  const button = (
+    <button
+      ref={trigger}
+      id={id}
+      type="button"
+      role="combobox"
+      aria-haspopup="listbox"
+      aria-expanded={open}
+      aria-controls={open ? listId : undefined}
+      aria-activedescendant={open ? optionId(active) : undefined}
+      aria-label={label}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      disabled={disabled}
+      className={
+        filterPill
+          ? "filter-pick-button"
+          : `select select-${size} ${open ? "open" : ""} ${className}`
+      }
+      onClick={() => {
+        // WebKit does not focus buttons on click; keyboard use needs the focus here.
+        trigger.current?.focus();
+        if (open) setOpen(false);
+        else show();
+      }}
+      onKeyDown={keyDown}
+    >
+      {selected?.dot && (
+        <span className="status-dot" style={{ background: selected.dot }} />
+      )}
+      {mark ?? selected?.icon}
+      <span className={filterPill ? "truncate" : "select-value"}>
+        {selected?.label ?? ""}
+      </span>
+      {!filterPill?.onClear && (
+        <Icon name="chevronDown" size={filterPill ? 11 : 12} />
+      )}
+    </button>
+  );
   return (
     <>
-      <button
-        ref={trigger}
-        id={id}
-        type="button"
-        role="combobox"
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-controls={open ? listId : undefined}
-        aria-activedescendant={open ? optionId(active) : undefined}
-        aria-label={label}
-        aria-labelledby={labelledBy}
-        aria-describedby={describedBy}
-        disabled={disabled}
-        className={`select select-${size} ${open ? "open" : ""} ${className}`}
-        onClick={() => {
-          // WebKit does not focus buttons on click; keyboard use needs the focus here.
-          trigger.current?.focus();
-          if (open) setOpen(false);
-          else show();
-        }}
-        onKeyDown={keyDown}
-      >
-        {selected?.dot && (
-          <span className="status-dot" style={{ background: selected.dot }} />
-        )}
-        {mark ?? selected?.icon}
-        <span className="select-value">{selected?.label ?? ""}</span>
-        <Icon name="chevronDown" size={12} />
-      </button>
+      {filterPill ? (
+        <FilterPill
+          ref={pill}
+          className={className}
+          label={filterPill.label}
+          open={open}
+          onClear={
+            filterPill.onClear &&
+            (() => {
+              close();
+              filterPill.onClear?.();
+              trigger.current?.focus();
+            })
+          }
+        >
+          {button}
+        </FilterPill>
+      ) : (
+        button
+      )}
       {open &&
         container &&
         createPortal(
           <div
-            ref={list}
-            className={`popover-list ${searching ? "category-menu" : "scroll"}`}
+            ref={overlayRef}
+            className={`popover-list${searching ? " searchable-popover" : ""}${trigger.current?.closest(".sidebar") ? " sidebar-popover" : ""}${trigger.current?.closest(".topbar") ? " topbar-popover" : ""}`}
             style={style}
           >
             {searching && (
-              <input
+              <PopoverSearch
                 autoFocus
                 role="combobox"
                 aria-label={search}
@@ -241,8 +291,6 @@ export function Select<T extends string>({
                 aria-activedescendant={
                   active < shown.length ? optionId(active) : undefined
                 }
-                autoComplete="off"
-                spellCheck={false}
                 placeholder={search}
                 value={query}
                 onChange={(event) => {
@@ -258,7 +306,7 @@ export function Select<T extends string>({
               tabIndex={-1}
               aria-label={label}
               aria-labelledby={labelledBy}
-              className={searching ? "scroll" : undefined}
+              className="popover-rows scroll"
               onMouseDown={(event) => event.preventDefault()}
             >
               {shown.map((option, index) => [

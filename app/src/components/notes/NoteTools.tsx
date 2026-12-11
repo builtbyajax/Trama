@@ -1,3 +1,4 @@
+import { useOverlayExit } from "../../hooks/useOverlayExit";
 import {
   useCallback,
   useEffect,
@@ -13,6 +14,7 @@ import { searchKey, usePopover } from "../../hooks/usePopover";
 import { noteName } from "../../lib/markdown";
 import { Icon, type IconName } from "../Icon";
 import { resolveNote } from "../Markdown";
+import { PopoverSearch } from "../PopoverSearch";
 import { locale, t } from "../../lib/i18n";
 
 /** What a line of Markdown is, as far as the toolbar can change it. */
@@ -259,6 +261,7 @@ function HeadingMenu({
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(popup);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const close = useCallback(() => setOpen(false), []);
@@ -323,29 +326,31 @@ function HeadingMenu({
         container &&
         createPortal(
           <div
-            ref={popup}
+            ref={overlayRef}
             role="listbox"
             aria-label={t("Line type")}
             className="popover-list note-heading-menu"
             style={style}
             onMouseDown={keepFocus}
           >
-            {headings.map((h, index) => (
-              <div
-                key={h.kind}
-                role="option"
-                aria-selected={h.kind === block}
-                className={`popover-option ${h.kind} ${index === active ? "active" : ""}`}
-                onMouseMove={() => setActive(index)}
-                onClick={() => {
-                  choose(index);
-                  area.current?.focus();
-                }}
-              >
-                <span className="popover-label">{h.label}</span>
-                {h.kind === block && <Icon name="check" size={13} />}
-              </div>
-            ))}
+            <div className="popover-rows" role="presentation">
+              {headings.map((h, index) => (
+                <div
+                  key={h.kind}
+                  role="option"
+                  aria-selected={h.kind === block}
+                  className={`popover-option ${h.kind} ${index === active ? "active" : ""}`}
+                  onMouseMove={() => setActive(index)}
+                  onClick={() => {
+                    choose(index);
+                    area.current?.focus();
+                  }}
+                >
+                  <span className="popover-label">{h.label}</span>
+                  {h.kind === block && <Icon name="check" size={13} />}
+                </div>
+              ))}
+            </div>
           </div>,
           container,
         )}
@@ -370,6 +375,7 @@ function NoteLinkMenu({
   const listId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(popup);
   const range = useRef<[number, number]>([0, 0]);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -469,21 +475,19 @@ function NoteLinkMenu({
         container &&
         createPortal(
           <div
-            ref={popup}
-            className="popover-list category-menu note-link-menu"
+            ref={overlayRef}
+            className="popover-list searchable-popover note-link-menu"
             style={style}
           >
-            <input
+            <PopoverSearch
               autoFocus
               role="combobox"
-              aria-label={t("Find in note")}
+              aria-label={t("Search notes…")}
               aria-expanded
               aria-controls={listId}
               aria-activedescendant={
                 active < options.length ? `${listId}-o${active}` : undefined
               }
-              autoComplete="off"
-              spellCheck={false}
               placeholder={t("Search notes…")}
               value={query}
               onChange={(event) => {
@@ -496,7 +500,7 @@ function NoteLinkMenu({
               id={listId}
               role="listbox"
               aria-label={t("Notes")}
-              className="scroll"
+              className="popover-rows scroll"
               onMouseDown={keepFocus}
             >
               {options.map((option, index) => {

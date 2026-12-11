@@ -1,7 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" role="img" aria-labelledby="title">
 <title id="title">Trama</title>
 <g transform="translate(100 100) scale(6.4375)">
-<rect width="128" height="128" rx="29" fill="#1C1C1E"/>
   <g fill="#A493FF">
     <path d="M40 43H28a6 6 0 0 0 0 12H40Z"/>
     <path d="M58 43H100a6 6 0 0 1 0 12H58Z"/>

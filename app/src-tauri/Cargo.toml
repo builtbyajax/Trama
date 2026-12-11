@@ -1,6 +1,6 @@
 [package]
 name = "trama"
-version = "0.4.1"
+version = "0.5.0"
 description = "Trama: quadro de tarefas local com agentes"
 edition = "2021"
 rust-version = "1.90"
@@ -29,9 +29,12 @@ chrono = { version = "0.4", default-features = false, features = ["std"] }
 trash = "5"
 tauri-plugin-updater = "2.14.0"
 
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "0.16", default-features = false, optional = true }
+
 [features]
 agent-cli = []
-dev-bridge = []
+dev-bridge = ["dep:rfd"]
 diagnostic = ["tauri/devtools"]
 
 [dev-dependencies]

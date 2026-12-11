@@ -1,157 +1,98 @@
-import {
-  useCallback,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  type KeyboardEvent,
-} from "react";
-import { createPortal } from "react-dom";
-import { searchKey, usePopover } from "../hooks/usePopover";
-import { Icon } from "./Icon";
+import { useRef, useState } from "react";
+import { categoryIcon } from "../lib/categories";
 import { t } from "../lib/i18n";
+import { AreaMark } from "./AreaMark";
+import { Icon } from "./Icon";
+import { ContextMenu, type MenuItem } from "./Sidebar";
 
-/**
- * The task's category as a chip. It opens a search over the project's categories (accent
- * insensitive) and offers to create the typed name when it does not exist yet.
- */
+/** A task property with the same menu as the board filters. */
 export function CategoryMenu({
+  kind = "category",
   value,
   categories,
   onChange,
 }: {
-  value: string;
+  kind?: "category" | "area";
+  value: string | null;
   categories: string[];
-  onChange: (value: string) => void;
+  onChange: (value: string | null) => void;
 }) {
-  const listId = useId();
   const trigger = useRef<HTMLButtonElement>(null);
-  const popup = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [active, setActive] = useState(0);
-  const close = useCallback(() => setOpen(false), []);
-  const { style, container } = usePopover(open, trigger, popup, close, {
-    minWidth: 240,
-  });
-  const key = searchKey(query);
-  const matches = categories.filter((name) => searchKey(name).includes(key));
-  const create =
-    query.trim() && !categories.some((name) => searchKey(name) === key)
-      ? query.trim()
-      : null;
-  const options = [
-    ...matches.map((name) => ({ name, create: false })),
-    ...(create ? [{ name: create, create: true }] : []),
-  ];
-  useEffect(() => {
-    if (open)
-      popup.current
-        ?.querySelector(`[data-index="${active}"]`)
-        ?.scrollIntoView({ block: "nearest" });
-  }, [open, active]);
-  function choose(index: number) {
-    const option = options[index];
-    setOpen(false);
+  const [position, setPosition] = useState<{ x: number; y: number } | null>(
+    null,
+  );
+  const isCategory = kind === "category";
+  const label = t(isCategory ? "Category" : "Area");
+  const displayValue = value ?? t("No area");
+  function choose(name: string | null) {
     trigger.current?.focus();
-    if (option && option.name !== value) onChange(option.name);
+    if (name !== value) onChange(name);
   }
-  function keyDown(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-      event.preventDefault();
-      const step = event.key === "ArrowDown" ? 1 : -1;
-      setActive((i) => Math.max(0, Math.min(options.length - 1, i + step)));
-    } else if (event.key === "Enter") {
-      event.preventDefault();
-      choose(active);
-    } else if (event.key === "Escape") {
-      event.preventDefault();
-      event.stopPropagation();
-      setOpen(false);
-      trigger.current?.focus();
-    } else if (event.key === "Tab") setOpen(false);
-  }
+  const items: MenuItem[] = categories.map((name) => ({
+    label: name,
+    checked: name === value,
+    leading: isCategory ? (
+      <Icon name={categoryIcon(name)} size={14} />
+    ) : (
+      <AreaMark area={name} />
+    ),
+    onSelect: () => choose(name),
+  }));
+  if (!isCategory)
+    items.unshift({
+      label: t("No area"),
+      checked: value === null,
+      leading: <AreaMark area={null} />,
+      onSelect: () => choose(null),
+    });
+
   return (
     <>
       <button
         ref={trigger}
         type="button"
-        className={`prop-chip ${open ? "open" : ""}`}
-        aria-haspopup="listbox"
-        aria-expanded={open}
-        aria-label={t("Category: {0}", [value])}
-        onClick={() => {
-          trigger.current?.focus();
-          if (open) return setOpen(false);
-          setQuery("");
-          setActive(Math.max(0, categories.indexOf(value)));
-          setOpen(true);
+        className={`prop-chip ${position ? "open" : ""} ${value === null ? "empty" : ""}`}
+        aria-haspopup="menu"
+        aria-expanded={Boolean(position)}
+        aria-label={t(isCategory ? "Category: {0}" : "Area: {0}", [
+          displayValue,
+        ])}
+        onClick={(event) => {
+          if (position) return setPosition(null);
+          const rect = event.currentTarget.getBoundingClientRect();
+          setPosition({ x: rect.left, y: rect.bottom + 6 });
         }}
       >
-        <span className="prop-chip-key">{t("Category")}</span>
-        {value}
+        {isCategory && value && <Icon name={categoryIcon(value)} size={13} />}
+        {!isCategory && value && <AreaMark area={value} size={13} />}
+        <span className="prop-chip-key button-label">{label}</span>
+        <span className="button-label truncate">{displayValue}</span>
         <Icon name="chevronDown" size={12} />
       </button>
-      {open &&
-        container &&
-        createPortal(
-          <div ref={popup} className="popover-list category-menu" style={style}>
-            <input
-              autoFocus
-              role="combobox"
-              aria-label={t("Search or create a category")}
-              aria-expanded
-              aria-controls={listId}
-              aria-activedescendant={
-                options[active] ? `${listId}-o${active}` : undefined
-              }
-              autoComplete="off"
-              spellCheck={false}
-              maxLength={80}
-              placeholder={t("Search or create…")}
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setActive(0);
-              }}
-              onKeyDown={keyDown}
-            />
-            <div
-              id={listId}
-              role="listbox"
-              aria-label={t("Categories")}
-              className="scroll"
-              onMouseDown={(event) => event.preventDefault()}
-            >
-              {options.map((option, index) => (
-                <div
-                  key={`${option.create}-${option.name}`}
-                  id={`${listId}-o${index}`}
-                  data-index={index}
-                  role="option"
-                  aria-selected={!option.create && option.name === value}
-                  className={`popover-option ${index === active ? "active" : ""} ${option.create ? "create" : ""}`}
-                  onMouseMove={() => setActive(index)}
-                  onClick={() => choose(index)}
-                >
-                  {option.create && <Icon name="plus" size={13} />}
-                  <span className="popover-label">
-                    {option.create
-                      ? t("Create category “{0}”", [option.name])
-                      : option.name}
-                  </span>
-                  {!option.create && option.name === value && (
-                    <Icon name="check" size={13} />
-                  )}
-                </div>
-              ))}
-              {options.length === 0 && (
-                <p className="popover-empty">{t("No categories.")}</p>
-              )}
-            </div>
-          </div>,
-          container,
-        )}
+      {position && (
+        <ContextMenu
+          {...position}
+          anchor={trigger}
+          label={label}
+          items={items}
+          onClose={(restoreFocus) => {
+            if (restoreFocus) trigger.current?.focus();
+            setPosition(null);
+          }}
+          search={{
+            label: t("Search or create…"),
+            empty: () => t(isCategory ? "No categories." : "No areas."),
+            create: (name) => ({
+              label: t(
+                isCategory ? "Create category “{0}”" : "Create area “{0}”",
+                [name],
+              ),
+              icon: "plus",
+              onSelect: () => choose(name),
+            }),
+          }}
+        />
+      )}
     </>
   );
 }

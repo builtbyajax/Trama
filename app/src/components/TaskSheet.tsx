@@ -1,7 +1,10 @@
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
+  ViewTransition,
+  type ComponentProps,
   type KeyboardEvent,
   type MutableRefObject,
 } from "react";
@@ -11,8 +14,8 @@ import {
   type SaveState,
 } from "../hooks/useTaskAutosave";
 import { addNote, deleteNote, errorMessage, openUrl } from "../lib/api";
-import { briefingPreview, parseBriefing } from "../lib/briefing";
 import { ariaKeys, shortcutLabel, shortcuts } from "../lib/shortcuts";
+import { slideTabs } from "../lib/tabSlide";
 import {
   agentName,
   useAgentProfile,
@@ -30,16 +33,18 @@ import {
   type TaskAssignee,
   type TaskStatus,
 } from "../lib/types";
+import { FormError } from "./FormError";
 import { Activity } from "./Activity";
 import { AgentTrail } from "./AgentTrail";
 import { AutoTextarea } from "./AutoTextarea";
 import { Glyph } from "./BoardFilters";
 import { BranchMenu } from "./BranchMenu";
-import { BriefingEditor, Inline } from "./Briefing";
+import { BriefingEditor, BriefingRead } from "./Briefing";
 import { CategoryMenu } from "./CategoryMenu";
 import { Field } from "./Field";
 import { Icon } from "./Icon";
 import { KeyHint } from "./KeyHint";
+import { radioKeyDown } from "./Segmented";
 import { Select, type SelectOption } from "./Select";
 import { TaskDelete } from "./TaskDelete";
 import { goalOptions, statusOptions } from "./TaskFields";
@@ -52,6 +57,11 @@ const typing = (target: EventTarget | null) =>
     Boolean(
       target.closest("[role='listbox'], [role='menu'], .briefing-editor"),
     ));
+
+const taskTabs = [
+  ["briefing", "Briefing"],
+  ["history", "History"],
+] as const;
 
 export type SheetMode = "sheet" | "page";
 
@@ -92,12 +102,16 @@ const saveText: Record<SaveState, string> = {
  */
 export function TaskSheet({
   task,
+  activityEntry,
   project,
   categories,
+  areas,
   branches,
   goals,
   onOpenNote,
   mode,
+  cardPreview,
+  entryMotion,
   backLabel,
   position,
   closeGuard,
@@ -110,14 +124,19 @@ export function TaskSheet({
   onGit,
 }: {
   task: Task;
+  activityEntry?: string;
   project?: Project;
   categories: string[];
+  /** The project's areas, alphabetically. */
+  areas: string[];
   /** The project's local branches; null while unknown. */
   branches: string[] | null;
   /** The project's goals. */
   goals: Goal[];
   onOpenNote: (path: string) => void;
   mode: SheetMode;
+  cardPreview?: boolean;
+  entryMotion?: "list" | "overview";
   /** Where the page's back button returns to. */
   backLabel: string;
   position?: { index: number; total: number };
@@ -133,11 +152,46 @@ export function TaskSheet({
 }) {
   const sheet = useRef<HTMLElement>(null);
   const page = mode === "page";
+  const [hasExpanded, setHasExpanded] = useState(page);
+  if (page && !hasExpanded) setHasExpanded(true);
+  const skipEntry =
+    cardPreview ||
+    hasExpanded ||
+    (entryMotion === "overview" &&
+      typeof document.startViewTransition === "function");
   const save = useTaskAutosave(task, onChanged);
   const { value } = save;
   const activity = useTaskDetails(task);
   const [activityError, setActivityError] = useState("");
   const [editBriefing, setEditBriefing] = useState(false);
+  const [tab, setTab] = useState<(typeof taskTabs)[number][0]>(
+    activityEntry ? "history" : "briefing",
+  );
+  const showTab = (next: typeof tab) =>
+    slideTabs(next === "history", () => setTab(next), "task");
+  const tabIndicator = useRef<HTMLSpanElement>(null);
+  useLayoutEffect(() => {
+    const indicator = tabIndicator.current;
+    const tabs = indicator?.parentElement;
+    const label = tabs?.querySelector<HTMLElement>(
+      '[aria-selected="true"] .button-label',
+    );
+    if (!indicator || !tabs || !label) return;
+
+    const place = () => {
+      const row = tabs.getBoundingClientRect();
+      const text = label.getBoundingClientRect();
+      indicator.style.width = `${text.width + 4}px`;
+      indicator.style.transform = `translate(${text.left - row.left - 2}px, ${text.bottom - row.top + 3}px)`;
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(tabs);
+    tabs
+      .querySelectorAll(".button-label")
+      .forEach((item) => observer.observe(item));
+    return () => observer.disconnect();
+  }, [tab, page]);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const failed = save.state === "error" || save.state === "invalid";
   const profiles = useAgentProfiles();
@@ -172,7 +226,13 @@ export function TaskSheet({
     if (!page) setEditBriefing(false);
   }, [page]);
   const keyDown = (event: KeyboardEvent<HTMLElement>) => {
-    if (event.metaKey || event.ctrlKey || event.altKey || typing(event.target))
+    if (
+      event.defaultPrevented ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      typing(event.target)
+    )
       return;
     const go =
       event.key === "ArrowUp"
@@ -188,56 +248,105 @@ export function TaskSheet({
     setEditBriefing(true);
     onMode("page");
   };
-  const blocks = parseBriefing(value.details);
-  const preview = briefingPreview(blocks);
   const repository = project?.repositoryPath;
   const states = Object.keys(statusTitle) as TaskStatus[];
   return (
     <>
       {!page && (
-        <button
-          type="button"
-          className="sheet-scrim"
-          aria-label={t("Close task")}
-          tabIndex={-1}
-          onClick={onClose}
-        />
+        <ViewTransition
+          default="none"
+          enter={{
+            "task-open": "task-scrim",
+            "task-overview-open": "task-scrim",
+            "task-overview-handoff": "task-scrim",
+            "task-collapse": "task-scrim",
+            default: "none",
+          }}
+          exit={{
+            "task-close": "task-scrim",
+            "task-expand": "task-scrim",
+            "task-dismiss": "task-scrim",
+            "task-list-close": "task-scrim",
+            "task-overview-close": "task-scrim",
+            default: "none",
+          }}
+        >
+          <button
+            type="button"
+            className="sheet-scrim"
+            data-skip-entry={skipEntry || undefined}
+            data-entry-motion={entryMotion}
+            aria-label={t("Close task")}
+            tabIndex={-1}
+            onClick={onClose}
+          />
+        </ViewTransition>
       )}
-      <section
+      <TaskSheetFrame
         ref={sheet}
         className={`sheet ${page ? "page" : ""}`}
+        data-skip-entry={skipEntry || undefined}
+        data-entry-motion={entryMotion}
         aria-label={t("Task: {0}", [task.title])}
         tabIndex={-1}
         onKeyDown={keyDown}
       >
         <header className="sheet-head">
-          {page && (
-            <button
-              type="button"
-              className="button small back"
-              onClick={onClose}
-            >
-              <Icon name="chevronLeft" size={13} />
-              {backLabel}
-            </button>
-          )}
-          <span className="sheet-state">
+          <div className="sheet-leading">
+            {page && (
+              <button
+                type="button"
+                className="button ghost back"
+                onClick={onClose}
+              >
+                <Icon name="chevronLeft" size={13} />
+                <span className="button-label">{backLabel}</span>
+              </button>
+            )}
+            {position && (
+              <span className="sheet-position">
+                {position.index + 1} {t("of")} {position.total}
+              </span>
+            )}
+            <span className={`save-state ${save.state}`} role="status">
+              <span className="save-dot" aria-hidden="true" />
+              <span className="truncate">{saveText[save.state]}</span>
+            </span>
+          </div>
+          <div
+            className="sheet-tabs"
+            role="tablist"
+            aria-label={t("Task content")}
+          >
             <span
-              className="status-dot"
-              style={{ background: `var(--s-${value.status})` }}
+              className="sheet-tab-indicator"
+              ref={tabIndicator}
               aria-hidden="true"
             />
-            {statusTitle[value.status]}
-          </span>
-          {position && (
-            <span className="sheet-position">
-              {position.index + 1} {t("of")} {position.total}
-            </span>
-          )}
-          <span className={`save-state ${save.state}`} role="status">
-            <span className="save-dot" aria-hidden="true" />
-            {saveText[save.state]}
-          </span>
+            {taskTabs.map(([key, label], index) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                id={`task-tab-${key}`}
+                aria-selected={tab === key}
+                aria-controls={`task-panel-${key}`}
+                tabIndex={tab === key ? 0 : -1}
+                onClick={() => showTab(key)}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowUp" || event.key === "ArrowDown")
+                    return;
+                  const list = event.currentTarget.parentElement;
+                  radioKeyDown(event, taskTabs.length, index, (next) => {
+                    showTab(taskTabs[next][0]);
+                    list?.querySelectorAll("button")[next]?.focus();
+                  });
+                }}
+              >
+                <span className="button-label">{t(label)}</span>
+              </button>
+            ))}
+          </div>
           <span className="sheet-actions">
             <button
               type="button"
@@ -280,22 +389,20 @@ export function TaskSheet({
             >
               <Icon name="trash" size={15} />
             </button>
-            {!page && (
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={t("Close task")}
-                data-tooltip={t("Close  esc")}
-                data-tooltip-align="end"
-                onClick={onClose}
-              >
-                <Icon name="close" size={14} />
-              </button>
-            )}
+            <button
+              type="button"
+              className="icon-button"
+              aria-label={t("Close task")}
+              data-tooltip={t("Close  {0}", [shortcutLabel(["escape"])])}
+              data-tooltip-align="end"
+              onClick={onClose}
+            >
+              <Icon name="close" size={14} />
+            </button>
           </span>
         </header>
-        <div className="sheet-body">
-          <div className="sheet-main scroll">
+        <div className="sheet-body scroll">
+          <div className="sheet-identity">
             <div className="sheet-main-inner">
               <Field
                 label={t("Heading")}
@@ -353,7 +460,15 @@ export function TaskSheet({
                 <CategoryMenu
                   value={value.category}
                   categories={categories}
-                  onChange={(category) => save.change({ category }, 0)}
+                  onChange={(category) =>
+                    category && save.change({ category }, 0)
+                  }
+                />
+                <CategoryMenu
+                  kind="area"
+                  value={value.area ?? null}
+                  categories={areas}
+                  onChange={(area) => save.change({ area }, 0)}
                 />
                 {(goals.length > 0 || value.goalId) && (
                   <Select
@@ -363,7 +478,12 @@ export function TaskSheet({
                     value={value.goalId ?? ""}
                     options={goalOptions(goals, value.goalId).map((o) => ({
                       ...o,
-                      icon: <Icon name="target" size={12} />,
+                      icon: (
+                        <Icon
+                          name={o.value ? "target" : "goalEmpty"}
+                          size={12}
+                        />
+                      ),
                     }))}
                     onChange={(goalId) =>
                       save.change({ goalId: goalId || null }, 0)
@@ -384,7 +504,7 @@ export function TaskSheet({
                   task.repositoryBranch && (
                     <span
                       className="prop-chip ref"
-                      title={task.repositoryBranch}
+                      data-tooltip={task.repositoryBranch}
                     >
                       <Icon name="branch" size={12} />
                       <code className="truncate">{task.repositoryBranch}</code>
@@ -407,7 +527,9 @@ export function TaskSheet({
                     }
                   >
                     <Icon name="commit" size={12} />
-                    <code>{task.commitHash.slice(0, 7)}</code>
+                    <code className="button-label">
+                      {task.commitHash.slice(0, 7)}
+                    </code>
                   </button>
                 )}
                 {task.pullRequestNumber && (
@@ -428,14 +550,16 @@ export function TaskSheet({
                       name={repository ? "pullRequest" : "external"}
                       size={12}
                     />
-                    {t("PR #")}
-                    {task.pullRequestNumber}
+                    <span className="button-label">
+                      {t("PR #")}
+                      {task.pullRequestNumber}
+                    </span>
                   </button>
                 )}
               </div>
               {work && (
                 <p className={`agent-working ${work}`}>
-                  {work === "live" && <AgentTrail />}
+                  {work === "live" && <AgentTrail animate={Boolean(holder)} />}
                   <Glyph who="agent" profileId={holder?.id} />
                   {work === "stopped"
                     ? t("{0} stopped on this task", [agentName(holder)])
@@ -444,141 +568,176 @@ export function TaskSheet({
                       : t("The agent is on this task")}
                 </p>
               )}
-              {page ? (
-                <section className="briefing" aria-labelledby="briefing-title">
-                  <header className="briefing-head">
-                    <h2 id="briefing-title" className="caps">
-                      {t("Briefing")}
-                    </h2>
-                    <span className="briefing-note">
-                      {t("what the agent receives · Markdown")}
-                    </span>
-                    <span className="briefing-rule" aria-hidden="true" />
-                  </header>
-                  <BriefingEditor
-                    value={value.details}
-                    autoFocus={editBriefing}
-                    onChange={(details) => save.change({ details })}
-                  />
-                  <p className="briefing-shortcuts">
-                    {t("Shortcuts:")} <code className="inline-code">- </code>{" "}
-                    {t("list ·")} <code className="inline-code">[] </code>{" "}
-                    {t("task ·")} <code className="inline-code">## </code>{" "}
-                    {t("heading ·")} <code className="inline-code">&gt; </code>{" "}
-                    {t("quote ·")}{" "}
-                    <code className="inline-code">{t("**bold**")}</code> ·{" "}
-                    <code className="inline-code">{t("`code`")}</code>
-                  </p>
-                </section>
-              ) : (
-                /* The whole card opens the full page to edit. To-dos, links and its own
-                   buttons keep their click; the keyboard reaches it through a hidden button. */
-                <section
-                  className="briefing card"
-                  aria-labelledby="briefing-title"
-                  onClick={(event) => {
-                    if (
-                      !(event.target as HTMLElement).closest(
-                        "a, button, input, [role='checkbox']",
-                      )
-                    )
-                      editInPage();
-                  }}
-                >
-                  <button
-                    type="button"
-                    className="sr-only briefing-hit"
-                    aria-keyshortcuts={ariaKeys(shortcuts.fullPage)}
-                    onClick={editInPage}
-                  >
-                    {t("Edit briefing full screen")}
-                  </button>
-                  <header className="briefing-head">
-                    <h2 id="briefing-title" className="caps">
-                      {t("Briefing")}
-                    </h2>
-                    <span className="briefing-note">
-                      {t("what the agent receives")}
-                    </span>
-                    <span className="briefing-actions">
-                      <span className="briefing-pencil" aria-hidden="true">
-                        <Icon name="pencil" size={13} />
-                      </span>
-                    </span>
-                  </header>
-                  <div className="briefing-body">
-                    {preview.text ? (
-                      <p className="briefing-preview">
-                        <Inline text={preview.text} links={false} />
-                      </p>
-                    ) : (
-                      <p className="briefing-empty">
-                        {t(
-                          "No briefing yet. Click to tell the agent what to do.",
-                        )}
-                      </p>
-                    )}
-                  </div>
-                </section>
-              )}
-              <TaskDocuments
-                task={task}
-                project={project}
-                documents={activity.details?.documents ?? []}
-                onChanged={() => {
-                  void activity.reload();
-                  onChanged();
-                }}
-                onOpenNote={onOpenNote}
-              />
             </div>
           </div>
-          <Activity
-            details={activity.details}
-            error={activity.error || activityError}
-            onAddNote={async (body) => {
-              try {
-                await addNote(task, body);
-                setActivityError("");
-                await activity.reload();
-                return true;
-              } catch (e) {
-                setActivityError(errorMessage(e));
-                return false;
-              }
+          <ViewTransition
+            default="none"
+            update={{
+              "task-tab-slide-forward": "tab-slide-forward",
+              "task-tab-slide-back": "tab-slide-back",
+              default: "none",
             }}
-            onDeleteNote={(id) =>
-              void deleteNote(task, id)
-                .then(() => {
-                  setActivityError("");
-                  return activity.reload();
-                })
-                .catch((e) => setActivityError(errorMessage(e)))
-            }
-          />
+          >
+            <div className="sheet-panels">
+              <div
+                id="task-panel-briefing"
+                className="sheet-main"
+                role="tabpanel"
+                aria-labelledby="task-tab-briefing"
+                hidden={tab !== "briefing"}
+              >
+                <div className="sheet-main-inner">
+                  <TaskDocuments
+                    task={task}
+                    project={project}
+                    documents={activity.details?.documents ?? []}
+                    onChanged={() => {
+                      void activity.reload();
+                      onChanged();
+                    }}
+                    onOpenNote={onOpenNote}
+                  />
+                  {page ? (
+                    <section
+                      className="briefing"
+                      aria-labelledby="briefing-title"
+                    >
+                      <header className="briefing-head">
+                        <h2 id="briefing-title" className="caps">
+                          {t("Briefing")}
+                        </h2>
+                        <span className="briefing-note">
+                          {t("what the agent receives · Markdown")}
+                        </span>
+                        <span className="briefing-rule" aria-hidden="true" />
+                      </header>
+                      <BriefingEditor
+                        value={value.details}
+                        autoFocus={editBriefing}
+                        onChange={(details) => save.change({ details })}
+                      />
+                      <p className="briefing-shortcuts">
+                        {t("Shortcuts:")}{" "}
+                        <code className="inline-code">- </code> {t("list ·")}{" "}
+                        <code className="inline-code">[] </code> {t("task ·")}{" "}
+                        <code className="inline-code">## </code>{" "}
+                        {t("heading ·")}{" "}
+                        <code className="inline-code">&gt; </code>{" "}
+                        {t("quote ·")}{" "}
+                        <code className="inline-code">{t("**bold**")}</code> ·{" "}
+                        <code className="inline-code">{t("`code`")}</code>
+                      </p>
+                    </section>
+                  ) : (
+                    /* The card opens the editor; a separate button gives it a keyboard target. */
+                    <section
+                      className="briefing card"
+                      aria-labelledby="briefing-title"
+                      onClick={(event) => {
+                        if (
+                          !(event.target as HTMLElement).closest(
+                            "a, button, input, [role='checkbox']",
+                          )
+                        )
+                          editInPage();
+                      }}
+                    >
+                      <button
+                        type="button"
+                        className="sr-only briefing-hit"
+                        aria-keyshortcuts={ariaKeys(shortcuts.fullPage)}
+                        onClick={editInPage}
+                      >
+                        {t("Edit briefing full screen")}
+                      </button>
+                      <header className="briefing-head">
+                        <h2 id="briefing-title" className="caps">
+                          {t("Briefing")}
+                        </h2>
+                        <span className="briefing-note">
+                          {t("what the agent receives")}
+                        </span>
+                        <span className="briefing-actions">
+                          <span className="briefing-pencil" aria-hidden="true">
+                            <Icon name="pencil" size={13} />
+                          </span>
+                        </span>
+                      </header>
+                      <div className="briefing-body">
+                        {value.details.trim() ? (
+                          <BriefingRead value={value.details} />
+                        ) : (
+                          <p className="briefing-empty">
+                            {t(
+                              "No briefing yet. Click to tell the agent what to do.",
+                            )}
+                          </p>
+                        )}
+                      </div>
+                    </section>
+                  )}
+                  <FormError message={activityError} />
+                </div>
+              </div>
+              <div
+                id="task-panel-history"
+                className="sheet-history"
+                role="tabpanel"
+                aria-labelledby="task-tab-history"
+                hidden={tab !== "history"}
+              >
+                <Activity
+                  targetEntry={activityEntry}
+                  details={activity.details}
+                  error={activity.error || activityError}
+                  onAddNote={async (body) => {
+                    try {
+                      await addNote(task, body);
+                      setActivityError("");
+                      await activity.reload();
+                      return true;
+                    } catch (e) {
+                      setActivityError(errorMessage(e));
+                      return false;
+                    }
+                  }}
+                  onDeleteNote={(id) =>
+                    void deleteNote(task, id)
+                      .then(() => {
+                        setActivityError("");
+                        return activity.reload();
+                      })
+                      .catch((e) => setActivityError(errorMessage(e)))
+                  }
+                />
+              </div>
+            </div>
+          </ViewTransition>
         </div>
         {failed && (
           <footer className="sheet-foot">
-            <p className="form-error" role="alert">
-              {save.state === "invalid"
-                ? t("Give the task a title to save your changes.")
-                : t("Couldn't save: {0}", [save.error])}
-            </p>
+            <FormError
+              message={
+                save.state === "invalid"
+                  ? t("Give the task a title to save your changes.")
+                  : t("Couldn't save: {0}", [save.error])
+              }
+            />
             {save.state === "error" && (
               <button
                 type="button"
                 className="button"
                 onClick={() => void save.flush()}
               >
-                {t("Try again")}
+                <span className="button-label">{t("Try again")}</span>
               </button>
             )}
             <button type="button" className="button" onClick={save.discard}>
-              {t("Discard changes")}
+              <span className="button-label">{t("Discard changes")}</span>
             </button>
           </footer>
         )}
-      </section>
+      </TaskSheetFrame>
       {confirmDelete && (
         <TaskDelete
           task={task}
@@ -592,5 +751,34 @@ export function TaskSheet({
         />
       )}
     </>
+  );
+}
+
+function TaskSheetFrame(props: ComponentProps<"section">) {
+  return (
+    <ViewTransition
+      name="task-preview"
+      default="none"
+      enter={{
+        "task-open": "preview-zoom",
+        "task-overview-open": "task-overview-enter",
+        "task-overview-handoff": "task-overview-enter",
+        default: "none",
+      }}
+      exit={{
+        "task-close": "preview-zoom",
+        "task-dismiss": "task-preview",
+        "task-list-close": "task-list-exit",
+        "task-overview-close": "task-overview-exit",
+        default: "none",
+      }}
+      update={{
+        "task-expand": "task-preview",
+        "task-collapse": "task-preview",
+        default: "none",
+      }}
+    >
+      <section {...props} />
+    </ViewTransition>
   );
 }

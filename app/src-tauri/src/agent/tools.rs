@@ -9,20 +9,13 @@ use crate::{
 };
 use serde::Serialize;
 use serde_json::{json, Map, Value};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 impl Agent {
     fn scope(&self, args: &Map<String, Value>) -> Result<String> {
         match &self.project_id {
             Some(id) => Ok(self.store.project(id)?.id),
             None => Ok(self.store.project(required(args, "project_id")?)?.id),
         }
-    }
-    fn repository(&self, project: &str) -> Result<PathBuf> {
-        self.store
-            .project(project)?
-            .repository_path
-            .map(Into::into)
-            .ok_or_else(|| "Connect a repository to see the Git history.".into())
     }
     fn validate_branch(&self, project: &str, args: &Map<String, Value>) -> Result<()> {
         match text(args, "repository_branch").filter(|s| !s.is_empty()) {
@@ -87,7 +80,7 @@ impl Agent {
         let task = || required(args, "task_id");
         match name {
             "get_context" => Ok(
-                json!({"project":project_value(&self.store.project(&project)?),"categories":self.categories(&project)?,"statuses":STATUSES,"assignees":["user","agent"],"session_profile":profile_value(&self.session_profile()?),"private_notes_accessible":false,"schema_version":crate::store::SCHEMA_VERSION,"scope":if self.project_id.is_some(){"project"}else{"workspace"},"briefing_field":"details","agent_execution":"external","working_indicator":"assignee=agent and status=inProgress","agent_profiles":"assignee=agent with agent_profile_id null is for any agent; starting it (inProgress) gives it to your profile"}),
+                json!({"project":project_value(&self.store.project(&project)?),"categories":self.categories(&project)?,"areas":self.areas(&project)?,"statuses":STATUSES,"flow_stages":self.store.flow_stages(Some(&project))?,"assignees":["user","agent"],"session_profile":profile_value(&self.session_profile()?),"private_notes_accessible":false,"schema_version":crate::store::SCHEMA_VERSION,"scope":if self.project_id.is_some(){"project"}else{"workspace"},"briefing_field":"details","agent_execution":"external","working_indicator":"assignee=agent and status=inProgress","agent_profiles":"assignee=agent with agent_profile_id null is for any agent; starting it (inProgress) gives it to your profile"}),
             ),
             "update_project" => {
                 require_changes(args, &["project_id"])?;
@@ -128,6 +121,9 @@ impl Agent {
                         text(args, "status").is_none_or(|v| t.status == v)
                             && text(args, "category")
                                 .is_none_or(|v| t.category.eq_ignore_ascii_case(v))
+                            && text(args, "area").is_none_or(|v| {
+                                t.area.as_deref().is_some_and(|a| a.eq_ignore_ascii_case(v))
+                            })
                             && text(args, "assignee").is_none_or(|v| t.assignee == v)
                             && text(args, "agent_profile_id").is_none_or(|v| {
                                 t.agent_profile_id
@@ -184,6 +180,7 @@ impl Agent {
                     pull_request_number: args.get("pull_request_number").and_then(Value::as_i64),
                     goal_id: nullable_text(args, "goal_id").flatten(),
                     agent_profile_id: None,
+                    area: nullable_text(args, "area").flatten(),
                 };
                 let task = self.store.save_task_as(None, input, "agent")?;
                 Ok(task_value(&self.claim(task)?))
@@ -206,8 +203,19 @@ impl Agent {
                     pull_request_number: args.get("pull_request_number").map(Value::as_i64),
                     goal_id: nullable_text(args, "goal_id"),
                     agent_profile_id: None,
+                    area: nullable_text(args, "area"),
                 };
                 let task = self.store.edit_task_as(task()?, patch, "agent")?;
+                Ok(task_value(&self.claim(task)?))
+            }
+            "move_flow_task" => {
+                let task = self.store.move_flow_task(
+                    task()?,
+                    &project,
+                    required(args, "stage_id")?,
+                    text(args, "after_id"),
+                    "agent",
+                )?;
                 Ok(task_value(&self.claim(task)?))
             }
             "move_task" => {
@@ -340,18 +348,6 @@ impl Agent {
             }
             "list_task_documents" => Ok(json!({"documents":self.documents(task()?,&project)?})),
             "read_task_events" => Ok(page("events", self.events(task()?, &project)?, args)),
-            "git_snapshot" => encoded(git::snapshot(
-                &self.repository(&project)?,
-                args.get("limit").and_then(Value::as_u64).unwrap_or(100) as usize,
-            )),
-            "git_commit_details" => encoded(git::commit_details(
-                &self.repository(&project)?,
-                required(args, "commit_id")?,
-            )),
-            "git_working_diff" => {
-                Ok(json!({"file_diffs":git::working_diff(&self.repository(&project)?)?}))
-            }
-            "list_pull_requests" => encoded(Ok(git::pull_requests(&self.repository(&project)?))),
             _ => Err("Unknown tool.".into()),
         }
     }
@@ -387,6 +383,15 @@ impl Agent {
             .into_iter()
             .filter(|c| c.project_id == project)
             .map(|c| json!({"project_id":c.project_id,"name":c.name,"task_count":c.task_count}))
+            .collect())
+    }
+    fn areas(&self, project: &str) -> Result<Vec<Value>> {
+        Ok(self
+            .store
+            .areas()?
+            .into_iter()
+            .filter(|a| a.project_id == project)
+            .map(|a| json!({"name":a.name,"task_count":a.task_count}))
             .collect())
     }
     fn checks(&self, task: &str, project: &str) -> Result<Vec<Value>> {
@@ -453,7 +458,7 @@ fn project_value(p: &Project) -> Value {
     json!({"id":p.id,"name":p.name,"repository_path":p.repository_path,"notes_folder":p.documents_folder,"created_at":timestamp(p.created_at)})
 }
 fn task_value(t: &Task) -> Value {
-    json!({"id":t.id,"project_id":t.project_id,"title":t.title,"details":t.details,"category":t.category,"assignee":t.assignee,"status":t.status,"position":t.position,"agent_summary":t.agent_summary,"repository_branch":t.repository_branch,"commit_hash":t.commit_hash,"pull_request_url":t.pull_request_url,"pull_request_number":t.pull_request_number,"goal_id":t.goal_id,"agent_profile_id":t.agent_profile_id,"checks_total":t.checks_total,"checks_done":t.checks_done,"message_count":t.message_count,"document_count":t.document_count,"created_at":timestamp(t.created_at),"updated_at":timestamp(t.updated_at)})
+    json!({"id":t.id,"project_id":t.project_id,"title":t.title,"details":t.details,"category":t.category,"assignee":t.assignee,"status":t.status,"position":t.position,"agent_summary":t.agent_summary,"repository_branch":t.repository_branch,"commit_hash":t.commit_hash,"pull_request_url":t.pull_request_url,"pull_request_number":t.pull_request_number,"goal_id":t.goal_id,"flow_stage_id":t.flow_stage_id,"area":t.area,"agent_profile_id":t.agent_profile_id,"checks_total":t.checks_total,"checks_done":t.checks_done,"message_count":t.message_count,"document_count":t.document_count,"created_at":timestamp(t.created_at),"updated_at":timestamp(t.updated_at)})
 }
 /// A goal with its progress among `tasks`.
 fn goal_value(g: &Goal, tasks: &[Task]) -> Value {

@@ -77,11 +77,11 @@ Your notes stay ordinary `.md` files in the folder you choose. Trama checks for 
 
 ## Your data stays on your computer
 
-| Data | Where it lives |
-| --- | --- |
-| Projects, tasks, and activity | A local SQLite database |
-| Project notes | The Markdown folder you choose |
-| Code and Git history | Your existing local repositories |
+| Data                          | Where it lives                   |
+| ----------------------------- | -------------------------------- |
+| Projects, tasks, and activity | A local SQLite database          |
+| Project notes                 | The Markdown folder you choose   |
+| Code and Git history          | Your existing local repositories |
 
 Trama has no account or cloud sync. Connecting an agent through MCP lets it read the project context exposed by Trama. The agent's client and provider have their own data policies.
 

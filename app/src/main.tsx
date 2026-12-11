@@ -14,8 +14,22 @@ if ("__TAURI_INTERNALS__" in window) {
   );
 }
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <Root />
-  </StrictMode>,
-);
+const root = createRoot(document.getElementById("root")!);
+if (
+  import.meta.env.DEV &&
+  new URLSearchParams(location.search).has("noticePreview")
+) {
+  void import("./components/NoticePreview").then(({ NoticePreview }) => {
+    root.render(
+      <StrictMode>
+        <NoticePreview />
+      </StrictMode>,
+    );
+  });
+} else {
+  root.render(
+    <StrictMode>
+      <Root />
+    </StrictMode>,
+  );
+}

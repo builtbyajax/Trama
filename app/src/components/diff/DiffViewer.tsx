@@ -1,23 +1,27 @@
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
   type KeyboardEvent,
 } from "react";
+import { createPortal } from "react-dom";
 import { copyText } from "../../lib/api";
-import { changeTitle, totals } from "../../lib/diff";
+import { totals } from "../../lib/diff";
+import { animateVisiblePageReveal } from "../../lib/pageReveal";
 import type { FileDiff, GitCommit, Task } from "../../lib/types";
-import { DiffBlocks, when } from "../git/parts";
+import { DiffBlocks, PendingRing, when } from "../git/parts";
 import { Glyph } from "../BoardFilters";
-import { Icon } from "../Icon";
+import { CopyIcon, Icon } from "../Icon";
 import { DiffFile, splitFolder } from "./DiffFile";
 import { t } from "../../lib/i18n";
 
 /** Where the change comes from, for the head of the page. */
 export interface DiffContext {
   project: string;
+  localChanges?: boolean;
   commit?: GitCommit;
   task?: Task | null;
 }
@@ -29,25 +33,28 @@ export interface DiffContext {
  * topbar names the change and its Back closes it.
  */
 export function DiffViewer({
+  projectId,
   title,
   files,
   initialFile,
   context,
-  filesHidden,
+  filesHost,
   notify,
   onOpenTask,
   onClose,
 }: {
+  projectId: string;
   title: string;
   files: FileDiff[];
   initialFile?: string;
   context: DiffContext;
-  filesHidden: boolean;
+  filesHost: HTMLElement | null;
   notify: (text: string, error?: boolean) => void;
   onOpenTask: (task: Task) => void;
   onClose: () => void;
 }) {
   const mainRef = useRef<HTMLElement>(null);
+  const sidebarRef = useRef<HTMLElement>(null);
   const treeRef = useRef<HTMLDivElement>(null);
   const [current, setCurrent] = useState(() =>
     Math.max(
@@ -56,8 +63,15 @@ export function DiffViewer({
     ),
   );
   const [layout, setLayout] = useState<"side" | "inline">("side");
+  const layoutChange = useRef<{
+    index: number;
+    top?: number;
+    snapshots: { group: HTMLElement; previous: HTMLElement }[];
+  } | null>(null);
   const [collapsed, setCollapsed] = useState<Set<number>>(() => new Set());
   const [filter, setFilter] = useState("");
+  const [copiedButton, setCopiedButton] = useState("");
+  const copyTimer = useRef<number | undefined>(undefined);
   const [closedFolders, setClosedFolders] = useState<Set<string>>(
     () => new Set(),
   );
@@ -86,11 +100,24 @@ export function DiffViewer({
   const currentRef = useRef(current);
   currentRef.current = current;
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     // The page takes focus: the arrows scroll it and no button opens ringed.
     mainRef.current?.focus({ preventScroll: true });
     if (initialFile) goRef.current(currentRef.current);
-  }, []);
+    return animateVisiblePageReveal(
+      mainRef.current,
+      ".diff-context > *, .diff-sections > *",
+    );
+  }, [initialFile]);
+  useLayoutEffect(
+    () =>
+      animateVisiblePageReveal(
+        sidebarRef.current,
+        ".diff-files-head, .file-item, .diff-folder, .diff-tree-empty",
+      ),
+    [filesHost],
+  );
+  useEffect(() => () => window.clearTimeout(copyTimer.current), []);
   // Keys act while the focus is in the diff, so a dialog opened over it keeps its own Escape.
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key === "Escape" && !e.defaultPrevented) {
@@ -162,7 +189,6 @@ export function DiffViewer({
                 aria-current={index === current || undefined}
                 className={`file-item ${index === current ? "selected" : ""}`}
                 style={{ "--depth": depth } as CSSProperties}
-                title={`${changeTitle(file.change)}: ${file.path}`}
                 onClick={() => go(index)}
               >
                 <span
@@ -189,7 +215,7 @@ export function DiffViewer({
               className={`diff-folder ${holdsCurrent ? "holds-current" : ""}`}
               style={{ "--depth": depth } as CSSProperties}
               aria-expanded={open}
-              title={entry.path}
+              data-tooltip={entry.path}
               onClick={() => toggleFolder(entry.path)}
             >
               <span className={`tree-chevron ${open ? "open" : ""}`}>
@@ -209,23 +235,91 @@ export function DiffViewer({
     </ul>
   );
 
-  const copy = (value: string, done: string) =>
+  const copy = (value: string, done: string, button: string) =>
     void copyText(value)
-      .then(() => notify(done))
+      .then(() => {
+        notify(done);
+        setCopiedButton(button);
+        window.clearTimeout(copyTimer.current);
+        copyTimer.current = window.setTimeout(() => setCopiedButton(""), 1400);
+      })
       .catch(() => notify(t("Couldn't copy."), true));
 
   // Every file head carries the switch; it changes all files and keeps the clicked one in place.
   const switchLayout = (next: "side" | "inline", i: number) => {
     if (next === layout) return;
-    const before = sectionOf(i)?.getBoundingClientRect().top;
+    const top = sectionOf(i)?.getBoundingClientRect().top;
+    const snapshots = [];
+    const main = mainRef.current;
+    if (main && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const viewport = main.getBoundingClientRect();
+      for (const group of main.querySelectorAll<HTMLElement>(
+        ".diff-row-group:not([inert] *)",
+      )) {
+        const bounds = group.getBoundingClientRect();
+        if (bounds.top >= viewport.bottom) break;
+        if (
+          bounds.bottom <= viewport.top ||
+          group.querySelector(".diff-layout-snapshot")
+        )
+          continue;
+        const rows = group.querySelector(".diff-rows");
+        if (rows)
+          snapshots.push({
+            group,
+            previous: rows.cloneNode(true) as HTMLElement,
+          });
+      }
+    }
+    layoutChange.current = { index: i, top, snapshots };
     setLayout(next);
     setCurrent(i);
-    requestAnimationFrame(() => {
-      const after = sectionOf(i)?.getBoundingClientRect().top;
-      if (before !== undefined && after !== undefined && mainRef.current)
-        mainRef.current.scrollTop += after - before;
-    });
   };
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    const change = layoutChange.current;
+    layoutChange.current = null;
+    if (!main || !change) return;
+    const section = main.querySelector(`[data-file="${change.index}"]`);
+    if (section && change.top !== undefined)
+      main.scrollTop += section.getBoundingClientRect().top - change.top;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    const offset = layout === "inline" ? 12 : -12;
+    const timing = { duration: 190, easing: "cubic-bezier(.2,.8,.2,1)" };
+    const cleanup: (() => void)[] = [];
+    for (const { group, previous } of change.snapshots) {
+      const rows = group.querySelector(".diff-rows");
+      if (!rows) continue;
+      // Keep the old rows in a temporary layer while the new rows slide into place.
+      previous.classList.add("diff-layout-snapshot");
+      previous.inert = true;
+      previous.setAttribute("aria-hidden", "true");
+      group.append(previous);
+      const outgoing = previous.animate(
+        [
+          { opacity: 1, translate: "0 0" },
+          { opacity: 0, translate: `0 ${-offset}px` },
+        ],
+        timing,
+      );
+      const incoming = rows.animate(
+        [
+          { opacity: 0.85, translate: `0 ${offset}px` },
+          { opacity: 1, translate: "0 0" },
+        ],
+        timing,
+      );
+      const remove = () => previous.remove();
+      void outgoing.finished.then(remove, remove);
+      cleanup.push(() => {
+        remove();
+        outgoing.cancel();
+        incoming.cancel();
+      });
+    }
+    return () => cleanup.forEach((cancel) => cancel());
+  }, [layout]);
   const toggle = (i: number) =>
     setCollapsed((set) => {
       const next = new Set(set);
@@ -235,44 +329,40 @@ export function DiffViewer({
 
   return (
     <div className="diff-screen" onKeyDown={onKeyDown}>
-      <nav
-        className="diff-files"
-        aria-label={t("Changed files")}
-        hidden={filesHidden}
-      >
-        <header className="diff-files-head">
-          <div className="section-head">
-            <h3>{t("Files")}</h3>
-            <span className="section-count">{files.length}</span>
-          </div>
-          <label className="diff-filter">
-            <Icon name="search" size={13} />
-            <input
-              type="text"
-              value={filter}
-              placeholder={t("Filter files")}
-              aria-label={t("Filter files")}
-              autoComplete="off"
-              spellCheck={false}
-              onChange={(e) => setFilter(e.target.value)}
-            />
-          </label>
-        </header>
-        <div ref={treeRef} className="diff-tree scroll">
-          {tree.length === 0 && (
-            <p className="diff-tree-empty">
-              {t("No files match “{0}”.", [filter.trim()])}
-            </p>
-          )}
-          {renderLevel(tree, 0)}
-        </div>
-        <footer className="diff-files-foot">
-          <kbd>⌥</kbd>
-          <kbd>↑</kbd>
-          <kbd>↓</kbd>
-          <span>{t("switch files")}</span>
-        </footer>
-      </nav>
+      {filesHost &&
+        createPortal(
+          <nav
+            ref={sidebarRef}
+            className="diff-files"
+            aria-label={t("Changed files")}
+          >
+            <header className="diff-files-head">
+              <label className="notes-search">
+                <Icon name="search" size={13} />
+                <input
+                  type="text"
+                  value={filter}
+                  placeholder={t("Search files")}
+                  aria-label={t("Search files")}
+                  autoComplete="off"
+                  spellCheck={false}
+                  onChange={(e) => setFilter(e.target.value)}
+                />
+              </label>
+            </header>
+            <div ref={treeRef} className="diff-tree scroll">
+              {tree.length === 0 && (
+                <p className="diff-tree-empty truncate">
+                  {filtering
+                    ? t("No files with that name or path.")
+                    : t("No files changed.")}
+                </p>
+              )}
+              {renderLevel(tree, 0)}
+            </div>
+          </nav>,
+          filesHost,
+        )}
       <main
         ref={mainRef}
         className="diff-main scroll"
@@ -281,17 +371,24 @@ export function DiffViewer({
       >
         <section className="diff-context">
           <div className="diff-context-top">
-            <span className="diff-mark" aria-hidden="true" />
-            <h1>{title}</h1>
+            <span className="diff-mark" aria-hidden="true">
+              {context.localChanges && <PendingRing clean={false} />}
+            </span>
+            <h1 className="git-heading">{title}</h1>
             {commit && (
               <button
                 type="button"
-                className="button diff-hash"
+                className="button small diff-hash"
                 aria-label={t("Copy hash {0}", [commit.shortId])}
-                onClick={() => copy(commit.id, t("Hash copied."))}
+                onClick={() =>
+                  copy(commit.id, t("Hash copied."), `hash:${commit.id}`)
+                }
               >
-                <Icon name="copy" size={12} />
-                {commit.shortId}
+                <CopyIcon
+                  copied={copiedButton === `hash:${commit.id}`}
+                  size={12}
+                />
+                <span className="button-label">{commit.shortId}</span>
               </button>
             )}
           </div>
@@ -305,7 +402,7 @@ export function DiffViewer({
               <button
                 type="button"
                 className={`diff-task ${task.assignee}`}
-                title={t("Open task")}
+                data-tooltip={t("Open task")}
                 onClick={() => onOpenTask(task)}
               >
                 <Glyph who={task.assignee} profileId={task.agentProfileId} />
@@ -330,6 +427,7 @@ export function DiffViewer({
           {files.map((file, i) => (
             <DiffFile
               key={file.path}
+              projectId={projectId}
               file={file}
               index={i}
               layout={layout}
@@ -338,7 +436,10 @@ export function DiffViewer({
               root={mainRef}
               onToggle={() => toggle(i)}
               onLayout={(next) => switchLayout(next, i)}
-              onCopy={() => copy(file.path, t("Path copied."))}
+              copied={copiedButton === `path:${file.path}`}
+              onCopy={() =>
+                copy(file.path, t("Path copied."), `path:${file.path}`)
+              }
             />
           ))}
         </div>
@@ -378,7 +479,9 @@ function CommitBody({ text }: { text: string }) {
           aria-expanded={open}
           onClick={() => setOpen(!open)}
         >
-          {open ? t("Show less") : t("Show full message")}
+          <span className="button-label">
+            {open ? t("Show less") : t("Show full message")}
+          </span>
         </button>
       )}
     </div>

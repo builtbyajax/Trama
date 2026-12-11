@@ -12,6 +12,7 @@ fn map_goal(r: &Row) -> rusqlite::Result<Goal> {
         position: r.get(6)?,
         completed_at: r.get(7)?,
         created_at: r.get(8)?,
+        area_order: Vec::new(),
     })
 }
 
@@ -19,14 +20,30 @@ impl Store {
     /// Goals of one project, or of every project, in the order the person gave them.
     pub fn goals(&self, project_id: Option<&str>) -> Result<Vec<Goal>> {
         let mut stmt = sql(self.db.prepare("SELECT id,project_id,name,description,target_date,version,position,completed_at,created_at FROM goals WHERE (?1 IS NULL OR project_id=?1 COLLATE NOCASE) ORDER BY position,created_at,id"))?;
-        let result = sql(stmt
+        let goals: Vec<Goal> = sql(stmt
             .query_map([project_id], map_goal)
-            .and_then(|rows| rows.collect()));
-        result
+            .and_then(|rows| rows.collect()))?;
+        self.with_area_order(goals)
+    }
+    /// Fills in each goal's `area_order`.
+    fn with_area_order(&self, mut goals: Vec<Goal>) -> Result<Vec<Goal>> {
+        let mut stmt = sql(self
+            .db
+            .prepare("SELECT goal_id,name FROM goal_areas ORDER BY position"))?;
+        let rows: Vec<(String, String)> = sql(stmt
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+            .and_then(|rows| rows.collect()))?;
+        for (goal, name) in rows {
+            if let Some(goal) = goals.iter_mut().find(|g| g.id == goal) {
+                goal.area_order.push(name);
+            }
+        }
+        Ok(goals)
     }
     pub fn goal(&self, goal_id: &str, project_id: &str) -> Result<Goal> {
         let result = sql(self.db.query_row("SELECT id,project_id,name,description,target_date,version,position,completed_at,created_at FROM goals WHERE id=?1 COLLATE NOCASE AND project_id=?2 COLLATE NOCASE", params![goal_id, project_id], map_goal).optional())?;
-        result.ok_or_else(|| "The goal doesn't exist or isn't in this project.".into())
+        let goal = result.ok_or("The goal doesn't exist or isn't in this project.")?;
+        Ok(self.with_area_order(vec![goal])?.remove(0))
     }
     /// Creates a goal at the end of the list, or edits one when `goal_id` is given. `target_date`
     /// is a day, `YYYY-MM-DD`; `version` is free text, such as `0.4.1`.

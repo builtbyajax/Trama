@@ -1,4 +1,11 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { LoadingMark, SkeletonLine } from "./Loading";
+import type { CardFields } from "../lib/taskCards";
+import { CardPreferences } from "./CardPreferences";
+import { NavigationPreferences } from "./NavigationPreferences";
+import type { NavigationGestures } from "../lib/navigationGestures";
+import { BoardPreferences } from "./BoardPreferences";
+import type { BoardColumnWidth } from "../lib/boardWidth";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   agentPath,
   copyText,
@@ -6,29 +13,30 @@ import {
   revealLabel,
   revealPath,
 } from "../lib/api";
-import type {
-  BoardView,
-  Project,
-  Snapshot,
-  Workspace,
-  Workspaces,
-} from "../lib/types";
+import type { Project, Snapshot, Workspace, Workspaces } from "../lib/types";
 import { KeepAwakeRow } from "./AgentProfiles";
 import { CopyIcon, Icon, type IconName } from "./Icon";
 import { ContextMenu, NavItem, type MenuItem } from "./Sidebar";
 import { workspaceName } from "./Workspaces";
 import { ProjectMark } from "./ProjectMark";
-import { radioKeyDown, Segmented } from "./Segmented";
+import { Segmented } from "./Segmented";
 import { language, languages, setLanguage, t } from "../lib/i18n";
-import { keycaps, shortcuts } from "../lib/shortcuts";
 import type { AppUpdater } from "../hooks/useAppUpdater";
 
 export type PreferencesSection =
-  "general" | "board" | "projects" | "agent" | "updates";
+  | "general"
+  | "navigation"
+  | "board"
+  | "cards"
+  | "projects"
+  | "agent"
+  | "updates";
 
 const sections: { id: PreferencesSection; icon: IconName }[] = [
   { id: "general", icon: "gear" },
-  { id: "board", icon: "board" },
+  { id: "navigation", icon: "compass" },
+  { id: "board", icon: "navBoard" },
+  { id: "cards", icon: "layoutGrid" },
   { id: "projects", icon: "folder" },
   { id: "agent", icon: "terminal" },
   { id: "updates", icon: "refresh" },
@@ -37,13 +45,17 @@ const sections: { id: PreferencesSection; icon: IconName }[] = [
 const sectionTitle = (section: PreferencesSection) =>
   section === "general"
     ? t("General")
-    : section === "board"
-      ? t("Board")
+    : section === "cards"
+      ? t("Task cards")
       : section === "projects"
         ? t("Projects")
-        : section === "agent"
-          ? t("Agent and MCP")
-          : t("Updates");
+        : section === "navigation"
+          ? t("Navigation")
+          : section === "board"
+            ? t("Board")
+            : section === "agent"
+              ? t("Agent and MCP")
+              : t("Updates");
 
 /** Takes the sidebar's place while Preferences is open, like the sections of macOS Settings. */
 export function PreferencesNav({
@@ -85,8 +97,12 @@ export function Preferences({
   onEditWorkspace,
   onLeaveWorkspace,
   notify,
-  boardView,
-  onBoardView,
+  cardFields,
+  onCardFields,
+  navigationGestures,
+  onNavigationGestures,
+  boardColumnWidth,
+  onBoardColumnWidth,
   onEdit,
   onAddProject,
   updater,
@@ -98,27 +114,30 @@ export function Preferences({
   /** Asks before the workspace leaves the list or is deleted, the open one included. */
   onLeaveWorkspace: (workspace: Workspace, mode: "remove" | "delete") => void;
   notify: (message: string, error?: boolean) => void;
-  boardView: BoardView;
-  onBoardView: (view: BoardView) => void;
+  cardFields: CardFields;
+  onCardFields: (value: CardFields) => void;
+  navigationGestures: NavigationGestures;
+  onNavigationGestures: (value: NavigationGestures) => void;
+  boardColumnWidth: BoardColumnWidth;
+  onBoardColumnWidth: (value: BoardColumnWidth) => void;
   onEdit: (project: Project) => void;
   onAddProject: () => void;
   updater: AppUpdater;
 }) {
-  const [copied, setCopied] = useState("");
   /** The value just copied, whose button shows a check for a moment. */
   const [justCopied, setJustCopied] = useState("");
   const fail = (e: unknown) => notify(errorMessage(e), true);
-  const copy = (value: string, label: string) =>
+  const copy = (value: string, done: string) =>
     void copyText(value)
       .then(() => {
-        setCopied(label);
+        notify(done);
         setJustCopied(value);
         window.setTimeout(
           () => setJustCopied((now) => (now === value ? "" : now)),
           1400,
         );
       })
-      .catch(() => setCopied(t("Couldn't copy.")));
+      .catch(() => notify(t("Couldn't copy."), true));
   const copyButton: CopyButton = (value, label, done) => (
     <button
       type="button"
@@ -132,8 +151,10 @@ export function Preferences({
   const lead =
     section === "general"
       ? t("The language and where your data lives.")
-      : section === "board"
-        ? t("Applies to the board of every project and goal.")
+      : section === "navigation"
+        ? t(
+            "Set up mouse and trackpad shortcuts to switch views, move through the sidebar, and open or close the goal board.",
+          )
         : section === "projects"
           ? t("The projects of the open workspace, in sidebar order.")
           : section === "agent"
@@ -144,9 +165,36 @@ export function Preferences({
       <div className="page-inner narrow preferences">
         <header className="page-hero">
           <h1>{sectionTitle(section)}</h1>
-          <p>{lead}</p>
+          <div className="preferences-lead-row">
+            <p>
+              {section === "cards"
+                ? t("What each task reveals before you open it.")
+                : section === "board"
+                  ? t("How stages are displayed in the Kanban board.")
+                  : lead}
+            </p>
+            {section === "projects" && (
+              <button type="button" className="button" onClick={onAddProject}>
+                <Icon name="plus" size={14} />
+                <span className="button-label">{t("Add project")}</span>
+              </button>
+            )}
+          </div>
         </header>
-        {section === "general" ? (
+        {section === "cards" ? (
+          <CardPreferences fields={cardFields} onChange={onCardFields} />
+        ) : section === "navigation" ? (
+          <NavigationPreferences
+            value={navigationGestures}
+            onChange={onNavigationGestures}
+            notify={notify}
+          />
+        ) : section === "board" ? (
+          <BoardPreferences
+            value={boardColumnWidth}
+            onChange={onBoardColumnWidth}
+          />
+        ) : section === "general" ? (
           <>
             <section className="settings-group">
               <div className="settings-row">
@@ -179,37 +227,6 @@ export function Preferences({
               fail={fail}
             />
           </>
-        ) : section === "board" ? (
-          <>
-            <section className="settings-group">
-              <h2 id="board-view-title">{t("Board view")}</h2>
-              <p className="muted">
-                {t(
-                  "How tasks show in the Board tab. Stages and order are the same in both.",
-                )}
-              </p>
-              <BoardViewCards value={boardView} onChange={onBoardView} />
-            </section>
-            <section className="settings-group">
-              <div className="settings-row">
-                <div className="settings-text">
-                  <span>{t("Switch with the shortcut")}</span>
-                  <span className="muted small">
-                    {t(
-                      "Works anywhere in Trama, and opens the board when a project is open.",
-                    )}
-                  </span>
-                </div>
-                <span className="keycaps">
-                  {keycaps(shortcuts.boardView).map((cap) => (
-                    <kbd key={cap} className="keycap">
-                      {cap}
-                    </kbd>
-                  ))}
-                </span>
-              </div>
-            </section>
-          </>
         ) : section === "projects" ? (
           <section className="settings-group">
             <ul className="settings-list">
@@ -219,7 +236,7 @@ export function Preferences({
                   <div className="settings-text">
                     <span className="truncate">{project.name}</span>
                     {project.repositoryPath ? (
-                      <code title={project.repositoryPath}>
+                      <code data-tooltip={project.repositoryPath}>
                         {project.repositoryPath}
                       </code>
                     ) : (
@@ -228,10 +245,12 @@ export function Preferences({
                   </div>
                   <button
                     type="button"
-                    className="button"
+                    className="icon-button project-edit-button"
+                    aria-label={`${t("Edit project")} — ${project.name}`}
+                    data-tooltip={t("Edit project")}
                     onClick={() => onEdit(project)}
                   >
-                    {t("Edit project")}
+                    <Icon name="pencil" size={13} />
                   </button>
                 </li>
               ))}
@@ -243,12 +262,6 @@ export function Preferences({
                 </li>
               )}
             </ul>
-            <div className="settings-actions">
-              <button type="button" className="button" onClick={onAddProject}>
-                <Icon name="plus" size={14} />
-                {t("Add project")}
-              </button>
-            </div>
           </section>
         ) : section === "agent" ? (
           <>
@@ -258,9 +271,6 @@ export function Preferences({
         ) : (
           <UpdatesSection updater={updater} fail={fail} />
         )}
-        <p className="muted small" role="status">
-          {copied}
-        </p>
       </div>
     </div>
   );
@@ -354,7 +364,7 @@ function WorkspacesGroup({
                   <span className="settings-tag warning">{t("Not found")}</span>
                 )}
               </span>
-              <code className="selectable" title={workspace.path}>
+              <code className="selectable" data-tooltip={workspace.path}>
                 {workspace.path}
               </code>
             </div>
@@ -376,8 +386,8 @@ function WorkspacesGroup({
                   const rect = event.currentTarget.getBoundingClientRect();
                   setMenu({
                     workspace,
-                    x: rect.left,
-                    y: rect.bottom + 4,
+                    x: rect.right,
+                    y: rect.bottom + 6,
                     trigger: event.currentTarget,
                   });
                 }}
@@ -392,6 +402,7 @@ function WorkspacesGroup({
         <ContextMenu
           x={menu.x}
           y={menu.y}
+          align="end"
           label={t("Actions for {0}", [workspaceName(menu.workspace)])}
           anchor={{ current: menu.trigger }}
           items={actions(menu.workspace)}
@@ -405,97 +416,6 @@ function WorkspacesGroup({
   );
 }
 
-const views: BoardView[] = ["kanban", "list"];
-
-/** Kanban and List as cards with a miniature of each, so the choice shows what it changes. */
-function BoardViewCards({
-  value,
-  onChange,
-}: {
-  value: BoardView;
-  onChange: (view: BoardView) => void;
-}) {
-  const group = useRef<HTMLDivElement>(null);
-  const choose = (index: number) => {
-    group.current
-      ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
-      [index]?.focus();
-    onChange(views[index]);
-  };
-  return (
-    <div
-      ref={group}
-      className="option-cards"
-      role="radiogroup"
-      aria-labelledby="board-view-title"
-    >
-      {views.map((view, index) => (
-        <button
-          key={view}
-          type="button"
-          role="radio"
-          className="option-card"
-          aria-checked={value === view}
-          tabIndex={value === view ? 0 : -1}
-          onClick={() => onChange(view)}
-          onKeyDown={(event) =>
-            radioKeyDown(event, views.length, index, choose)
-          }
-        >
-          {view === "kanban" ? <KanbanPreview /> : <ListPreview />}
-          <span className="option-name">
-            <span className="option-radio" aria-hidden="true" />
-            {view === "kanban" ? t("Kanban") : t("List")}
-          </span>
-          <span className="option-note">
-            {view === "kanban"
-              ? t(
-                  "One column per stage. Drag a card to move it or conclude it.",
-                )
-              : t(
-                  "One row per task, grouped by stage, with category, goal and who has it.",
-                )}
-          </span>
-        </button>
-      ))}
-    </div>
-  );
-}
-
-const previewStages = ["backlog", "todo", "inProgress", "review"] as const;
-
-function KanbanPreview() {
-  const cards = [3, 2, 2, 1];
-  return (
-    <span className="option-preview kanban" aria-hidden="true">
-      {previewStages.map((stage, index) => (
-        <span key={stage} className="preview-column">
-          <span className={`preview-head s-${stage}`} />
-          {Array.from({ length: cards[index] }, (_, card) => (
-            <span key={card} className="preview-card" />
-          ))}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-function ListPreview() {
-  const rows = [1, 2, 1, 1];
-  return (
-    <span className="option-preview list" aria-hidden="true">
-      {[...previewStages].reverse().map((stage, index) => (
-        <span key={stage} className="preview-group">
-          <span className={`preview-head s-${stage}`} />
-          {Array.from({ length: rows[index] }, (_, row) => (
-            <span key={row} className="preview-row" />
-          ))}
-        </span>
-      ))}
-    </span>
-  );
-}
-
 function AgentSection({
   projects,
   copyButton,
@@ -503,7 +423,7 @@ function AgentSection({
   projects: Project[];
   copyButton: CopyButton;
 }) {
-  const [agent, setAgent] = useState<string | null>(null);
+  const [agent, setAgent] = useState<string | null>();
   useEffect(() => {
     void agentPath()
       .then(setAgent)
@@ -521,8 +441,17 @@ function AgentSection({
           )}
         </p>
         <div className="settings-row">
-          <code className="selectable">{command}</code>
-          {copyButton(command, t("Copy command"), t("Command copied."))}
+          {agent === undefined ? (
+            <>
+              <SkeletonLine width="76%" />
+              <LoadingMark label={t("Loading…")} />
+            </>
+          ) : (
+            <>
+              <code className="selectable">{command}</code>
+              {copyButton(command, t("Copy command"), t("Command copied."))}
+            </>
+          )}
         </div>
       </section>
       <section className="settings-group">
@@ -574,17 +503,19 @@ function UpdatesSection({
         <li className="settings-row">
           <div className="settings-text" role="status" aria-live="polite">
             <span>
-              {updater.status === "checking"
-                ? t("Checking for updates…")
-                : updater.availableUpdate
-                  ? t("Version {0} is available.", [
-                      updater.availableUpdate.version,
-                    ])
-                  : updater.status === "current"
-                    ? t("Trama is up to date.")
-                    : updater.status === "error"
-                      ? t("Couldn't check for updates. Try again later.")
-                      : t("Check for a newer version of Trama.")}
+              {updater.status === "checking" ? (
+                <LoadingMark label={t("Checking for updates…")} />
+              ) : updater.availableUpdate ? (
+                t("Version {0} is available.", [
+                  updater.availableUpdate.version,
+                ])
+              ) : updater.status === "current" ? (
+                t("Trama is up to date.")
+              ) : updater.status === "error" ? (
+                t("Couldn't check for updates. Try again later.")
+              ) : (
+                t("Check for a newer version of Trama.")
+              )}
             </span>
             {updater.availableUpdate && (
               <span className="muted small">
@@ -595,21 +526,29 @@ function UpdatesSection({
           <button
             type="button"
             className="button"
-            disabled={busy}
+            disabled={busy || updater.readyToRestart}
             onClick={() => void updater.check()}
           >
-            {t("Check now")}
+            <span className="button-label">{t("Check now")}</span>
           </button>
-          {updater.availableUpdate && (
+          {(updater.availableUpdate || updater.readyToRestart) && (
             <button
               type="button"
               className="button primary"
               disabled={busy}
-              onClick={() => void updater.install().catch(fail)}
+              onClick={() =>
+                void (
+                  updater.readyToRestart ? updater.restart() : updater.install()
+                ).catch(fail)
+              }
             >
-              {updater.installing
-                ? t("Installing update…")
-                : t("Update and restart")}
+              <span className="button-label">
+                {updater.readyToRestart
+                  ? t("Restart")
+                  : updater.installing
+                    ? t("Installing update…")
+                    : t("Install")}
+              </span>
             </button>
           )}
         </li>

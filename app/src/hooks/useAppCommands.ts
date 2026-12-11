@@ -5,6 +5,7 @@ import { useShortcuts } from "./useShortcuts";
 /** What each shortcut and native menu item does; the window supplies the actions. */
 type AppCommands = {
   newTask: () => void;
+  newGoal: () => void;
   newProject: () => void;
   navigate: (destination: Destination) => void;
   /** Opens the nth project of the sidebar, if there is one. */
@@ -13,11 +14,11 @@ type AppCommands = {
   /** Switches every board between kanban and list. */
   toggleBoardView: () => void;
   /** Expands or folds the board's Done column. */
-  toggleDone: () => void;
   openShortcuts: () => void;
   openSearch: () => void;
   openSwitcher: () => void;
-  toggleSidebar: () => void;
+  toggleSidebar?: () => void;
+  toggleGlobalNavigation: () => void;
   reload: () => void;
   back: () => void;
   forward: () => void;
@@ -30,6 +31,9 @@ export function useAppCommands(commands: AppCommands) {
     switch (action) {
       case "new_task":
         commands.newTask();
+        break;
+      case "new_goal":
+        commands.newGoal();
         break;
       case "new_project":
         commands.newProject();
@@ -44,7 +48,10 @@ export function useAppCommands(commands: AppCommands) {
         commands.openSearch();
         break;
       case "toggle_sidebar":
-        commands.toggleSidebar();
+        commands.toggleSidebar?.();
+        break;
+      case "toggle_global_navigation":
+        commands.toggleGlobalNavigation();
         break;
       case "reload":
         commands.reload();
@@ -70,9 +77,6 @@ export function useAppCommands(commands: AppCommands) {
         break;
       case "board_view":
         commands.toggleBoardView();
-        break;
-      case "toggle_done":
-        commands.toggleDone();
         break;
       case "switch_project":
         commands.openSwitcher();

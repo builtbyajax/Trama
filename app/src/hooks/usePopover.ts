@@ -33,11 +33,13 @@ export function usePopover(
     minWidth = 0,
     maxHeight = 300,
     align = "start",
+    fitContent = false,
   }: {
+    fitContent?: boolean;
     minWidth?: number;
     maxHeight?: number;
     /** "end" lines the list up with the anchor's right edge, so it opens towards the left. */
-    align?: "start" | "end";
+    align?: "start" | "center" | "end";
   } = {},
 ) {
   const [style, setStyle] = useState<CSSProperties>({});
@@ -61,16 +63,27 @@ export function usePopover(
       const above = rect.top - gap - margin;
       const flip = below < Math.min(maxHeight, 180) && above > below;
       const width = Math.min(
-        Math.max(rect.width, minWidth),
+        Math.max(
+          rect.width,
+          minWidth,
+          fitContent ? (popup.current?.offsetWidth ?? 0) : 0,
+        ),
         viewportWidth - margin * 2,
       );
       setStyle({
         position: "fixed",
         left: Math.min(
-          Math.max(margin, align === "end" ? rect.right - width : rect.left),
+          Math.max(
+            margin,
+            align === "end"
+              ? rect.right - width
+              : align === "center"
+                ? rect.left + (rect.width - width) / 2
+                : rect.left,
+          ),
           viewportWidth - margin - width,
         ),
-        width,
+        ...(fitContent ? {} : { width }),
         maxHeight: Math.max(96, Math.min(maxHeight, flip ? above : below)),
         ...(flip
           ? { bottom: viewportHeight - rect.top + gap }
@@ -78,6 +91,8 @@ export function usePopover(
       });
     };
     place();
+    const observer = fitContent ? new ResizeObserver(place) : null;
+    if (popup.current) observer?.observe(popup.current);
     const outside = (event: Event) => {
       const target = event.target as Node | null;
       if (
@@ -95,12 +110,23 @@ export function usePopover(
     window.addEventListener("resize", place);
     window.addEventListener("blur", onDismiss);
     return () => {
+      observer?.disconnect();
       document.removeEventListener("pointerdown", outside, true);
       window.removeEventListener("scroll", scroll, true);
       window.removeEventListener("resize", place);
       window.removeEventListener("blur", onDismiss);
     };
-  }, [open, anchor, popup, onDismiss, minWidth, maxHeight, align]);
+  }, [
+    open,
+    anchor,
+    popup,
+    onDismiss,
+    minWidth,
+    maxHeight,
+    align,
+    fitContent,
+    container,
+  ]);
   return { style, container };
 }
 

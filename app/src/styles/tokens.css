@@ -6,7 +6,11 @@
   --bg-window: #0a0a0b;
   --bg-sidebar: #0a0a0b;
   --bg-canvas: #141415;
-  --bg-column: #141415;
+  --bg-column: #18181a;
+  /* The content island's edge and the sidebar's selected row: solid neutral lines, no blue. */
+  --line-frame: #232325;
+  --nav-selected: #1f1f21;
+  --nav-selected-edge: #2a2a2d;
   --bg-raised: #1a1a1c;
   --bg-sheet: #19191b;
   --bg-menu: #222225;
@@ -16,8 +20,12 @@
   --control-hover: #2a2a2e;
   --control-active: #313136;
   --field: #0f0f10;
+  /* Controls have no edge: a filled field, a lighter fill under the pointer. */
+  --field-fill: #1f1f22;
+  --field-fill-hover: #252528;
   --sel: #26262b;
   --hover: rgba(255, 255, 255, 0.06);
+  --nav-item-transition: background-color 120ms, color 120ms;
   --line-subtle: rgba(255, 255, 255, 0.07);
   --line: rgba(255, 255, 255, 0.12);
   --line-strong: rgba(255, 255, 255, 0.2);
@@ -35,6 +43,7 @@
   --accent-line: rgba(141, 184, 255, 0.55);
   --on-accent: #0a0a0b;
   --focus: #8db8ff;
+  --field-focus: #719fe6;
   --focus-ring: rgba(141, 184, 255, 0.24);
 
   /* The agent: purple. */
@@ -51,7 +60,7 @@
   --s-inProgress: #8db8ff;
   --s-review: #e8b665;
   --s-done: #7fcf9b;
-  --s-backlog: #e79ac2;
+  --s-backlog: #8f8f97;
   --scrim: rgba(0, 0, 0, 0.5);
   --font:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable",
@@ -80,6 +89,7 @@
 
   /* Control heights: small (inline/column), regular (toolbar/buttons), field (forms) */
   --h-sm: 24px;
+  --h-chip: 26px;
   --h-md: 30px;
   --h-field: 32px;
 
@@ -87,17 +97,17 @@
   --sidebar-w: 232px;
   --rail-w: 52px;
   --topbar-h: 44px;
+  --caption-controls-h: calc(var(--topbar-h) - 4px);
   --toolbar-h: 44px;
   --island-gap: 8px;
   --page-x: 24px;
-  /* The scrollbar's width, and the room it takes beside the content. An area that scrolls
-     always shows its bar (`overflow-y: scroll`, with nothing drawn while there is nothing to
-     scroll) and gives the room back from its right padding: both sides keep the same inset,
-     scrolling or not. `scrollbar-gutter` would not do: with nothing to scroll, the macOS WebKit
-     reserves the native bar's 17px instead of this one. */
+  /* The bar belongs inside the right content inset: subtract its width from right padding.
+     Use overflow-y: scroll with scrollbar-gutter: stable so overlay bars reserve the same 8px.
+     With auto overflow, macOS WebKit can reserve a native 17px gutter instead. */
   --bar-width: 8px;
   --bar: var(--bar-width);
   --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --preview-zoom-duration: 360ms;
   --radius-card: 10px;
   --radius-control: 7px;
   --radius-panel: 12px;

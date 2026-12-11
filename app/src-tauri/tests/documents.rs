@@ -1,5 +1,7 @@
+mod common;
 use std::{fs, path::Path};
 use trama_lib::documents;
+use trama_lib::store::Store;
 
 #[test]
 fn paths_stay_inside_the_vault_and_hidden_entries_are_rejected() {
@@ -46,10 +48,85 @@ fn external_symlinks_cannot_be_read_written_or_used_as_parent_folders() {
     assert!(documents::create_note(&root, "alias/new").is_err());
     assert!(documents::create_folder(&root, "alias/new-folder").is_err());
     assert!(documents::rename(&root, "alias/note.md", "changed").is_err());
+    documents::create_note(&root, "local").unwrap();
+    assert!(documents::move_note(&root, "local.md", "alias").is_err());
     assert!(documents::trash(&root, "alias/note.md").is_err());
     assert_eq!(
         fs::read_to_string(outside.path().join("note.md")).unwrap(),
         "secret"
+    );
+}
+
+#[test]
+fn moving_a_note_keeps_its_attachments_and_never_replaces_a_destination() {
+    let dir = tempfile::tempdir().unwrap();
+    let vault = dir.path().join("vault");
+    fs::create_dir_all(vault.join("Plans/Nested")).unwrap();
+    let root = vault.canonicalize().unwrap();
+    let store = Store::open(&dir.path().join("workspace.sqlite")).unwrap();
+    let project = store
+        .save_project(
+            None,
+            "Notes",
+            None,
+            None,
+            Some(root.to_string_lossy().into_owned()),
+            None,
+        )
+        .unwrap();
+    let task = common::task(&store, &project.id, "Read the note", "todo");
+    fs::write(root.join("Decision.markdown"), "Source text").unwrap();
+    fs::write(root.join("Plans/Nested/Decision.markdown"), "Keep this").unwrap();
+    let attachment = store
+        .attach_document(&task.id, &project.id, "Decision.markdown", "user")
+        .unwrap();
+    assert!(store
+        .move_document(&project.id, "Decision.markdown", "Plans/Nested")
+        .is_err());
+    assert_eq!(
+        fs::read_to_string(root.join("Plans/Nested/Decision.markdown")).unwrap(),
+        "Keep this"
+    );
+    assert!(store
+        .move_document(&project.id, "Decision.markdown", "../")
+        .is_err());
+
+    // A stale attachment at the destination causes the database update to fail.
+    let target = "Plans/Nested/Decision.markdown";
+    store
+        .attach_document(&task.id, &project.id, target, "user")
+        .unwrap();
+    fs::remove_file(root.join(target)).unwrap();
+    assert!(store
+        .move_document(&project.id, "Decision.markdown", "Plans/Nested")
+        .is_err());
+    assert!(root.join("Decision.markdown").is_file());
+    assert!(!root.join(target).exists());
+    store
+        .detach_document(&task.id, &project.id, target, "user")
+        .unwrap();
+
+    assert_eq!(
+        store
+            .move_document(&project.id, "Decision.markdown", "Plans/Nested")
+            .unwrap(),
+        target
+    );
+    let attached = store.documents(Some((&task.id, &project.id))).unwrap();
+    assert_eq!(attached[0].path, target);
+    assert_eq!(attached[0].created_at, attachment.created_at);
+    assert_eq!(
+        fs::read_to_string(root.join(target)).unwrap(),
+        "Source text"
+    );
+    assert!(!root.join("Decision.markdown").exists());
+    assert_eq!(
+        store.move_document(&project.id, target, "").unwrap(),
+        "Decision.markdown"
+    );
+    assert_eq!(
+        store.documents(Some((&task.id, &project.id))).unwrap()[0].path,
+        "Decision.markdown"
     );
 }
 
@@ -68,6 +145,13 @@ fn external_changes_cause_conflicts_without_losing_text_or_leaving_temporary_fil
     assert_eq!(
         fs::read_to_string(root.join("note.md")).unwrap(),
         "External edit"
+    );
+    let current = documents::read(&root, "note.md").unwrap();
+    let retried = documents::write(&root, "note.md", "Recovered draft", &current.version).unwrap();
+    assert_eq!(retried.text, "Recovered draft");
+    assert_eq!(
+        fs::read_to_string(root.join("note.md")).unwrap(),
+        "Recovered draft"
     );
     assert_eq!(fs::read_dir(&root).unwrap().count(), 1);
 }

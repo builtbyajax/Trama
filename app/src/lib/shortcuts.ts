@@ -78,6 +78,7 @@ const tab = isMac ? "ctrl" : "alt";
 // are macOS screenshots), ⌃ and a number a tab of the open project.
 export const shortcuts = {
   newTask: ["mod", "n"],
+  newGoal: ["alt", "mod", "n"],
   newProject: ["shift", "mod", "n"],
   search: ["mod", "k"],
   reload: ["mod", "r"],
@@ -89,9 +90,13 @@ export const shortcuts = {
   git: [tab, "3"],
   projectNotes: [tab, "4"],
   boardView: ["shift", "mod", "l"],
-  doneColumn: ["alt", "mod", "b"],
+  previousGoal: ["mod", "shift", "left"],
+  nextGoal: ["mod", "shift", "right"],
+  goalsOverview: ["mod", "-"],
+  enterGoal: ["mod", "+"],
   switchProject: ["mod", "t"],
   sidebar: ["mod", "b"],
+  globalNavigation: ["mod", "shift", "b"],
   back: ["mod", "["],
   forward: ["mod", "]"],
   fullPage: ["mod", "enter"],
@@ -107,8 +112,6 @@ export const projectShortcut = (index: number): Key[] | undefined =>
 
 export interface ShortcutGroup {
   title: string;
-  /** In the sheet's second column; the rest stack in the first. */
-  second?: boolean;
   items: { label: string; keys: Key[][] }[];
 }
 
@@ -118,6 +121,7 @@ export const shortcutGroups: ShortcutGroup[] = [
     title: t("General"),
     items: [
       { label: t("New task"), keys: [shortcuts.newTask] },
+      { label: t("New goal"), keys: [shortcuts.newGoal] },
       { label: t("New project"), keys: [shortcuts.newProject] },
       { label: t("Search all projects"), keys: [shortcuts.search] },
       { label: t("Refresh"), keys: [shortcuts.reload] },
@@ -127,7 +131,6 @@ export const shortcutGroups: ShortcutGroup[] = [
   },
   {
     title: t("Navigation"),
-    second: true,
     items: [
       { label: t("Overview"), keys: [shortcuts.overview] },
       { label: t("Archive"), keys: [shortcuts.archive] },
@@ -140,13 +143,19 @@ export const shortcutGroups: ShortcutGroup[] = [
         label: t("Go to project by name"),
         keys: [shortcuts.switchProject],
       },
-      { label: t("Project page"), keys: [shortcuts.projectPage] },
+      { label: t("Project"), keys: [shortcuts.projectPage] },
       { label: t("Project board"), keys: [shortcuts.board] },
+      { label: t("Show all goals"), keys: [shortcuts.goalsOverview] },
+      { label: t("Enter the current goal"), keys: [shortcuts.enterGoal] },
       { label: t("Project Git history"), keys: [shortcuts.git] },
       { label: t("Project notes"), keys: [shortcuts.projectNotes] },
       {
-        label: t("Show or hide the sidebar"),
+        label: t("Expand or collapse the sidebar"),
         keys: [shortcuts.sidebar],
+      },
+      {
+        label: t("Toggle global navigation"),
+        keys: [shortcuts.globalNavigation],
       },
       {
         label: t("Back and forward"),
@@ -166,12 +175,12 @@ export const shortcutGroups: ShortcutGroup[] = [
     title: t("Board"),
     items: [
       {
-        label: t("Switch between kanban and list"),
-        keys: [shortcuts.boardView],
+        label: t("Previous and next goal"),
+        keys: [shortcuts.previousGoal, shortcuts.nextGoal],
       },
       {
-        label: t("Expand or fold Done"),
-        keys: [shortcuts.doneColumn],
+        label: t("Switch between kanban and list"),
+        keys: [shortcuts.boardView],
       },
       { label: t("Open card details"), keys: [["enter"]] },
     ],
@@ -185,7 +194,6 @@ export const shortcutGroups: ShortcutGroup[] = [
   },
   {
     title: t("Git and changes"),
-    second: true,
     items: [
       { label: t("Step through commits"), keys: [["up"], ["down"]] },
       { label: t("Open the commit's changes"), keys: [["enter"]] },

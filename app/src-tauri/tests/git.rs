@@ -100,6 +100,46 @@ fn real_repository_queries_cover_history_ranges_and_working_changes() {
     assert!(git::valid_hash(&"B".repeat(64)));
 }
 
+#[test]
+fn unchanged_lines_are_read_from_the_preimage_for_every_diff_source() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    common::repository(root);
+    let file = root.join("fixture.md");
+    let old: Vec<_> = (1..=40).map(|number| format!("Line {number}")).collect();
+    fs::write(&file, old.join("\n") + "\n").unwrap();
+    common::git(root, &["commit", "-qam", "Add context"]);
+    let base = common::git(root, &["rev-parse", "HEAD"]);
+    let mut next = old.clone();
+    next[29] = "Changed line 30".into();
+    next.insert(6, "New line after 6".into());
+    fs::write(&file, next.join("\n") + "\n").unwrap();
+    let working = git::working_diff(root).unwrap();
+    common::git(root, &["commit", "-qam", "Change two sections"]);
+    let head = common::git(root, &["rev-parse", "HEAD"]);
+    let commit = git::commit_details(root, &head).unwrap();
+    let range = git::range_diff(root, &base, &head).unwrap();
+
+    for files in [&working, &commit.file_diffs, &range] {
+        let changed = &files[0];
+        let blob = changed.old_blob.as_deref().unwrap();
+        assert!(git::valid_hash(blob));
+        let [first, second] = changed.hunks.as_slice() else {
+            panic!("expected two hunks");
+        };
+        let gap_start = first.old_start + first.old_count;
+        assert_eq!(
+            git::diff_context(root, blob, 1, first.old_start - 1).unwrap(),
+            old[..first.old_start - 1],
+        );
+        assert_eq!(
+            git::diff_context(root, blob, gap_start, second.old_start - gap_start).unwrap(),
+            old[gap_start - 1..second.old_start - 1],
+        );
+        assert!(git::diff_context(root, blob, 40, 2).is_err());
+    }
+}
+
 struct FakeRunner {
     success: bool,
     error: &'static str,

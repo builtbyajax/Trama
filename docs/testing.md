@@ -4,7 +4,7 @@ The suites live in this repository and use synthetic data. Run commands below fr
 
 ## Data isolation
 
-`npm run dev` and `npm run tauri dev` default to `.trama-local/development/` at the repository root. An explicit `TRAMA_HOME` or `TRAMA_DB` takes precedence. `TRAMA_DEV_PERSONAL=1` opts into the installed app's data and may migrate it; do not use that option for tests.
+`npm run dev` and `npm run tauri dev` default to `.trama-local/development/` at the repository root. Use `TRAMA_HOME` or `TRAMA_DB` to point tests to a separate scratch folder or database. Development builds reject stable Trama's databases.
 
 Rust tests create temporary databases, notes folders and Git repositories. Workspace tests pass their paths to `Registry::at` instead of mutating process environment variables. MCP tests set isolated environment variables on child processes only. Nothing needs a personal database, authenticated GitHub session or network provider.
 
@@ -51,7 +51,7 @@ The recycle service unit test substitutes a temporary recycle folder. It does no
 
 `src-tauri/tests/mcp_contract.rs` launches the real `trama-agent` over stdin/stdout. It exercises every listed tool in workspace and project modes, protocol errors, validation, scope, pagination, task delivery, active workspace following, graceful shutdown and incompatible database failure. Read-tool responses are checked for a unique private annotation sentinel.
 
-`src-tauri/tests/fixtures/mcp-contract.json` stores normalized synthetic replies and schemas. IDs, dates, temporary paths and host-specific optional provider availability are normalized. Review intentional contract changes before replacing the snapshot:
+`src-tauri/tests/fixtures/mcp-contract.json` stores synthetic replies and schemas with normalized IDs, dates and temporary paths. Review intentional contract changes before replacing the snapshot:
 
 ```sh
 UPDATE_SNAPSHOTS=1 cargo test --locked --manifest-path src-tauri/Cargo.toml --features agent-cli --test mcp_contract

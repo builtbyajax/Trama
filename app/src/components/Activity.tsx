@@ -1,4 +1,14 @@
-import { Fragment, useState, type FormEvent, type ReactNode } from "react";
+import { SkeletonRows } from "./Loading";
+import {
+  Fragment,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+import { attachScrollFade } from "../hooks/scrollFade";
 import {
   ago,
   dateTime,
@@ -10,12 +20,10 @@ import {
 } from "../lib/types";
 import { agentName, useAgentProfiles } from "../lib/agents";
 import { noteName } from "../lib/markdown";
+import { AutoTextarea } from "./AutoTextarea";
 import { Glyph } from "./BoardFilters";
 import { Icon } from "./Icon";
 import { t } from "../lib/i18n";
-import { Segmented } from "./Segmented";
-
-export type ActivityFilter = "all" | "notes" | "agent";
 interface Entry {
   id: string;
   kind: "note" | "agent" | "user" | "system";
@@ -95,6 +103,20 @@ const agentChange = (
       ) : (
         t("Removed the goal")
       );
+    case "flowStage":
+      return (
+        <>
+          {t("Stage:")} {named(e.value)}
+        </>
+      );
+    case "area":
+      return e.value ? (
+        <>
+          {t("Area:")} {named(e.value)}
+        </>
+      ) : (
+        t("Removed the area")
+      );
     case "agentProfile":
       return t("Took the task as {0}", [holder(e, profiles)]);
   }
@@ -146,6 +168,14 @@ const personChange = (
       ) : (
         t("Goal removed")
       );
+    case "area":
+      return e.value ? (
+        <>
+          {t("Area changed to")} {named(e.value)}
+        </>
+      ) : (
+        t("Area removed")
+      );
     case "agentProfile":
       return t("Handed to {0}", [holder(e, profiles)]);
     default:
@@ -162,7 +192,7 @@ const reference = (e: TaskEvent) =>
         : undefined;
 
 /**
- * Newest first. Events written by one call share a timestamp and read as one entry: the agent's
+ * Oldest first. Events written by one call share a timestamp and read as one entry: the agent's
  * summary, what it changed and the commit or PR it registered.
  */
 export function activityEntries(
@@ -182,7 +212,10 @@ export function activityEntries(
       id: key,
       kind: agent ? "agent" : "system",
       at: events[0].createdAt,
-      meta: agent && summary ? "resumo" : undefined,
+      meta:
+        agent && (summary || events.some(reference))
+          ? t("Delivery")
+          : undefined,
       text: agent ? (summary ?? undefined) : undefined,
       changes: events
         .map((e) => (agent ? agentChange : personChange)(e, profiles))
@@ -198,7 +231,8 @@ export function activityEntries(
       id: m.id,
       kind: m.author === "agent" ? "agent" : "user",
       at: m.createdAt,
-      meta: m.author === "agent" ? t("comment") : t("message to the agent"),
+      meta:
+        m.author === "agent" ? t("Agent message") : t("message to the agent"),
       text: m.body,
       changes: [],
       refs: [],
@@ -209,7 +243,7 @@ export function activityEntries(
       id: n.id,
       kind: "note",
       at: n.createdAt,
-      meta: t("only yours"),
+      meta: t("Private annotation"),
       text: n.body,
       changes: [],
       refs: [],
@@ -219,14 +253,8 @@ export function activityEntries(
   for (const entry of entries)
     if (entry.kind === "agent" && !entry.text && !entry.changes.length)
       entry.changes.push(t("Logged the delivery"));
-  return entries.sort((a, b) => b.at - a.at);
+  return entries.sort((a, b) => a.at - b.at);
 }
-
-const filters: { value: ActivityFilter; label: string }[] = [
-  { value: "all", label: t("All") },
-  { value: "notes", label: t("Annotations") },
-  { value: "agent", label: t("Agent") },
-];
 
 /**
  * The task's activity: the person's private notes, what the agent reported and how the task
@@ -234,59 +262,72 @@ const filters: { value: ActivityFilter; label: string }[] = [
  */
 export function Activity({
   details,
+  targetEntry,
   error,
   onAddNote,
   onDeleteNote,
 }: {
   details: TaskDetails | null;
+  targetEntry?: string;
   error?: string;
   onAddNote: (body: string) => Promise<boolean>;
   onDeleteNote: (id: string) => void;
 }) {
-  const [filter, setFilter] = useState<ActivityFilter>("all");
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirm, setConfirm] = useState<string | null>(null);
+  const list = useRef<HTMLOListElement>(null);
+  const scrollToLatest = useRef(false);
+  const target = useRef<HTMLLIElement>(null);
+  const loaded = details !== null;
+  useLayoutEffect(() => attachScrollFade(list.current), []);
+  useEffect(() => {
+    target.current?.scrollIntoView({ block: "nearest" });
+  }, [loaded, targetEntry]);
+  useLayoutEffect(() => {
+    if (busy || !scrollToLatest.current) return;
+    scrollToLatest.current = false;
+    if (list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [busy]);
   const profiles = useAgentProfiles();
-  const all = details ? activityEntries(details, profiles) : [];
-  const entries = all.filter(
-    (e) =>
-      filter === "all" ||
-      (filter === "notes" ? e.kind === "note" : e.kind === "agent"),
-  );
+  const entries = details ? activityEntries(details, profiles) : [];
   async function submit(event: FormEvent) {
     event.preventDefault();
     const body = draft.trim();
     if (!body || busy) return;
     setBusy(true);
-    if (await onAddNote(body)) {
-      setDraft("");
-      if (filter === "agent") setFilter("all");
+    try {
+      if (await onAddNote(body)) {
+        setDraft("");
+        scrollToLatest.current = true;
+      }
+    } finally {
+      setBusy(false);
     }
-    setBusy(false);
   }
   return (
-    <section className="activity" aria-labelledby="activity-title">
-      <header className="activity-head">
-        <h2 id="activity-title" className="caps">
-          {t("Activity")}
-        </h2>
-        <Segmented
-          size="small"
-          label={t("Filter activity")}
-          options={filters}
-          value={filter}
-          onChange={setFilter}
-        />
-      </header>
-      <ol className="activity-list scroll" aria-label={t("Task activity")}>
+    <section className="activity" aria-label={t("Task activity")}>
+      <ol
+        ref={list}
+        className="activity-list scroll"
+        aria-label={t("Task activity")}
+        aria-live="polite"
+      >
         {entries.map((e) => (
-          <li key={e.id} className={`entry ${e.kind}`}>
+          <li
+            key={e.id}
+            ref={e.id === targetEntry ? target : undefined}
+            className={`entry ${e.kind}`}
+          >
             <span className="entry-node" aria-hidden="true">
-              <Glyph
-                who={e.kind === "agent" ? "agent" : "user"}
-                profileId={e.profileId}
-              />
+              {e.kind === "note" ? (
+                <Icon name="pencil" size={13} />
+              ) : (
+                <Glyph
+                  who={e.kind === "agent" ? "agent" : "user"}
+                  profileId={e.profileId}
+                />
+              )}
             </span>
             <div className="entry-body">
               {e.kind !== "system" && (
@@ -298,80 +339,106 @@ export function Activity({
                         )
                       : t("You")}
                   </span>
-                  <span className="entry-meta" title={dateTime(e.at)}>
-                    {" · "}
-                    {e.meta ? `${e.meta} · ` : ""}
+                  {e.meta && <span className="entry-kind">{e.meta}</span>}
+                  <time
+                    className="entry-meta"
+                    dateTime={new Date(e.at * 1000).toISOString()}
+                    data-tooltip={dateTime(e.at)}
+                  >
                     {ago(e.at)}
-                  </span>
-                  {e.noteId &&
-                    (confirm === e.noteId ? (
-                      <span className="entry-confirm">
-                        <button
-                          type="button"
-                          className="link-button danger"
-                          onClick={() => {
-                            setConfirm(null);
-                            onDeleteNote(e.noteId!);
-                          }}
-                        >
-                          {t("Delete")}
-                        </button>
-                        <button
-                          type="button"
-                          className="link-button"
-                          onClick={() => setConfirm(null)}
-                        >
-                          {t("Keep")}
-                        </button>
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        className="icon-button entry-delete"
-                        aria-label={t("Delete annotation")}
-                        data-tooltip={t("Delete annotation")}
-                        onClick={() => setConfirm(e.noteId!)}
-                      >
-                        <Icon name="trash" size={13} />
-                      </button>
-                    ))}
+                  </time>
                 </span>
               )}
               {e.text && <p className="entry-text">{e.text}</p>}
-              {e.changes.length > 0 && (
-                <span
-                  className={
-                    e.kind === "system" ? "entry-system" : "entry-changes"
-                  }
-                >
-                  {e.changes.map((line, i) => (
-                    <Fragment key={i}>
-                      {i > 0 && " · "}
-                      {line}
-                    </Fragment>
-                  ))}
-                  {e.kind === "system" && (
-                    <span className="entry-meta" title={dateTime(e.at)}>
-                      {" · "}
-                      {ago(e.at)}
+              {e.kind === "agent" &&
+              e.text &&
+              (e.changes.length > 0 || e.refs.length > 0) ? (
+                <details className="entry-details">
+                  <summary>{t("Details")}</summary>
+                  {e.changes.length > 0 && (
+                    <ul>
+                      {e.changes.map((line, i) => (
+                        <li key={i}>{line}</li>
+                      ))}
+                    </ul>
+                  )}
+                  {e.refs.length > 0 && (
+                    <code className="entry-refs">{e.refs.join(" · ")}</code>
+                  )}
+                </details>
+              ) : (
+                <>
+                  {e.changes.length > 0 && (
+                    <span
+                      className={
+                        e.kind === "system" ? "entry-system" : "entry-changes"
+                      }
+                    >
+                      {e.changes.map((line, i) => (
+                        <Fragment key={i}>
+                          {i > 0 && " · "}
+                          {line}
+                        </Fragment>
+                      ))}
+                      {e.kind === "system" && (
+                        <span
+                          className="entry-meta"
+                          data-tooltip={dateTime(e.at)}
+                        >
+                          {" · "}
+                          {ago(e.at)}
+                        </span>
+                      )}
                     </span>
                   )}
-                </span>
-              )}
-              {e.refs.length > 0 && (
-                <code className="entry-refs">{e.refs.join(" · ")}</code>
+                  {e.refs.length > 0 && (
+                    <code className="entry-refs">{e.refs.join(" · ")}</code>
+                  )}
+                </>
               )}
             </div>
+            {e.noteId &&
+              (confirm === e.noteId ? (
+                <span className="entry-confirm">
+                  <button
+                    type="button"
+                    className="link-button danger"
+                    onClick={() => {
+                      setConfirm(null);
+                      onDeleteNote(e.noteId!);
+                    }}
+                  >
+                    <span className="button-label">{t("Delete")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => setConfirm(null)}
+                  >
+                    <span className="button-label">{t("Keep")}</span>
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  className="icon-button danger-hover entry-delete"
+                  aria-label={t("Delete annotation")}
+                  data-tooltip={t("Delete annotation")}
+                  data-tooltip-align="end"
+                  onClick={() => setConfirm(e.noteId!)}
+                >
+                  <Icon name="trash" size={15} />
+                </button>
+              ))}
           </li>
         ))}
-        {details && entries.length === 0 && (
-          <li className="activity-empty">
-            {filter === "notes"
-              ? t("No annotations yet.")
-              : filter === "agent"
-                ? t("The agent hasn't logged anything here yet.")
-                : t("Nothing here yet.")}
+        {!details && !error && (
+          <li>
+            <SkeletonRows label={t("Task activity")} detail />
           </li>
+        )}
+        {details && entries.length === 0 && (
+          <li className="activity-empty">{t("Nothing here yet.")}</li>
         )}
         {error && (
           <li className="form-error" role="alert">
@@ -380,23 +447,26 @@ export function Activity({
         )}
       </ol>
       <form className="note-composer" onSubmit={submit}>
-        <label className="note-field">
-          <Glyph who="user" />
-          <input
+        <div className="note-field">
+          <AutoTextarea
             aria-label={t("New annotation")}
-            aria-describedby="note-hint"
             placeholder={t("Write something just for you…")}
             value={draft}
             maxLength={4000}
+            maxRows={4}
+            submitOnEnter
+            readOnly={busy}
             onChange={(event) => setDraft(event.target.value)}
           />
-          <kbd aria-hidden="true">↩</kbd>
-        </label>
-        <p id="note-hint" className="note-hint">
-          {t(
-            "Only you see these. The agent doesn't read or change annotations.",
-          )}
-        </p>
+          <button
+            type="submit"
+            className="button primary note-send"
+            aria-label={t("Send annotation")}
+            disabled={busy || !draft.trim()}
+          >
+            <Icon name="send" size={16} />
+          </button>
+        </div>
       </form>
     </section>
   );

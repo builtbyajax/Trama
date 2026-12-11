@@ -1,6 +1,7 @@
 import {
   boardStatuses,
   statusTitle,
+  type Area,
   type Category,
   type Goal,
   type TaskAssignee,
@@ -10,6 +11,7 @@ import {
 import { AutoTextarea } from "./AutoTextarea";
 import { CategoryCombobox } from "./CategoryCombobox";
 import { Field } from "./Field";
+import { StatusIcon } from "./Icon";
 import { Select, type SelectOption } from "./Select";
 import { locale, t } from "../lib/i18n";
 
@@ -22,7 +24,7 @@ export const statusOptions = (statuses: TaskStatus[]) =>
   statuses.map((status) => ({
     value: status,
     label: statusTitle[status],
-    dot: `var(--s-${status})`,
+    icon: <StatusIcon status={status} size={12} />,
   }));
 
 /** Choices for a task's goal: none, then the project's open goals and the task's own. */
@@ -39,6 +41,10 @@ export const categoryNames = (categories: Category[], projectId: string) =>
     .filter((category) => category.projectId === projectId)
     .map((category) => category.name)
     .sort((a, b) => a.localeCompare(b, locale));
+
+/** The project's known areas, alphabetically. */
+export const areaNames = (areas: Area[], projectId: string) =>
+  categoryNames(areas, projectId);
 
 /** Editable task fields of the New task dialog; labels sit above their controls. */
 export function TaskFields({

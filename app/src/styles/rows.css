@@ -9,6 +9,10 @@
   flex-direction: column;
   gap: 2px;
 }
+/* `display:flex` would otherwise win over the browser's `[hidden]`; a folded stage must hide. */
+.rows[hidden] {
+  display: none;
+}
 .row-button {
   display: flex;
   align-items: center;
@@ -50,54 +54,79 @@
 }
 /* ───── Arquivo: every project's done tasks, grouped by goal or month ───── */
 .archive-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
   margin-bottom: 8px;
 }
-.archive-search {
-  position: relative;
-  flex: 0 1 260px;
-  min-width: 180px;
+.archive-tools:has(+ .archive-results > .archive-group) {
+  margin-bottom: var(--sp-4);
 }
-.archive-search .icon {
-  position: absolute;
-  left: 10px;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--ink-3);
-  pointer-events: none;
+.archive-tools:has(+ .archive-results > .archive-project) {
+  margin-bottom: var(--sp-6);
 }
-.archive-search input {
-  width: 100%;
-  padding-left: 30px;
+.archive-tools > .page-filter-actions {
+  flex: 1 1 340px;
+  flex-wrap: nowrap;
 }
 .archive-projects {
+  position: relative;
   display: flex;
-  flex-wrap: wrap;
+  flex: 1;
+  justify-content: flex-end;
   gap: 6px;
   min-width: 0;
 }
-.archive-group-by {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
+.archive-projects > :is(.chip-button, .archive-project-overflow.select) {
+  transition:
+    background-color 0.24s var(--ease),
+    color 0.12s;
 }
-.archive-none {
-  margin-top: 24px;
+.archive-project-measure {
+  position: absolute;
+  inset-inline-end: 0;
+  display: flex;
+  inline-size: max-content;
+  visibility: hidden;
+}
+.archive-project-overflow {
+  flex: none;
+  inline-size: var(--h-md);
+}
+.archive-project-overflow.select {
+  justify-content: center;
+  padding: 0;
+}
+.archive-project-overflow.select.on {
+  background: var(--accent-soft);
+}
+.archive-project-overflow > :is(.select-value, .icon:last-child) {
+  display: none;
 }
 .archive-group-head {
   display: flex;
   align-items: center;
   gap: 10px;
   min-width: 0;
-  padding: 18px 0 6px;
+  padding: 8px 0 4px;
   font-size: 13px;
   font-weight: 650;
+}
+.archive-goal-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-block: -3px;
+  margin-inline-start: -8px;
+  padding: 3px 8px;
+  border: 0;
+  border-radius: 999px;
+  background-color: transparent;
+  transition: background-color 0.12s;
+}
+.archive-goal-link > .icon {
+  color: var(--ink-3);
+}
+.archive-goal-link:is(:hover, :focus-visible) {
+  background-color: var(--hover);
 }
 .archive-group-meta {
   flex: none;
@@ -106,27 +135,124 @@
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
-.archive-project {
-  margin-top: 16px;
-  padding: 6px 16px 10px;
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-panel);
-  background: var(--card);
+.archive-results > .archive-group + .archive-group {
+  margin-block-start: var(--sp-4);
+}
+.archive-results > .archive-project + .archive-project {
+  margin-block-start: var(--sp-6);
+}
+.archive-project > .archive-group {
+  margin-inline-start: var(--sp-4);
+}
+.archive-group > .rows {
+  /* Rows already include 12px of padding before the task title. */
+  margin-inline-start: var(--sp-1);
 }
 .archive-project-head {
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 10px 0 2px;
+  padding: 8px 0 2px;
   font-size: 15px;
   font-weight: 650;
 }
-.archive-project .archive-group-head {
-  padding-top: 14px;
+.archive-row > .row-button {
+  padding-block: 7px;
 }
-.archive-project .rows {
-  margin: 0 -10px;
+.archive-goal-project.archive-group-meta {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+.archive-entry {
+  position: relative;
+}
+.archive-entry-link,
+.archive-project-link {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  text-align: start;
+}
+.archive-entry-link {
+  width: fit-content;
+  max-width: 100%;
+}
+.archive-entry-link > .truncate {
+  display: block;
+}
+.archive-entry-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.archive-project-link {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border-radius: 999px;
+}
+.archive-project-link:is(:hover, :focus-visible) {
+  background: var(--hover);
+  color: var(--ink);
+}
+.archive-group-head :is(.archive-goal-link, .archive-project-link) {
+  height: var(--h-sm);
+  margin: 0;
+  padding: 0 var(--sp-2);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.4;
+}
+.archive-group-head :is(.archive-goal-link, .archive-project-link):hover {
+  background: var(--control-hover);
+}
+.archive-group-head
+  :is(.archive-goal-link > .icon, .archive-project-link > .project-mark) {
+  color: var(--ink-2);
+}
+.archive-group-head .archive-project-link .icon {
+  width: 14px;
+  height: 14px;
+}
+.archive-loading-rows {
+  gap: 2px;
+  pointer-events: none;
+}
+.archive-loading-row .row-text .archive-loading-label {
+  display: flex;
+  align-items: center;
+  min-block-size: 1lh;
+}
+.archive-loading-heading-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  height: var(--h-sm);
+  padding-inline: var(--sp-2);
+}
+.archive-loading-heading-item > .skeleton-icon {
+  flex: 0 0 14px;
+  height: 14px;
+  border-radius: 50%;
+}
+.archive-project-head > .archive-loading-heading-item,
+.archive-loading-month > .archive-loading-heading-item {
+  height: 1lh;
+  padding-inline: 0;
+}
+.archive-loading-date {
+  inline-size: min(22%, 100px);
 }
 .archive-goal-bar {
   flex: none;
@@ -153,8 +279,7 @@
   gap: 4px;
   min-width: 0;
 }
-.archive-ref code,
-code.archive-ref {
+.archive-ref code {
   font-size: var(--fs-xs);
 }
 .archive-row.selected .row-button {
@@ -163,6 +288,7 @@ code.archive-ref {
 
 /* ───── Quadro em lista: the board's stages as groups of rows ───── */
 .board-list {
+  container: board-list / inline-size;
   flex: 1;
   min-height: 0;
   overflow-y: scroll;
@@ -171,35 +297,10 @@ code.archive-ref {
 .board-list > .empty-state {
   margin-top: 12vh;
 }
-.list-group + .list-group {
-  margin-top: 14px;
-}
-.list-group-head {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  margin: 0;
-  padding: 8px 0 6px;
-  font-size: var(--fs-md);
-  font-weight: 650;
-}
-.list-group-head .count {
-  font-weight: 400;
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
-}
-.list-row .row-button {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 130px 180px 150px 90px;
-  padding: 9px 12px;
-}
 .list-cell {
   min-width: 0;
   font-size: var(--fs-sm);
   color: var(--ink-3);
-}
-.list-cell.faint {
-  color: var(--ink-off);
 }
 .list-who {
   display: inline-flex;
@@ -233,114 +334,187 @@ code.archive-ref {
     animation: none;
   }
 }
-/* While a row is dragged the bar to conclude rises over the end of the list: room to reach it. */
-.board-list.dragging {
-  padding-bottom: 96px;
-}
-.list-row.selected .row-button {
-  background: var(--accent-soft);
-}
-@media (max-width: 900px) {
-  .list-row .row-button {
-    grid-template-columns: minmax(0, 1fr) 150px 80px;
-  }
-  .list-row .list-cell:nth-of-type(2),
-  .list-row .list-cell:nth-of-type(3) {
-    display: none;
-  }
-}
-/* Moving a row: its place stays outlined, a line marks where it lands. */
-.list-row.drag-origin .row-button {
-  background: transparent;
-  outline: 1px dashed var(--line-strong);
-  outline-offset: -1px;
-}
-.list-row.drag-origin .row-button > * {
-  opacity: 0.32;
-}
-.list-row.drag-overlay .row-button {
-  background: var(--card-hover);
-  box-shadow:
-    0 14px 32px rgba(0, 0, 0, 0.55),
-    0 0 0 1px color-mix(in srgb, var(--lane, var(--accent)) 55%, transparent);
-}
-.list-row.landed .row-button {
-  animation: row-landed 0.9s var(--ease);
-}
 @keyframes row-landed {
   from {
     background: var(--accent-soft);
   }
 }
-.drop-line {
-  position: relative;
-  height: 0;
-  margin-top: -2px;
+
+/* ───── The list: what waits for you, then groups of rows with the trail of their stages ───── */
+.work-list {
+  --work-columns: minmax(0, 1fr) clamp(240px, 30cqi, 440px) 115px 102px;
 }
-.drop-line::after {
-  content: "";
-  position: absolute;
-  left: 8px;
-  right: 8px;
-  top: 0;
-  height: 2px;
-  border-radius: 1px;
-  background: var(--lane, var(--accent));
-}
-/* An empty stage is only its heading, which takes the dropped row; nothing appears when a drag starts. */
-.list-group.empty .list-group-head {
-  margin: 0 -12px;
-  padding-inline: 12px;
-  border-radius: 9px;
+.work-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
   color: var(--ink-3);
+  font-size: var(--fs-sm);
 }
-/* A stage under a dragged row, its heading and the line where the row lands take its colour. */
-.list-group.empty.drop-target .list-group-head {
-  background: color-mix(in srgb, var(--lane, var(--accent)) 14%, transparent);
+.work-head,
+.work-row .row-button {
+  display: grid;
+  grid-template-columns: var(--work-columns);
+  align-items: center;
+  gap: var(--sp-3);
+  padding-inline: 12px;
 }
-.list-group.drop-target .list-group-head {
-  color: var(--lane, var(--accent-text));
+.work-head {
+  min-height: var(--h-md);
+  padding: 0 12px;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
 }
-.list-row .row-button:focus-visible {
+.work-head > :last-child,
+.work-row .list-when {
+  text-align: right;
+}
+.work-row .row-button:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-/* The concluded tasks, folded on top of the list until opened. Its head reads like the others'
-   and lights up green when a row is dropped on it. */
-.done-group .list-group-head {
-  padding: 0;
+.work-row.selected .row-button {
+  background: var(--accent-soft);
 }
-.done-toggle {
+.work-row .row-button {
+  min-height: 40px;
+  padding-block: 8px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .work-row .row-button {
+    transition: background-color 160ms var(--ease);
+  }
+}
+.work-row.landed .row-button {
+  animation: row-landed 0.9s var(--ease);
+}
+.work-row .row-title {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  width: calc(100% + 24px);
-  margin: 0 -12px;
-  padding: 8px 12px 6px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  transition: background-color 0.15s;
+  min-width: 0;
 }
-/* The heading is a button: hovering shows it opens and folds. */
-.done-toggle:hover {
-  background: var(--hover);
+.work-row .row-title > span:not(.truncate) {
+  flex: none;
 }
-.done-toggle .icon {
-  color: var(--ink-3);
+.work-group {
+  margin-top: var(--sp-2);
 }
-.done-group.drop-target {
-  margin-inline: -12px;
+.work-group-head {
+  margin: 0;
+}
+.work-group-head .board-area-heading {
+  min-height: 35px;
   padding-inline: 12px;
-  border-radius: 9px;
-  background: linear-gradient(
-    to top,
-    color-mix(in srgb, var(--s-done) 16%, transparent),
-    transparent
-  );
+  font-size: var(--fs-md);
+  font-weight: 600;
 }
-.done-group.drop-target .list-group-head {
-  color: var(--s-done);
+.work-group-head .board-area-heading > .icon:first-child {
+  transition: transform 220ms var(--ease);
+}
+.work-group-head .board-area-heading[aria-expanded="true"] > .icon:first-child {
+  transform: rotate(90deg);
+}
+.work-group-head .count {
+  color: var(--ink-3);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.work-group-content {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows 220ms var(--ease),
+    opacity 180ms ease,
+    visibility 220ms;
+}
+.work-group-content[data-collapsed="true"] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  visibility: hidden;
+}
+.work-group-content > .rows {
+  min-height: 0;
+  margin: 0;
+  gap: var(--sp-2);
+  overflow: hidden;
+}
+.work-group-content .work-row:first-child {
+  margin-top: var(--sp-1);
+}
+.work-group.waiting {
+  margin-bottom: var(--sp-4);
+}
+.work-group.waiting .board-area-heading {
+  color: var(--s-review);
+}
+.work-group.waiting .work-row:not(.selected) .row-button {
+  background: color-mix(in srgb, var(--s-review) 6%, transparent);
+}
+.work-group.waiting .work-row:not(.selected) .row-button:hover {
+  background: color-mix(in srgb, var(--s-review) 12%, transparent);
+}
+.work-stage {
+  display: grid;
+  grid-template-columns: fit-content(60%) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-3);
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+}
+.stage-trail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  min-width: 0;
+  max-inline-size: 248px;
+  max-block-size: 20px;
+  overflow: clip;
+  gap: 4px;
+}
+.stage-trail > i {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--control-active);
+}
+.stage-trail > i.past {
+  background: var(--s-done);
+}
+.stage-trail > i.now {
+  background: var(--who);
+}
+@container board-list (max-width: 620px) {
+  .work-list {
+    --work-columns: minmax(0, 1fr) minmax(144px, 38%) minmax(56px, 14%) 74px;
+  }
+}
+@container board-list (max-width: 440px) {
+  .work-head {
+    display: none;
+  }
+  .work-row .row-button {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) auto;
+    gap: var(--sp-1) var(--sp-2);
+  }
+  .work-row .row-title {
+    grid-column: 1 / -1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .work-group-content,
+  .work-group-head .board-area-heading > .icon:first-child {
+    transition: none;
+  }
+}
+.work-with {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
 }

@@ -30,7 +30,7 @@ export async function installAppUpdate(update: Update): Promise<void> {
   try {
     await update.downloadAndInstall();
   } catch {
-    throw new Error(t("Couldn't install the update. Try again later."));
+    throw new Error(t("Couldn't install the update."));
   }
 }
 
@@ -40,7 +40,7 @@ async function hasRunningAgent(): Promise<boolean> {
     const { invoke } = await import("@tauri-apps/api/core");
     return await invoke<boolean>("has_running_agent");
   } catch {
-    throw new Error(t("Couldn't check whether agent sessions are closed."));
+    throw new Error(t("Couldn't check the agents."));
   }
 }
 

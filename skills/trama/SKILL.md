@@ -1,6 +1,6 @@
 ---
 name: trama
-description: Work with Trama workspaces, projects, goals and tasks through the `trama` MCP. Use when the person asks you to manage or deliver Trama work, organize categories, or inspect a project's Git and PRs.
+description: Work with Trama workspaces, projects, goals and tasks through the `trama` MCP. Use when the person asks you to manage or deliver Trama work or organize categories.
 ---
 
 # Trama through MCP
@@ -64,7 +64,7 @@ Each connection is its own agent profile. The person sees it on the tasks it hol
 
 ## Workflow
 
-1. **Context.** In workspace mode, start with `list_projects`. Then call `get_context` to see the project, repository, categories and rules. If the expected project isn't listed, check whether the app is on the right workspace before going on.
+1. **Context.** In workspace mode, start with `list_projects`. Then call `get_context` to see the project, repository, categories, areas and rules. If the expected project isn't listed, check whether the app is on the right workspace before going on.
 2. **Find work.** Call `list_tasks` with `assignee: "agent"` and `status: "todo"`. A task with another profile's `agent_profile_id` was given to that agent; leave it unless the person asks. If the person names a task, use `search_tasks`; it also finds tasks in the Archive, so check `status`.
 3. **Read before acting.** `get_task_details` returns the briefing (`details`, in Markdown), the messages and the history. If the task came back from review, read the last message or event first: it says what to change.
 4. **Start.** Use `move_task` with `status: "inProgress"` when you actually begin. If the task was with the person and they asked you to take it, first use `update_task` with `assignee: "agent"`.
@@ -76,6 +76,12 @@ Each connection is its own agent profile. The person sees it on the tasks it hol
    - If you wrote a plan, report or other Markdown document for the person to read, save it in the notes folder and attach it. See **Notes**.
    - Then use `move_task` with `status: "review"`.
 7. **Stop there.** Move a task to `done` (which concludes it and sends it to the Archive), move tasks out of `backlog`, change `assignee` to `user`, reorder or delete only when the person asks. When they do ask, do it.
+
+### Development flow
+
+Kanban and List use the same development stages and tasks. `get_context.flow_stages` lists the project's ordered stages, each mapped to a canonical board status. A task's `flow_stage_id` records its explicit placement. If null, its status supplies the default stage.
+
+Use `move_flow_task` with `task_id`, `stage_id` and optional `after_id` when the person names a development stage. This also updates the board status and follows the same ownership rules as `move_task`. `after_id` must belong to the same goal and target stage, and null inserts first. A generic `move_task` to a different status clears the old stage placement. Moving to a stage does not launch an agent. The same restrictions on `done`, reordering and changing responsibility apply.
 
 ## Keep the board in step with the work
 
@@ -164,8 +170,9 @@ When a task comes back from review and you deliver again, rewrite the summary fo
 - **Only what was asked.** Create a task when the person asks for the work or asks you to record it. An idea they only mention, or something you notice, goes in `backlog` if they want it recorded; never start implementing it on your own.
 - **No duplicates.** Search with `search_tasks` first; if a task already covers it, update that one or tell the person.
 - **Small adjustments.** An adjustment to work under way is a **Done when** item in its task, not a new task. To split larger work, see the `trama-planning` skill when it's installed.
-- **Defaults.** `create_task` defaults to `assignee=agent`, `status=todo` and the category "Feature" (or "Funcionalidade" in older projects). Pick the category by the main deliverable; read [categories.md](categories.md) when it isn't obvious.
+- **Defaults.** `create_task` defaults to `assignee=agent`, `status=todo` and the category "Bug". Pick the category by the main deliverable; read [categories.md](categories.md) when it isn't obvious.
 - **Goal.** If the task belongs to a goal, set `goal_id` on creation.
+- **Area.** Set `area` on creation: the part of the product the task is about, such as Sidebar or Agents. The category is the kind of work and the area is where it happens, so a task has both. Reuse one of the `areas` in `get_context`, with the same spelling; create a new one only when none fits. The app groups each version's tasks by area.
 
 ## Goals
 
@@ -179,11 +186,11 @@ Goals group a project's tasks around one outcome, such as a version or a front o
 
 ## Rules
 
-- **Partial edits.** `update_task` is a patch: send only the fields that change. `null` clears `agent_summary`, branch, commit and PR; title, briefing, category, assignee and status don't accept `null`.
+- **Partial edits.** `update_task` is a patch: send only the fields that change. `null` clears `agent_summary`, area, branch, commit and PR; title, briefing, category, assignee and status don't accept `null`.
 - **Order.** A column's order is the person's priority: the topmost card comes first. `list_tasks` returns tasks in that order. Follow it when choosing what to do. `move_task` takes `after_id`, the card before it in the target column; `null` puts the task at the top.
 - **Private annotations.** Personal annotations don't exist for you: no tool reads or searches them. Instructions come through the briefing or the conversation.
-- **Branch.** It's optional and must be a local branch that already exists in the project's repository: Trama doesn't create branches and refuses a name that doesn't exist. Create the branch with Git before recording it; `git_snapshot` lists the local branches. If a recorded branch is renamed or deleted, update the tasks that point to it.
-- **Commits.** `commit_hash` takes the full hash. Recording a commit or PR doesn't create anything: commits, pushes and PRs are made with other tools, when the person authorizes them. If history is rewritten, update the hashes of the tasks that point to the old commits. `git_snapshot`, `git_commit_details`, `git_working_diff` and `list_pull_requests` only read.
+- **Branch.** If you record a branch, it must already exist locally in the project's repository. Create it with Git before recording it. If a recorded branch is renamed or deleted, update the tasks that point to it.
+- **Commits and PRs.** Use Git and your GitHub tools to publish the delivery when the person authorizes it. Record the full hash in `commit_hash` and add the PR URL and number when available. If history is rewritten, update the hashes of the tasks that point to the old commits.
 - **Notes.** The project in `get_context` has `notes_folder`, the project's notes folder (a vault of `.md` files), or `null`. Save the document as `.md` inside it and call `attach_document` with the path, absolute or relative to `notes_folder`. Trama keeps only the path; the person reads and edits the note in the app. It only attaches `.md` files that already exist inside the folder; hidden folders are left out. Without `notes_folder`, don't attach: say where you saved the file. `detach_document` removes the attachment without deleting the file.
 - **Pagination.** `list_tasks`, `search_tasks`, `read_task_messages` and `read_task_events` take `limit` (up to 200) and `offset`. Keep going until `next_offset` is `null`.
 - **Errors.** If the result comes with `isError: true`, the text says what to fix, such as an invalid UUID, an incomplete hash or a category that doesn't exist. Fix it and try again. A task from another project shows up as nonexistent.

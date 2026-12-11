@@ -8,20 +8,26 @@
   background: var(--bg-window);
 }
 .window-body {
+  --sidebar-slide-duration: 220ms;
   flex: 1;
   min-height: 0;
   display: flex;
   padding: 0 var(--island-gap) var(--island-gap) 0;
 }
-.window-body.sidebar-hidden {
-  padding-left: var(--island-gap);
+
+/* Inset only the content so the preview and the docked sidebar share the same edge. */
+.window-body > .island {
+  transition: margin-left var(--sidebar-slide-duration) var(--ease);
+}
+.window-body.sidebar-hidden > .island {
+  margin-left: var(--island-gap);
 }
 
 /* ───── top bar ───── */
 .topbar {
   /* Above the sliding sidebar, so the shortcut badges that hang below the bar stay visible. */
   position: relative;
-  z-index: 50;
+  z-index: 515;
   height: var(--topbar-h);
   flex: none;
   display: flex;
@@ -46,13 +52,22 @@
 .topbar:has(.window-controls) {
   padding-right: 0;
 }
+.topbar-actions:has(> .window-controls) {
+  align-self: stretch;
+}
 .window-controls {
   display: flex;
   align-self: flex-start;
-  height: 36px;
+  height: var(--caption-controls-h);
+}
+#root:has(dialog[open] .modal-caption) .topbar .window-controls {
+  visibility: hidden;
 }
 .window-controls button {
+  display: grid;
+  place-items: center;
   width: 46px;
+  padding: 0;
   border: 0;
   background: transparent;
   color: var(--ink-2);
@@ -123,6 +138,10 @@
   color: inherit;
   white-space: nowrap;
 }
+/* Sidebar, back and forward match the rounded navigation controls. */
+.topbar .window-button {
+  border-radius: 999px;
+}
 button.crumb:hover {
   background: var(--hover);
   color: var(--ink);
@@ -134,6 +153,14 @@ button.crumb:hover {
 .crumb.current {
   color: var(--ink);
 }
+.goal-crumb-count {
+  color: var(--ink-3);
+  font: 10px/1 var(--mono);
+  font-variant-numeric: tabular-nums;
+}
+.goal-crumb > .icon {
+  color: var(--ink-3);
+}
 .topbar-spacer {
   flex: 1;
   min-width: 16px;
@@ -144,9 +171,9 @@ button.crumb:hover {
   display: flex;
   align-items: center;
   gap: 8px;
-  width: 210px;
+  width: 150px;
   height: 28px;
-  margin-right: 4px;
+  margin-inline: var(--sp-1);
   padding: 0 6px 0 10px;
   border: 0;
   border-radius: var(--radius-control);
@@ -179,12 +206,80 @@ button.crumb:hover {
 
 /* ───── sidebar ───── */
 .sidebar {
+  --sidebar-inset: 10px;
+  --sidebar-search-top: 6px;
+  position: relative;
+  /* Keep the same layer while the sidebar slides away or docks. */
+  z-index: 510;
   flex: none;
-  width: var(--sidebar-w);
+  width: var(--sidebar-size, var(--sidebar-w));
   display: flex;
   flex-direction: column;
   min-height: 0;
-  padding: 4px 10px 4px;
+  padding: 4px var(--sidebar-inset);
+  background: var(--bg-window);
+  transition:
+    margin-right var(--sidebar-slide-duration) var(--ease),
+    transform var(--sidebar-slide-duration) var(--ease),
+    box-shadow var(--sidebar-slide-duration) var(--ease);
+}
+.sidebar.is-collapsed {
+  margin-right: calc(-1 * var(--sidebar-size));
+  transform: translateX(-100%);
+}
+.sidebar.is-preview {
+  transform: translateX(0);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+}
+.sidebar-navigation {
+  display: contents;
+}
+.sidebar[data-local] > .sidebar-navigation {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  padding: inherit;
+  background: var(--bg-window);
+  visibility: hidden;
+  transform: translateX(-100%);
+  transition:
+    transform var(--sidebar-slide-duration) var(--ease),
+    visibility 0s var(--sidebar-slide-duration);
+}
+.sidebar[data-local] > .sidebar-navigation[data-open] {
+  visibility: visible;
+  transform: translateX(0);
+  transition: transform var(--sidebar-slide-duration) var(--ease);
+}
+.sidebar[data-local].is-collapsed > .sidebar-navigation {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .window-body {
+    --sidebar-slide-duration: 0ms;
+  }
+}
+/* The grip on the sidebar's right edge, over the island's own edge: it draws no line of its own,
+   only the resize cursor shows it. It only exists while the sidebar is expanded. */
+.sidebar-resizer {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+/* From the keyboard the island's edge lights up instead. */
+.sidebar:has(.sidebar-resizer:focus-visible) + .island {
+  border-color: var(--line-strong);
+}
+body.resizing-sidebar {
+  cursor: col-resize;
+  user-select: none;
 }
 /* The open workspace, above the navigation: names the file the whole window shows. */
 .workspace-button {
@@ -215,21 +310,11 @@ button.crumb:hover {
   flex: none;
   display: flex;
   color: var(--ink-3);
-  transition: transform 0.18s var(--ease);
-}
-.workspace-button.open .workspace-chevron {
-  transform: rotate(180deg);
 }
 /* The switcher's list: each workspace with its own initial, the open one checked. */
 .workspace-menu {
+  max-height: min(420px, calc(100vh - 140px));
   transform-origin: top left;
-  animation: workspace-menu-in 0.16s var(--ease);
-}
-@keyframes workspace-menu-in {
-  from {
-    opacity: 0;
-    transform: translateY(-4px) scale(0.98);
-  }
 }
 .workspace-menu .popover-option {
   min-height: 30px;
@@ -287,7 +372,7 @@ button.crumb:hover {
 .sidebar-group {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 .sidebar-group.grow {
   flex: 1;
@@ -305,12 +390,15 @@ button.crumb:hover {
   justify-content: space-between;
   height: 36px;
   padding: 10px 2px 0 10px;
-  font-size: 11.5px;
-  font-weight: 600;
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
   color: var(--ink-3);
 }
 /* Shown while the pointer is over the section, like the rows of the category list. */
 .sidebar-section .icon-button {
+  border-radius: var(--radius-control);
   opacity: 0;
 }
 .sidebar-section:hover .icon-button,
@@ -318,6 +406,9 @@ button.crumb:hover {
   opacity: 1;
 }
 .nav-item {
+  font-size: var(--fs-md);
+  font-weight: 450;
+  letter-spacing: -0.01em;
   flex: none;
   height: 30px;
   display: flex;
@@ -330,9 +421,7 @@ button.crumb:hover {
   color: var(--ink-2);
   text-align: left;
   white-space: nowrap;
-  transition:
-    background-color 0.12s,
-    color 0.12s;
+  transition: var(--nav-item-transition);
 }
 .nav-item:hover {
   background: var(--hover);
@@ -349,7 +438,8 @@ button.crumb:hover {
   }
 }
 .nav-item.selected {
-  background: var(--accent-soft);
+  font-weight: 600;
+  background: var(--nav-selected);
   color: var(--ink);
 }
 .nav-item.menu-open:not(.selected) {
@@ -376,7 +466,7 @@ button.crumb:hover {
   background: var(--s-done);
 }
 .nav-item.selected .nav-leading {
-  color: var(--accent);
+  color: var(--ink);
 }
 .nav-label {
   flex: 1;
@@ -410,20 +500,34 @@ button.crumb:hover {
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--hue) 20%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hue) 26%, transparent);
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--hue) 17%, var(--bg-canvas));
+  box-shadow: none;
   color: var(--hue);
-  font-size: 10.5px;
-  font-weight: 650;
+  font-size: 11px;
+  font-weight: 600;
   line-height: 1;
   letter-spacing: 0;
 }
 /* The sidebar's icon slot is 16px; the mark spills evenly so it stays centered in its row. */
 .nav-leading .project-mark {
   margin: -1px;
+}
+/* Projects stay neutral until opened, without a colored outline. */
+.sidebar .nav-leading .project-mark,
+.preferences .project-mark {
+  background: var(--control);
+  color: var(--ink-2);
+}
+.sidebar .nav-leading .project-mark {
+  margin: -2px;
+}
+.sidebar .nav-item.selected .project-mark,
+.topbar .project-mark {
+  background: color-mix(in srgb, var(--hue) 17%, var(--bg-canvas));
+  color: var(--hue);
 }
 .project-mark .icon {
   stroke-width: 1.5;
@@ -433,6 +537,11 @@ button.crumb:hover {
   height: 24px;
   border-radius: 7px;
   font-size: 13px;
+}
+.project-mark.plain {
+  width: 14px;
+  height: 14px;
+  background: transparent;
 }
 .sidebar-empty {
   position: relative;
@@ -561,8 +670,8 @@ button.crumb:hover {
   flex-direction: column;
   overflow: hidden;
   background: var(--bg-canvas);
-  border: 1px solid var(--line-subtle);
-  border-radius: var(--radius-panel);
+  border: 0;
+  border-radius: 16px;
   container: page / inline-size;
 }
 .content {
@@ -571,55 +680,307 @@ button.crumb:hover {
   display: flex;
   flex-direction: column;
 }
-.error-banner {
-  flex: none;
+html:active-view-transition-type(page-switch)::view-transition-old(root) {
+  display: none;
+}
+html:active-view-transition-type(page-switch)::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-group(.page-switch) {
+  animation-duration: 140ms;
+}
+::view-transition-old(.page-switch) {
+  z-index: 1;
+  background: var(--bg-canvas);
+  mix-blend-mode: normal;
+  animation: 140ms ease-out both page-switch-away;
+}
+::view-transition-new(.page-switch) {
+  mix-blend-mode: normal;
+  animation: none;
+}
+/* The same overlay stays above the page while the content behind it crossfades. */
+html:active-view-transition-type(page-switch) .sidebar.is-preview {
+  view-transition-name: sidebar-preview;
+}
+::view-transition-group(sidebar-preview) {
+  z-index: 2;
+  animation: none;
+}
+::view-transition-old(sidebar-preview) {
+  display: none;
+}
+::view-transition-new(sidebar-preview) {
+  animation: none;
+}
+@keyframes page-switch-away {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(.page-switch),
+  ::view-transition-old(.page-switch) {
+    animation-duration: 0s;
+  }
+}
+html:is(
+    :active-view-transition-type(topbar-switch),
+    :active-view-transition-type(tab-slide-forward),
+    :active-view-transition-type(tab-slide-back),
+    :active-view-transition-type(task-tab-slide-forward, task-tab-slide-back)
+  )::view-transition-old(root) {
+  display: none;
+}
+html:is(
+    :active-view-transition-type(topbar-switch),
+    :active-view-transition-type(tab-slide-forward),
+    :active-view-transition-type(tab-slide-back),
+    :active-view-transition-type(task-tab-slide-forward, task-tab-slide-back)
+  )::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-group(.tab-slide-forward),
+::view-transition-group(.tab-slide-back) {
+  /* The sidebar may change width between tabs. Slide without resizing the snapshots. */
+  animation: none;
+}
+::view-transition-image-pair(.tab-slide-forward),
+::view-transition-image-pair(.tab-slide-back) {
+  overflow: clip;
+  border-radius: 16px;
+  background: var(--bg-canvas);
+}
+::view-transition-old(.tab-slide-forward),
+::view-transition-new(.tab-slide-forward) {
+  --tab-slide-distance: 100%;
+}
+::view-transition-old(.tab-slide-back),
+::view-transition-new(.tab-slide-back) {
+  --tab-slide-distance: -100%;
+}
+::view-transition-old(.tab-slide-forward),
+::view-transition-old(.tab-slide-back),
+::view-transition-new(.tab-slide-forward),
+::view-transition-new(.tab-slide-back) {
+  height: 100%;
+  object-fit: none;
+  object-position: right top;
+  mix-blend-mode: normal;
+}
+::view-transition-old(.tab-slide-forward),
+::view-transition-old(.tab-slide-back) {
+  animation: 250ms cubic-bezier(0.22, 0.75, 0.25, 1) both tab-slide-out;
+}
+::view-transition-new(.tab-slide-forward),
+::view-transition-new(.tab-slide-back) {
+  animation: 250ms cubic-bezier(0.22, 0.75, 0.25, 1) both tab-slide-in;
+}
+@keyframes tab-slide-out {
+  to {
+    transform: translateX(calc(-1 * var(--tab-slide-distance)));
+  }
+}
+@keyframes tab-slide-in {
+  from {
+    transform: translateX(var(--tab-slide-distance));
+  }
+}
+::view-transition-group(.sidebar-tab-forward),
+::view-transition-group(.sidebar-tab-back) {
+  animation: none;
+}
+::view-transition-image-pair(.sidebar-tab-forward),
+::view-transition-image-pair(.sidebar-tab-back) {
+  overflow: clip;
+  background: var(--bg-window);
+}
+::view-transition-old(.sidebar-tab-forward),
+::view-transition-new(.sidebar-tab-forward),
+::view-transition-old(.sidebar-tab-back),
+::view-transition-new(.sidebar-tab-back) {
+  --sidebar-tab-distance: 12px;
+  height: 100%;
+  object-fit: none;
+  object-position: left top;
+  mix-blend-mode: normal;
+}
+::view-transition-old(.sidebar-tab-back),
+::view-transition-new(.sidebar-tab-back) {
+  --sidebar-tab-distance: -12px;
+}
+::view-transition-old(.sidebar-tab-forward),
+::view-transition-old(.sidebar-tab-back) {
+  animation: sidebar-tab-out 180ms ease-out both;
+}
+::view-transition-new(.sidebar-tab-forward),
+::view-transition-new(.sidebar-tab-back) {
+  animation: sidebar-tab-in 250ms var(--ease) both;
+}
+@keyframes sidebar-tab-out {
+  to {
+    opacity: 0;
+    transform: translateX(calc(-1 * var(--sidebar-tab-distance)));
+  }
+}
+@keyframes sidebar-tab-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--sidebar-tab-distance));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar.sidebar-startup:not(.is-collapsed) {
+    --sidebar-tab-distance: -12px;
+    animation: sidebar-tab-in 250ms var(--ease);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(.tab-slide-forward),
+  ::view-transition-old(.tab-slide-back),
+  ::view-transition-new(.tab-slide-forward),
+  ::view-transition-new(.tab-slide-back) {
+    animation-duration: 0s;
+  }
+}
+::view-transition-group(.topbar-controls-in),
+::view-transition-group(.topbar-controls-out),
+::view-transition-group(.topbar-crumb-in),
+::view-transition-group(.topbar-crumb-out) {
+  animation: none;
+}
+::view-transition-new(.topbar-crumb-in) {
+  animation: 200ms ease-out both topbar-crumb-in;
+}
+::view-transition-old(.topbar-crumb-out) {
+  animation: 140ms ease-in both topbar-crumb-out;
+}
+@keyframes topbar-crumb-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes topbar-crumb-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+::view-transition-new(.topbar-controls-in) {
+  animation: 200ms cubic-bezier(0.22, 0.75, 0.25, 1) both topbar-controls-in;
+}
+::view-transition-old(.topbar-controls-out) {
+  animation: 140ms ease-in both topbar-controls-out;
+}
+@keyframes topbar-controls-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@keyframes topbar-controls-out {
+  to {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(.topbar-crumb-in),
+  ::view-transition-old(.topbar-crumb-out),
+  ::view-transition-new(.topbar-controls-in),
+  ::view-transition-old(.topbar-controls-out) {
+    animation-duration: 0s;
+  }
+}
+/* Project tabs are centered in the window bar, formats and search stay right. */
+.topbar.has-project-pages {
+  position: relative;
+}
+.topbar-project-pages {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
   align-items: center;
-  gap: var(--sp-4);
-  min-height: 38px;
-  padding: 6px 10px 6px var(--page-x);
-  background: var(--danger-soft);
-  color: var(--ink);
-  font-size: var(--fs-sm);
 }
-.error-banner .button {
+.topbar-project-pages:has(> .project-page-tabs) > .topbar-notices {
+  position: absolute;
+  left: 100%;
+  top: calc(50% - 14px);
+}
+.topbar .segmented.project-page-tabs,
+.topbar .segmented.board-format-tabs {
+  background: var(--field-fill);
+  border: 0;
+  border-radius: 999px;
+  padding: 3px;
+  height: 30px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.topbar .segmented.project-page-tabs button,
+.topbar .segmented.board-format-tabs button {
+  padding: 0 12px;
+  height: 24px;
+  border-radius: 999px;
+  font-size: var(--fs-sm);
+  font-weight: 450;
+}
+/* A faint hover, and the chosen item keeps the same weight so its label does not grow. */
+.topbar .segmented button:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.topbar .segmented button[aria-checked="true"] {
+  background: transparent;
+  box-shadow: none;
+}
+.topbar .segmented.board-format-tabs button {
+  width: 28px;
+  padding: 0;
+}
+.topbar .search-pill {
+  border-radius: 999px;
+  background: var(--field-fill);
+  box-shadow: none;
+  height: 30px;
+}
+.topbar .search-pill:hover {
+  background: var(--field-fill-hover);
+}
+.topbar .search-pill kbd {
+  border: 0;
+  padding: 0 4px;
+}
+@media (max-width: 700px) {
+  .topbar .segmented.project-page-tabs button {
+    padding: 0 8px;
+  }
+  .topbar.has-project-pages .forward-button {
+    display: none;
+  }
+}
+
+.board-header-controls {
+  --board-filter-height: 28px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+
+.list-controls-host {
   margin-left: auto;
 }
-.update-notice {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  min-height: 42px;
-  padding: 6px 12px 6px var(--page-x);
-  border-bottom: 1px solid var(--line-subtle);
-  color: var(--ink);
-  font-size: var(--fs-sm);
+.board-edit-flow {
+  margin-left: auto;
 }
-.update-notice > span {
-  flex: 1;
-  min-width: 0;
+.board-header-controls .work-tools {
+  margin: 0;
+  padding: 0;
 }
-.restart-notice {
-  background: var(--bg-raised);
-}
-.available-notice {
-  background: var(--accent-soft);
-}
-.update-notice .icon-button {
-  flex: none;
-}
-@media (max-width: 620px) {
-  .update-notice {
-    flex-wrap: wrap;
-    padding-left: 12px;
-  }
-  .update-notice > span {
-    flex-basis: calc(100% - 36px);
-  }
-  .available-notice .button:first-of-type {
-    margin-left: auto;
-  }
+.board-header-controls :is(.filter-pick, .work-tools .segmented) {
+  height: var(--board-filter-height);
 }
 
 /* ───── project head ───── */
@@ -627,78 +988,8 @@ button.crumb:hover {
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 18px 20px 10px var(--page-x);
-}
-.page-head-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-width: 0;
-}
-.page-title {
-  flex: 1;
-  min-width: 0;
-}
-.page-title h1 {
-  display: flex;
-  align-items: center;
   gap: 10px;
-  min-width: 0;
-  font-size: 20px;
-  font-weight: 700;
-  letter-spacing: -0.012em;
-  line-height: 1.25;
-}
-.page-title p {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: 2px;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-  white-space: nowrap;
-  overflow: hidden;
-}
-/* The project's folder, which opens in Finder: underlined while hovered, drawn from the left. The
-   icon, text and line share the color and its timing. */
-.page-repo {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  transition: color 0.18s var(--ease);
-}
-.page-repo > span {
-  position: relative;
-}
-.page-repo > span::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 1px;
-  background: currentColor;
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 0.18s var(--ease);
-}
-.page-repo:hover:not(.quiet) {
-  color: var(--ink);
-}
-.page-repo:hover:not(.quiet) > span::after {
-  transform: scaleX(1);
-}
-.filter-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+  padding: 14px var(--page-x) 12px;
 }
 /* One line of chips; those that do not fit fold into a "+N" list (see CategoryChips). */
 .chips {
@@ -712,16 +1003,6 @@ button.crumb:hover {
   margin: -4px;
   padding: 4px;
 }
-/* Off-screen copy of every chip, measured to decide how many fit. */
-.chips-measure {
-  position: absolute;
-  top: 0;
-  left: 0;
-  display: flex;
-  gap: 6px;
-  visibility: hidden;
-  pointer-events: none;
-}
 .chip-button {
   flex: none;
 }
@@ -730,41 +1011,32 @@ button.crumb:hover {
   align-items: center;
   gap: 6px;
   max-width: 220px;
-  height: 26px;
+  height: var(--h-chip);
   padding: 0 10px;
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: 999px;
-  background: transparent;
+  background: var(--field-fill);
   color: var(--ink-2);
   font-size: var(--fs-sm);
   white-space: nowrap;
   transition:
     background-color 0.12s,
-    border-color 0.12s,
     color 0.12s;
 }
 .chip-button:hover {
-  background: var(--hover);
+  background: var(--field-fill-hover);
   color: var(--ink);
 }
 .chip-button.on {
   background: var(--accent-soft);
-  border-color: transparent;
   color: var(--ink);
 }
+/* The one that adds: no fill, a dashed line instead. */
 .chip-button.dashed {
-  border-style: dashed;
+  padding: 0 9px;
+  border: 1px dashed var(--line);
+  background: transparent;
   color: var(--ink-3);
-}
-/* The manager as a gear, when every chip fits but its name does not. */
-.chip-button.chip-icon {
-  justify-content: center;
-  width: 26px;
-  padding: 0;
-}
-.chip-count {
-  color: var(--ink-3);
-  font-variant-numeric: tabular-nums;
 }
 .segmented.small {
   height: 26px;
@@ -774,12 +1046,11 @@ button.crumb:hover {
   max-width: 200px;
   height: 26px;
   border-radius: 999px;
-  background: transparent;
   color: var(--ink-2);
 }
 .select.branch-filter.on {
+  --edge: transparent;
   background: var(--accent-soft);
-  border-color: transparent;
   color: var(--ink);
 }
 .segmented.small button {
@@ -790,16 +1061,6 @@ button.crumb:hover {
   margin-left: 2px;
 }
 
-@container page (max-width: 720px) {
-  .page-repo {
-    display: none;
-  }
-}
-@container page (max-width: 560px) {
-  .filter-row .segmented {
-    display: none;
-  }
-}
 @media (max-width: 1080px) {
   .search-pill {
     width: auto;
@@ -808,278 +1069,44 @@ button.crumb:hover {
     display: none;
   }
 }
-/* In the top bar the badges hang below their buttons, centred; the forward button's leans right,
-   clear of the back button's. A disabled button shows none, since its shortcut does nothing. */
+/* Hang the badges under the controls without moving the buttons or extending their hit areas. */
 .topbar .icon-button .key-hint {
+  --hint-offset: 0px;
   top: auto;
   bottom: -14px;
   right: 50%;
-  padding: 3px;
-  transform: translateX(50%);
+  padding-inline: 4px;
+  pointer-events: none;
+  transform: translateX(calc(50% + var(--hint-offset)));
 }
-.topbar .forward-button .key-hint {
-  right: -5px;
-  transform: none;
+/* Ctrl labels are wider than the 32px between button centres. Give them 43px in the same row. */
+:root:not([data-platform="mac"])
+  .topbar-leading
+  > :nth-child(1 of .window-button)
+  .key-hint {
+  --hint-offset: -2px;
+}
+:root:not([data-platform="mac"])
+  .topbar-leading
+  > :nth-child(2 of .window-button)
+  .key-hint {
+  --hint-offset: 9px;
+}
+:root:not([data-platform="mac"])
+  .topbar-leading
+  > :nth-child(3 of .window-button)
+  .key-hint {
+  --hint-offset: 20px;
 }
 .topbar .icon-button:disabled .key-hint {
   display: none;
 }
 
-/* ───── hidden sidebar, shown for a moment over the content ───── */
+/* ───── content beside the fixed sidebar ───── */
 .window-body {
   position: relative;
 }
-/* Only groups the edge and the floating sidebar, to tell the pointer over them from elsewhere. */
-.sidebar-slot {
-  display: contents;
-}
-.sidebar-edge {
-  position: absolute;
-  z-index: 30;
-  top: 0;
-  bottom: 0;
-  left: 0;
-  width: 6px;
-}
-.sidebar-peek {
-  position: absolute;
-  z-index: 40;
-  top: 0;
-  bottom: var(--island-gap);
-  left: var(--island-gap);
-  display: flex;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--bg-menu);
-  box-shadow: var(--shadow-pop);
-  transition:
-    opacity 200ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    transform 240ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-@starting-style {
-  .sidebar-peek {
-    opacity: 0;
-    transform: translateX(-18px);
-  }
-}
-.sidebar-peek.leaving {
-  opacity: 0;
-  transform: translateX(-18px);
-  transition-duration: 100ms, 130ms;
-  transition-timing-function: ease-in;
-}
-/* A menu the floating sidebar opened leaves with it, at the same pace. */
-.context-menu.leaving {
-  opacity: 0;
-  transform: translateX(-18px);
-  pointer-events: none;
-  transition:
-    opacity 100ms ease-in,
-    transform 130ms ease-in;
-}
-.sidebar-peek .sidebar {
-  padding-top: 8px;
-}
-@media (prefers-reduced-motion: reduce) {
-  .sidebar-peek,
-  .context-menu.leaving {
-    transition: none;
-  }
-}
 
-/* ───── goals of the open project, under its row ─────
-   One line each, beside a stripe in the project's color that runs down from under its mark (its
-   center, 18px in). The row fills from the left as its tasks get
-   done: a gray wash, blue while it filters the board, red once its target date passed. */
-.sidebar-goals {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  margin: 2px 0 6px 17px;
-  padding-left: 9px;
-  border-left: 2px solid color-mix(in srgb, var(--goal-stripe) 40%, transparent);
-}
-.goal-item {
-  --goal-fill: color-mix(in srgb, var(--ink) 7%, transparent);
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 28px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background-color: transparent;
-  background-image: linear-gradient(
-    90deg,
-    var(--goal-fill) var(--progress),
-    transparent var(--progress)
-  );
-  color: var(--ink-2);
-  font: inherit;
-  font-size: var(--fs-sm);
-  text-align: left;
-  transition:
-    background-color 0.12s,
-    color 0.12s;
-}
-.goal-item:hover,
-.goal-item.menu-open {
-  background-color: var(--hover);
-  color: var(--ink);
-}
-.goal-item.selected {
-  --goal-fill: color-mix(in srgb, var(--accent) 28%, transparent);
-  background-color: var(--accent-soft);
-  color: var(--ink);
-}
-.goal-item.late {
-  --goal-fill: color-mix(in srgb, var(--danger) 16%, transparent);
-}
-/* A late goal stays red while it filters the board, instead of the blue of a selected row. */
-.goal-item.late.selected {
-  --goal-fill: color-mix(in srgb, var(--danger) 30%, transparent);
-  background-color: color-mix(in srgb, var(--danger) 10%, transparent);
-}
-.goal-item.dragging {
-  opacity: 0.35;
-}
-/* The copy under the pointer, lifted a little off the list. */
-.goal-item.drag-overlay {
-  background-color: var(--card-hover);
-  box-shadow:
-    0 8px 20px rgba(0, 0, 0, 0.45),
-    0 0 0 1px var(--accent-line);
-  color: var(--ink);
-}
-/* Where the dragged goal will land. */
-.goal-drop {
-  flex: none;
-  height: 2px;
-  margin: 0 8px;
-  border-radius: 1px;
-  background: var(--accent);
-}
-.goal-name {
-  flex: 1;
-  min-width: 0;
-}
-.goal-item.late .goal-name {
-  color: var(--danger);
-}
-.goal-percent {
-  flex: none;
-  color: var(--ink-3);
-  font-size: var(--fs-xs);
-  font-variant-numeric: tabular-nums;
-}
-/* "New goal" and the concluded ones share one quiet line under the goals. */
-.goal-footer {
-  display: flex;
-  align-items: center;
-}
-.goal-new,
-.goal-concluded {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 24px;
-  padding: 0 8px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: transparent;
-  color: var(--ink-3);
-  font: inherit;
-  font-size: var(--fs-sm);
-  text-align: left;
-}
-.goal-concluded {
-  margin-left: auto;
-  font-size: var(--fs-xs);
-}
-.goal-new:hover,
-.goal-concluded:hover {
-  background: var(--hover);
-  color: var(--ink-2);
-}
-.goal-concluded.selected {
-  color: var(--ink);
-}
-
-/* ───── the goal the board is filtered by, in the project head ───── */
-.page-crumb {
-  flex: 0 1 auto;
-  min-width: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--ink-3);
-  font: inherit;
-  transition: color 0.12s;
-}
-.page-crumb:hover {
-  color: var(--ink-2);
-}
-.page-title h1 > .icon {
-  flex: none;
-  color: var(--ink-off);
-}
-/* Opens a goal from the project's title, where the goal's name goes once one is open. */
-.page-goal-open {
-  margin-left: -4px;
-}
-.page-goal-open[aria-expanded="true"] {
-  background: var(--hover);
-  color: var(--ink);
-}
-.page-goal-switch {
-  flex: 0 1 auto;
-  min-width: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-}
-.page-goal-switch > .icon {
-  flex: none;
-  color: var(--ink-off);
-  transition: color 0.12s;
-}
-.page-goal-switch:hover > .icon,
-.page-goal-switch[aria-expanded="true"] > .icon {
-  color: var(--ink-2);
-}
-.goal-meta {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  margin-left: 4px;
-  font-size: var(--fs-sm);
-  font-weight: 400;
-  letter-spacing: 0;
-  color: var(--ink-2);
-}
-.page-goal-description {
-  min-width: 0;
-}
-.goal-progress,
-.goal-day {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.goal-day.late {
-  color: var(--danger);
-}
 /* One dot per task up to 12, then a bar as wide as 12 dots (12 × 7 + 11 × 3). */
 .goal-dots {
   display: inline-flex;
@@ -1099,24 +1126,19 @@ button.crumb:hover {
 .goal-bar > span {
   border-radius: 3.5px;
 }
-:is(.goal-dots, .goal-bar) > .s-done,
-:is(.project-legend, .project-pulse) .dot.s-done {
+:is(.goal-dots, .goal-bar) > .s-done {
   background: var(--s-done);
 }
-:is(.goal-dots, .goal-bar) > .s-review,
-:is(.project-legend, .project-pulse) .dot.s-review {
+:is(.goal-dots, .goal-bar) > .s-review {
   background: var(--s-review);
 }
-:is(.goal-dots, .goal-bar) > .s-inProgress,
-:is(.project-legend, .project-pulse) .dot.s-inProgress {
+:is(.goal-dots, .goal-bar) > .s-inProgress {
   background: var(--s-inProgress);
 }
-:is(.goal-dots, .goal-bar) > .s-todo,
-:is(.project-legend, .project-pulse) .dot.s-todo {
+:is(.goal-dots, .goal-bar) > .s-todo {
   background: var(--ink-off);
 }
-:is(.goal-dots, .goal-bar) > .s-backlog,
-:is(.project-legend, .project-pulse) .dot.s-backlog {
+:is(.goal-dots, .goal-bar) > .s-backlog {
   background: var(--s-backlog);
   opacity: 0.55;
 }
@@ -1140,22 +1162,30 @@ button.crumb:hover {
   font-size: var(--fs-sm);
 }
 .date-popover {
+  animation: popover-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
   z-index: 200;
-  display: flex;
-  border-radius: 10px;
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr);
+  gap: 6px;
+  padding: 8px;
+  border-radius: 16px;
   background: var(--bg-menu);
-  border: 1px solid var(--line);
   box-shadow: var(--shadow-pop);
-  overflow: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 .date-presets {
-  flex: none;
-  width: 150px;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  padding: 6px;
-  border-right: 1px solid var(--line-subtle);
+  display: grid;
+  align-content: start;
+  gap: 2px;
+}
+@media (max-width: 460px) {
+  .date-popover {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .date-presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 .date-preset {
   display: flex;
@@ -1163,14 +1193,14 @@ button.crumb:hover {
   gap: 1px;
   padding: 6px 8px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 10px;
   background: transparent;
   color: var(--ink);
   font: inherit;
   font-size: var(--fs-sm);
   text-align: left;
 }
-.date-preset > span {
+.date-preset > span:not(.button-label) {
   color: var(--ink-3);
   font-size: 11px;
 }
@@ -1179,16 +1209,16 @@ button.crumb:hover {
   background: var(--hover);
 }
 .date-preset.clear {
-  margin-top: auto;
+  min-height: 32px;
+  justify-content: center;
   color: var(--ink-2);
 }
 .date-month {
-  flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 10px 10px 8px;
+  padding: 2px;
 }
 .date-month-head {
   display: flex;
@@ -1235,13 +1265,14 @@ button.crumb:hover {
   font-variant-numeric: tabular-nums;
 }
 .date-day.outside {
-  color: var(--ink-off);
+  color: var(--ink-3);
 }
 .date-day:hover {
   background: var(--hover);
 }
 .date-day[aria-current="date"] {
-  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--accent-text);
+  font-weight: 650;
 }
 .date-day[aria-pressed="true"] {
   background: var(--accent);
@@ -1255,27 +1286,48 @@ button.crumb:hover {
 /* The goal form reads like a document: the name on top, version and date as chips, the
    description filling the body. */
 .goal-form {
-  gap: 10px;
+  gap: 12px;
+}
+.goal-form .sheet-title {
+  height: auto;
+  border-radius: 14px;
 }
 .goal-form .sheet-title:focus-visible {
   border-color: transparent;
   box-shadow: none;
+  outline: none;
 }
 .goal-version-chip {
   gap: 6px;
+  cursor: text;
 }
 .goal-version-chip:focus-within {
-  border-color: var(--accent-line);
+  box-shadow: inset 0 0 0 1px var(--focus);
 }
 .prop-chip.goal-version-chip input {
-  height: auto;
+  min-width: 7ch;
+  max-width: 14ch;
+  width: auto;
+  height: 100%;
   padding: 0;
   border: 0;
+  border-radius: 0;
   background: transparent;
   box-shadow: none;
   color: var(--ink);
+  caret-color: var(--ink);
+  cursor: text;
+  field-sizing: content;
   font: inherit;
   outline: none;
+}
+.goal-version-chip input::-webkit-calendar-picker-indicator {
+  appearance: none;
+  width: 0;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 .prop-chip.goal-version-chip input::placeholder {
   color: var(--ink-3);
@@ -1283,19 +1335,20 @@ button.crumb:hover {
 .prop-chip .date-field-hint {
   font-size: inherit;
 }
-.modal-body .goal-description,
-.modal-body .goal-description:hover,
-.modal-body .goal-description:focus-visible {
-  margin: 6px calc(var(--bar) - 24px) 0 -24px;
-  padding: 16px calc(24px - var(--bar)) 4px 24px;
-  border: 0;
-  border-top: 1px solid var(--line-subtle);
+.goal-description {
+  padding: 12px 16px 14px;
+  border-radius: var(--radius-card);
+  background: var(--bg-canvas);
+}
+.goal-description textarea,
+.goal-description textarea:is(:hover, :focus-visible) {
+  padding: 0;
   border-radius: 0;
   background: transparent;
-  resize: none;
-  font-size: var(--fs-md);
+  caret-color: var(--ink);
   line-height: 1.6;
   box-shadow: none;
+  outline: none;
 }
 .workspace-target .truncate {
   flex: 1;
@@ -1369,6 +1422,7 @@ button.crumb:hover {
   border-radius: 6px;
   background: transparent;
   color: inherit;
+  transition: background-color 0.12s;
 }
 .agent-face:hover {
   background: var(--hover);
@@ -1380,6 +1434,7 @@ button.crumb:hover {
   background: transparent;
   font-family: inherit;
   text-align: left;
+  transition: color 0.12s;
 }
 .agent-heading:hover {
   color: var(--ink-2);
@@ -1438,4 +1493,557 @@ button.crumb:hover {
 .agent-face.more {
   font-size: var(--fs-xs, 11px);
   color: var(--ink-3);
+}
+
+/* Project attention is visible in both the full navigation and its icon rail. */
+.nav-project-signals {
+  margin-left: auto;
+}
+.project-signals {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.project-review-count {
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--s-review) 14%, transparent);
+  color: var(--s-review);
+  font-family: var(--mono);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 16px;
+  text-align: center;
+}
+.project-agent-dot,
+.project-rail-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--agent);
+}
+.project-agent-dot {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--agent) 22%, transparent);
+  animation: project-working 2s ease-in-out infinite;
+}
+.project-rail-dot {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+}
+.project-rail-dot.review {
+  background: var(--s-review);
+}
+.sidebar.rail .nav-project-signals {
+  display: none;
+}
+@keyframes project-working {
+  50% {
+    opacity: 0.4;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .project-agent-dot {
+    animation: none;
+  }
+}
+
+/* ───── Filter bar: the one button, and a chip for each filter in force ───── */
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+/* One pill per filter: its name opens the list, and one in force shows an x that clears it. The
+   whole pill turns red while the x is pointed at, so it is clear what goes. */
+.filter-pick {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  height: 28px;
+  border-radius: 999px;
+  background-color: var(--field-fill);
+  /* Pointing at the x, red sweeps from it to the left end. It is painted as a background, not a
+     layer of its own, so the text keeps its rendering and nothing seems to move. Its leading edge
+     fades out, and that fade ends up past the left end once it is full. */
+  background-image: linear-gradient(
+    to left,
+    #3a2321 calc(100% - 28px),
+    transparent
+  );
+  background-position: right;
+  background-repeat: no-repeat;
+  background-size: 0% 100%;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  transition:
+    background-color 0.26s cubic-bezier(0.4, 0, 0.2, 1),
+    background-size 0.26s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.26s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.filter-pick:hover {
+  background-color: var(--field-fill-hover);
+  color: var(--ink);
+}
+.filter-pick.on {
+  background-color: var(--accent-soft);
+  color: var(--accent-text);
+}
+.filter-pick.on .filter-pick-button .icon,
+.filter-pick.on .filter-clear {
+  color: var(--accent-text);
+}
+.filter-pick.on:has(.filter-pick-button:hover) {
+  background-color: rgba(141, 184, 255, 0.22);
+}
+.filter-pick.open {
+  background-color: var(--control-active);
+  color: var(--ink);
+}
+.filter-pick:has(.filter-clear:hover) {
+  background-size: calc(100% + 28px) 100%;
+  color: var(--danger);
+}
+.filter-pick-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  align-self: stretch;
+  padding: 0 10px 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: nowrap;
+}
+.filter-pick-button .icon {
+  color: var(--ink-3);
+}
+.filter-pick-button:focus-visible {
+  outline-offset: -2px;
+}
+.filter-pick.on .filter-pick-button {
+  padding-right: 4px;
+}
+.filter-clear {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 3px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-3);
+  transition:
+    background-color 0.26s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.26s cubic-bezier(0.4, 0, 0.2, 1);
+}
+.filter-pick:has(.filter-clear:hover) .filter-clear {
+  color: var(--danger);
+}
+
+/* Keep navigation strokes consistent with the sidebar. */
+.nav-leading > .icon {
+  stroke-width: 1.5;
+}
+
+/* Match the workspace menu heading to the sidebar's section labels. */
+.workspace-menu > .menu-heading {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.project-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.connection-indicator {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  margin-left: 8px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--notice-signal, #e9ab70);
+  color: #292329;
+  transition: background-color 350ms ease;
+}
+.connection-indicator:hover {
+  filter: brightness(1.08);
+}
+.connection-indicator[data-centered] {
+  margin-left: 0;
+}
+.connection-notice {
+  z-index: 500;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  min-height: 52px;
+  padding: 12px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  border: 0;
+  border-radius: 14px;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 16px));
+  box-sizing: border-box;
+  background: linear-gradient(to bottom, transparent, #242326)
+    var(--notice-top, #39312b);
+  transition: background-color 350ms ease;
+  color: var(--ink);
+  box-shadow: var(--shadow-pop);
+  font-size: var(--fs-sm);
+  transform-origin: top right;
+}
+/* Portaled shell controls keep their layer above the sliding sidebar. */
+:is(.popover-list, .connection-notice):is(.sidebar-popover, .topbar-popover) {
+  z-index: 520;
+}
+.tooltip.shell-tooltip {
+  z-index: 530;
+}
+.connection-notice-body {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+  width: max-content;
+  max-width: min(396px, calc(100vw - 40px));
+}
+.connection-notice p {
+  flex: 0 1 auto;
+  max-width: 340px;
+  min-width: 0;
+  margin: 0;
+  color: #cbcbd1;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.connection-refresh {
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 5%);
+  color: var(--ink-2);
+}
+.connection-refresh.connection-labeled-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 5%);
+  color: #e2e2e7;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
+.connection-refresh:hover {
+  background: rgb(255 255 255 / 9%);
+}
+.connection-refresh:active:not(:disabled) {
+  transform: scale(0.94);
+}
+.connection-refresh {
+  transition:
+    transform 100ms ease,
+    background-color 150ms ease;
+}
+.connection-refresh-symbol {
+  display: inline-flex;
+}
+.connection-refresh[aria-busy="true"] {
+  opacity: 1;
+}
+[data-tone="info"] {
+  --notice-signal: #9bbfff;
+  --notice-top: #29313e;
+}
+[data-tone="progress"] {
+  --notice-signal: #b1b1bd;
+  --notice-top: #2c2c32;
+}
+[data-tone="warning"] {
+  --notice-signal: #e9ab70;
+  --notice-top: #39312b;
+}
+[data-tone="error"] {
+  --notice-signal: #e9a09b;
+  --notice-top: #3a2d30;
+}
+[data-tone="success"] {
+  --notice-signal: #9dccad;
+  --notice-top: #2a352f;
+}
+.connection-notice[data-transition="out"] {
+  animation: connection-fade-out 120ms ease-in both;
+  pointer-events: none;
+}
+.connection-notice[data-transition="in"] {
+  animation: connection-fade-in 200ms ease-out both;
+}
+@keyframes connection-fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes connection-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.connection-notice[data-state="closed"],
+.connection-indicator[data-exiting] {
+  animation: connection-close 160ms ease-in forwards;
+  pointer-events: none;
+}
+.connection-symbol {
+  display: grid;
+  place-items: center;
+  animation: connection-symbol-in 250ms ease-out;
+}
+/* The wider base of these paths pulls their visual center down. */
+.connection-indicator[data-tone="warning"] .connection-symbol > .icon {
+  translate: 0 -0.75px;
+}
+.connection-indicator:is([data-tone="info"], [data-tone="success"])
+  .connection-symbol
+  > .icon {
+  translate: 0 -0.5px;
+}
+.connection-indicator[data-tone="progress"] .icon {
+  transform-origin: center;
+  animation: connection-spin 1s linear infinite;
+}
+.connection-message {
+  display: block;
+}
+@keyframes connection-close {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes connection-symbol-in {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes connection-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .connection-notice,
+  .connection-notice[data-state="closed"],
+  .connection-indicator[data-exiting],
+  .connection-notice[data-transition="out"],
+  .connection-notice[data-transition="in"],
+  .connection-symbol,
+  .connection-indicator[data-tone="progress"] .icon {
+    animation: none;
+  }
+  .connection-notice,
+  .connection-indicator {
+    transition: none;
+  }
+}
+
+.topbar-notices {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: 8px;
+}
+.topbar-notices:empty {
+  margin: 0;
+}
+.connection-extra-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Equal side tracks include macOS traffic lights without shifting the page tabs. */
+.topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  column-gap: 12px;
+}
+.topbar-leading,
+.topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.topbar-leading > button {
+  flex: none;
+}
+.topbar-actions {
+  grid-column: 3;
+  justify-content: flex-end;
+}
+.topbar-board-views {
+  display: flex;
+}
+.topbar-project-pages {
+  position: relative;
+  left: auto;
+  transform: none;
+  grid-column: 2;
+}
+.topbar-leading .crumbs {
+  flex: 1;
+}
+.topbar-title.button-label {
+  position: relative;
+  min-width: 0;
+  text-box: normal;
+  padding-block: 0;
+  margin-block: 0;
+}
+.topbar-title-reels {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+  line-height: 1.3;
+  padding: 0.3em 0.1em;
+  margin: -0.3em -0.1em;
+  pointer-events: none;
+}
+.topbar-title-column,
+.topbar-title-letter {
+  display: inline-block;
+}
+.topbar-title-column {
+  position: relative;
+  vertical-align: baseline;
+}
+.topbar-title-column.rolling {
+  clip-path: inset(-2px -40em);
+}
+.topbar-title-letter.outgoing {
+  position: absolute;
+  inset: 0 auto auto 0;
+}
+.topbar-leading .crumb-item,
+.topbar-leading .crumb {
+  max-width: 100%;
+}
+.topbar-leading .crumb-item:only-child {
+  flex: 1;
+}
+.topbar-divider:has(+ .crumbs:empty),
+.crumbs:empty {
+  display: none;
+}
+.topbar-leading .project-crumb-item:only-child {
+  flex: 0 1 auto;
+}
+.project-crumb {
+  position: relative;
+  border-radius: 999px;
+  height: 30px;
+}
+.project-crumb:has(
+  .goal-crumb:hover,
+  .goal-crumb[aria-expanded="true"],
+  .project-crumb-link:hover
+) {
+  background: var(--field-fill-hover);
+}
+.project-crumb-link,
+.goal-crumb::before {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+.goal-crumb::before {
+  content: "";
+}
+.goal-crumb-suffix {
+  min-width: 0;
+}
+.goal-crumb {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  max-width: 100%;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+}
+.goal-crumb > .icon,
+.project-crumb > .project-mark {
+  flex: none;
+}
+.goal-crumb .crumb-sep {
+  margin: 0;
+  flex: none;
+}
+.goal-context {
+  flex: 0 1 auto;
+  min-width: 0;
+  font-weight: 400;
+  color: var(--ink-2);
+  max-width: 140px;
+  white-space: nowrap;
+}
+@media (max-width: 1100px) {
+  .topbar {
+    column-gap: 8px;
+  }
+  .topbar .search-pill {
+    width: 30px;
+    justify-content: center;
+    padding: 0;
+  }
+  .topbar .search-pill-label,
+  .topbar .search-pill kbd {
+    display: none;
+  }
 }

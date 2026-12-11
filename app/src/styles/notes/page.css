@@ -1,60 +1,8 @@
-.note-bar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 44px;
-  padding: 0 12px 0 20px;
-  border-bottom: 1px solid var(--line-subtle);
-}
-.note-crumbs {
-  flex: 1;
-  display: flex;
-  align-items: center;
-  gap: 2px;
-  font-size: var(--fs-sm);
-  color: var(--ink-3);
-}
-.note-crumb {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  white-space: nowrap;
-}
-.note-crumb .icon {
-  color: var(--ink-off);
-}
-.note-crumbs b {
-  color: var(--ink);
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
 .save-state.conflict {
   color: var(--s-review);
 }
 .save-state.conflict .save-dot {
   background: var(--s-review);
-}
-.note-bar .segmented button {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-}
-.note-alert {
-  flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px 8px 20px;
-  background: var(--danger-soft);
-  font-size: var(--fs-sm);
-}
-.note-alert > span {
-  flex: 1;
-  min-width: 200px;
 }
 .note-read {
   position: relative;
@@ -65,6 +13,13 @@
 }
 .note-read > .note-reader {
   flex: 1;
+}
+.note-read > .note-reader::-webkit-scrollbar-track:vertical {
+  /* Clear the tab divider above and the island's rounded corner below. */
+  margin-block: 2px 10px;
+}
+.note-read > .note-reader::-webkit-scrollbar-thumb:vertical {
+  border-block-width: 0;
 }
 /* The page is centred, so the bar's room is kept on both sides. */
 .note-reader {
@@ -119,6 +74,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-start;
   gap: 6px 12px;
   margin-bottom: 18px;
   color: var(--ink-3);
@@ -157,12 +113,6 @@
   color: var(--ink-3);
 }
 
-.note-tasks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 18px;
-}
 .note-task {
   display: inline-flex;
   align-items: center;
@@ -170,7 +120,7 @@
   max-width: 100%;
   height: 26px;
   padding: 0 10px;
-  border: 1px solid var(--line-subtle);
+  border: 0;
   border-radius: 7px;
   background: var(--bg-raised);
   color: var(--ink-2);
@@ -197,40 +147,8 @@
   color: var(--ink-3);
 }
 
-.note-props {
-  margin-bottom: 24px;
-  border: 1px solid var(--line-subtle);
-  border-radius: 9px;
-  background: var(--bg-raised);
-}
-.note-props-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: 34px;
-  padding: 0 12px;
-  border: 0;
-  background: transparent;
-  color: var(--ink-3);
-  font-size: var(--fs-sm);
-  text-align: left;
-}
-.note-props-head:hover {
-  color: var(--ink);
-}
-.note-props-head > .icon {
-  transition: transform 0.15s var(--ease);
-}
-.note-props.open .note-props-head > .icon {
-  transform: rotate(90deg);
-}
-.note-props-summary {
-  display: flex;
-  gap: 5px;
-  min-width: 0;
-  overflow: hidden;
-  margin-left: 4px;
+.note-props.popover-list {
+  --popover-inset: 12px;
 }
 .pill {
   display: inline-flex;
@@ -245,10 +163,11 @@
 }
 .note-props dl {
   display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 8px 18px;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px 12px;
   margin: 0;
-  padding: 2px 14px 14px 32px;
+  overflow-wrap: anywhere;
   font-size: var(--fs-sm);
 }
 .note-props dl > div {
@@ -263,4 +182,9 @@
   gap: 4px;
   margin: 0;
   user-select: text;
+}
+.note-props .pill {
+  height: auto;
+  min-height: 20px;
+  white-space: normal;
 }

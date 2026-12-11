@@ -1,5 +1,6 @@
 /* Buttons, fields, segmented controls and popover lists share one set of heights:
-   --h-sm (24) inside dense rows, --h-md (30) for toolbars and actions, --h-field (32) in forms. */
+   --h-sm (24) inside dense rows, --h-md (30) for toolbars and actions, --h-field (32) in forms.
+   Every control is a pill with no edge: fills tell them apart, and menus float on a shadow. */
 
 /* ───── buttons ───── */
 .button,
@@ -10,7 +11,7 @@
   justify-content: center;
   flex: none;
   gap: 6px;
-  border-radius: var(--radius-control);
+  border-radius: 999px;
   white-space: nowrap;
   transition:
     background-color 0.12s,
@@ -20,8 +21,8 @@
 }
 .button {
   height: var(--h-md);
-  padding: 0 12px;
-  border: 1px solid var(--line);
+  padding: 0 14px;
+  border: 1px solid transparent;
   background: var(--control);
   color: var(--ink);
   font-size: var(--fs-md);
@@ -33,7 +34,6 @@
 }
 .button:hover:not(:disabled) {
   background: var(--control-hover);
-  border-color: var(--line-strong);
 }
 .button:active:not(:disabled) {
   background: var(--control-active);
@@ -46,7 +46,6 @@
 }
 .button.primary:hover:not(:disabled) {
   background: var(--accent-hover);
-  border-color: transparent;
 }
 .button.primary:active:not(:disabled) {
   background: var(--accent-press);
@@ -58,21 +57,18 @@
 }
 .button.ghost:hover:not(:disabled) {
   background: var(--hover);
-  border-color: transparent;
   color: var(--ink);
 }
 .button.danger {
   background: var(--danger-soft);
-  border-color: var(--danger-line);
   color: var(--danger);
 }
 .button.danger:hover:not(:disabled) {
   background: rgba(255, 122, 110, 0.2);
-  border-color: rgba(255, 138, 126, 0.5);
 }
 .button.small {
   height: var(--h-sm);
-  padding: 0 8px;
+  padding: 0 10px;
   font-size: var(--fs-sm);
 }
 .button:disabled,
@@ -82,6 +78,72 @@
 }
 .button[aria-busy="true"] {
   opacity: 0.75;
+}
+.pending-button-labels {
+  display: grid;
+  min-width: 0;
+  gap: inherit;
+}
+.pending-button-idle,
+.pending-button-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  grid-area: 1 / 1;
+  min-width: 0;
+  gap: inherit;
+}
+.pending-button-labels > .pending-button-label,
+[aria-busy="true"] > .pending-button-labels > .pending-button-idle {
+  visibility: hidden;
+}
+[aria-busy="true"] > .pending-button-labels > .pending-button-label {
+  visibility: visible;
+}
+.pending-button-dots {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  opacity: 0;
+}
+[aria-busy="true"] .pending-button-dots {
+  opacity: 1;
+  transition: opacity 90ms linear 160ms;
+}
+.pending-button-dots > span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+[aria-busy="true"] .pending-button-dots > span {
+  animation: pending-button-pulse 1s ease-in-out infinite;
+  animation-delay: 160ms;
+}
+[aria-busy="true"] .pending-button-dots > :nth-child(2) {
+  animation-delay: 300ms;
+}
+[aria-busy="true"] .pending-button-dots > :nth-child(3) {
+  animation-delay: 440ms;
+}
+@keyframes pending-button-pulse {
+  0%,
+  65%,
+  100% {
+    opacity: 0.65;
+  }
+  30% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [aria-busy="true"] .pending-button-dots {
+    transition-duration: 0s;
+  }
+  [aria-busy="true"] .pending-button-dots > span {
+    animation: none;
+  }
 }
 .icon-button {
   position: relative;
@@ -95,7 +157,6 @@
 .icon-button.small {
   width: var(--h-sm);
   height: var(--h-sm);
-  border-radius: 6px;
 }
 .icon-button:hover:not(:disabled) {
   background: var(--hover);
@@ -142,27 +203,28 @@ kbd {
 }
 
 /* ───── segmented ───── */
-/* One short choice: a rail with a thin outline and the chosen item lifted in neutral, since blue
-   marks what is yours. Options that change how something looks use .option-cards instead. */
+/* One short choice: a filled track with the chosen item lifted in neutral, since blue marks what
+   is yours. */
 .segmented {
+  position: relative;
   display: inline-flex;
   flex: none;
   height: var(--h-md);
-  padding: 2px;
+  padding: 3px;
   gap: 2px;
-  border-radius: 8px;
-  border: 1px solid var(--line-subtle);
-  background: var(--bg-raised);
+  border-radius: 999px;
+  background: var(--field-fill);
 }
 .segmented button {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
   height: 100%;
-  padding: 0 10px;
+  padding: 0 12px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 999px;
   background: transparent;
   color: var(--ink-3);
   font-size: var(--fs-sm);
@@ -176,9 +238,20 @@ kbd {
   color: var(--ink);
 }
 .segmented button[aria-checked="true"] {
-  background: var(--sel);
   color: var(--ink);
-  box-shadow: inset 0 0 0 1px var(--line);
+}
+.segmented:not(:has(.segmented-thumb)) button[aria-checked="true"] {
+  background: var(--control-active);
+}
+/* The chosen item's fill, drawn under the items so it can slide between them. */
+.segmented-thumb {
+  position: absolute;
+  border-radius: 999px;
+  background: var(--control-active);
+  pointer-events: none;
+  transition:
+    left 0.24s var(--ease),
+    width 0.24s var(--ease);
 }
 .segmented button:focus-visible {
   outline-offset: 1px;
@@ -186,14 +259,6 @@ kbd {
 .segmented button:disabled {
   opacity: 0.45;
 }
-.segmented-field {
-  height: var(--h-field);
-}
-.segmented-field button {
-  flex: 1;
-  padding: 0 14px;
-}
-
 /* ───── select trigger ───── */
 .select {
   display: inline-flex;
@@ -201,21 +266,33 @@ kbd {
   gap: 7px;
   min-width: 0;
   height: var(--h-field);
-  padding: 0 8px 0 10px;
-  border-radius: var(--radius-control);
-  border: 1px solid var(--line);
-  background: var(--control);
+  padding: 0 11px 0 14px;
+  border-radius: 999px;
+  border: 0;
+  /* No edge unless one is asked for, drawn inside in the same shape as the fill. */
+  box-shadow: inset 0 0 0 1px var(--edge, transparent);
+  background: var(--field-fill);
   color: var(--ink);
   font-size: var(--fs-md);
   text-align: left;
   transition:
     background-color 0.12s,
-    border-color 0.12s;
+    box-shadow 0.12s;
 }
-.select:hover:not(:disabled),
+.select:hover:not(:disabled) {
+  background: var(--field-fill-hover);
+}
 .select.open {
-  background: var(--control-hover);
-  border-color: var(--line-strong);
+  background: var(--control-active);
+}
+.select.filter-select {
+  padding: 0 10px 0 13px;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  transition-property: background-color, box-shadow, color;
+}
+.select.filter-select:is(.open, .on) {
+  color: var(--ink);
 }
 .select .select-value {
   flex: 1;
@@ -226,50 +303,93 @@ kbd {
 }
 .select > .icon {
   color: var(--ink-3);
+}
+:is(.select, .prop-chip[aria-haspopup="menu"]) > .icon:last-child {
   transition: transform 0.15s var(--ease);
 }
-.select.open > .icon {
+:is(.select, .prop-chip[aria-haspopup="menu"]).open > .icon:last-child {
   transform: rotate(180deg);
-}
-.select-sm {
-  height: var(--h-md);
-  font-size: var(--fs-sm);
 }
 .field .select {
   width: 100%;
 }
 
 /* ───── popover list (Select, CategoryCombobox) ───── */
+.overlay-exit {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  pointer-events: none !important;
+  z-index: 2147483647;
+}
+.overlay-exit::backdrop {
+  background: transparent;
+  pointer-events: none;
+}
+.overlay-exit * {
+  pointer-events: none !important;
+}
+.overlay-exit * {
+  scrollbar-color: transparent transparent;
+}
+.overlay-exit *::-webkit-scrollbar-thumb {
+  background: transparent;
+}
 .popover-list {
+  --popover-inset: 8px;
   z-index: 200;
   margin: 0;
-  padding: 4px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  border-radius: 9px;
+  border-radius: 16px;
   background: var(--bg-menu);
-  border: 1px solid var(--line);
   box-shadow: var(--shadow-pop);
-  animation: popover-in 0.12s var(--ease);
+  animation: popover-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.popover-rows {
+  min-height: 0;
+  padding: var(--popover-inset) calc(var(--popover-inset) - var(--bar))
+    var(--popover-inset) var(--popover-inset);
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scroll-padding-block: min(32px, 20%);
 }
 @keyframes popover-in {
   from {
     opacity: 0;
-    transform: translateY(-2px);
+    transform: translateY(-5px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 .popover-option {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 28px;
-  padding: 4px 8px;
-  border-radius: 6px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 12px;
   color: var(--ink-2);
   font-size: var(--fs-md);
+  transition:
+    background-color 0.12s,
+    color 0.12s;
 }
 .popover-option.active {
-  background: var(--accent-soft);
+  background: var(--hover);
   color: var(--ink);
 }
 .popover-option[aria-selected="true"] {
@@ -287,45 +407,76 @@ kbd {
   color: var(--ink-3);
   font-size: var(--fs-xs);
 }
+.more-menu-hint {
+  display: block;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  white-space: normal;
+}
 .popover-option.create {
   color: var(--accent-text);
 }
 /* Right-click menu: plain rows that act, not choices. */
 .context-menu {
   min-width: 180px;
-  max-height: calc(100vh - 16px);
-  display: flex;
-  flex-direction: column;
-  overflow-y: hidden;
+  max-height: min(420px, calc(100vh - 16px));
+  padding-inline: var(--popover-inset);
 }
 /* Only the rows scroll: the search above them and the pinned actions below stay in view. */
 .menu-rows {
-  flex: 0 1 auto;
-  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: inherit;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  margin-right: calc(-1 * var(--bar));
+  padding: 0;
+}
+.menu-rows:first-child {
+  padding-top: var(--popover-inset);
+}
+.menu-rows:last-child {
+  padding-bottom: var(--popover-inset);
+}
+.menu-rows:has(+ .menu-separator) {
+  padding-bottom: 4px;
+}
+.context-menu > :first-child:not(.menu-rows) {
+  margin-top: var(--popover-inset);
+}
+.context-menu > :last-child:not(.menu-rows) {
+  margin-bottom: var(--popover-inset);
+}
+.menu-rows + .menu-separator {
+  margin-top: 0;
+}
+.menu-search + .menu-rows {
+  padding-top: 6px;
+}
+.searchable-popover > .menu-search {
+  margin: var(--popover-inset) var(--popover-inset) 0;
+}
+.searchable-popover > .menu-search + .popover-rows {
+  padding-top: 6px;
 }
 .menu-search {
   flex: none;
   display: flex;
   align-items: center;
   gap: 7px;
-  margin-bottom: 4px;
-  padding: 0 8px;
-  border-bottom: 1px solid var(--line-subtle);
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--hover);
   color: var(--ink-3);
 }
 /* Above the field rules further down, which would give it a border and a focus ring. */
-.context-menu .menu-search input,
-.context-menu .menu-search input:is(:hover, :focus-visible) {
+.popover-list .menu-search input,
+.popover-list .menu-search input:is(:hover, :focus-visible) {
   flex: 1;
   min-width: 0;
-  height: 32px;
+  height: 30px;
   padding: 0;
   border: 0;
+  /* The wrapper draws the pill. Rounding the input clips the native caret. */
+  border-radius: 0;
   background: transparent;
   box-shadow: none;
   color: var(--ink);
@@ -343,7 +494,8 @@ kbd {
   font-size: var(--fs-sm);
 }
 .context-menu .popover-option {
-  width: 100%;
+  width: auto;
+  min-width: 0;
   border: 0;
   background: none;
   font: inherit;
@@ -366,8 +518,11 @@ kbd {
 .menu-check {
   flex: none;
   display: flex;
-  margin-left: 8px;
+  width: 14px;
   color: var(--accent-text);
+}
+.menu-check.end {
+  margin-left: auto;
 }
 .menu-separator {
   flex: none;
@@ -390,20 +545,17 @@ kbd {
 .popover-option .version-tag {
   margin-left: 12px;
 }
-.page-goal-switch .version-tag {
-  margin-left: 4px;
-}
 .popover-hint {
   flex: none;
   margin-left: 12px;
-  color: var(--ink-off);
+  color: var(--ink-3);
   font: inherit;
   font-size: var(--fs-xs);
 }
 .context-menu .popover-option:hover,
 .context-menu .popover-option:focus-visible {
   outline: none;
-  background: var(--accent-soft);
+  background: var(--hover);
   color: var(--ink);
 }
 .context-menu .popover-option.muted {
@@ -416,19 +568,6 @@ kbd {
 }
 .context-menu .popover-option.current > .icon {
   color: var(--accent-text);
-}
-/* Goal menus: rows a little apart, and the gray hover of the sidebar, so the blue stays the open
-   goal's. */
-.context-menu.goal-menu {
-  gap: 2px;
-}
-/* About twelve goals, then they scroll. */
-.context-menu.goal-menu .menu-rows {
-  max-height: 380px;
-}
-.context-menu.goal-menu .popover-option:not(.current, .danger):hover,
-.context-menu.goal-menu .popover-option:not(.current, .danger):focus-visible {
-  background: var(--hover);
 }
 .popover-option.current .version-tag {
   border-color: var(--accent-line);
@@ -480,17 +619,19 @@ input:not([type="checkbox"]),
 textarea {
   width: 100%;
   min-width: 0;
-  padding: 6px 10px;
-  background: var(--field);
+  padding: 7px 14px;
+  background: var(--field-fill);
   color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-control);
+  border: 0;
+  /* As on .select: no edge unless one is asked for. */
+  box-shadow: inset 0 0 0 1px var(--edge, transparent);
+  border-radius: 999px;
   font-size: var(--fs-md);
   font-weight: 400;
   line-height: 19px;
   user-select: text;
   transition:
-    border-color 0.12s,
+    background-color 0.12s,
     box-shadow 0.12s;
 }
 input:not([type="checkbox"]) {
@@ -499,28 +640,69 @@ input:not([type="checkbox"]) {
 textarea {
   display: block;
   resize: vertical;
+  border-radius: 14px;
 }
 .auto-textarea {
   resize: none;
   overflow-y: auto;
 }
-input:not([type="checkbox"]):hover,
-textarea:hover {
-  border-color: var(--line-strong);
+input:not([type="checkbox"]):where(:enabled):hover,
+textarea:where(:enabled):hover {
+  background: var(--field-fill-hover);
 }
-input:not([type="checkbox"]):focus-visible,
-textarea:focus-visible,
-.select:focus-visible {
+:is(.modal, .sheet:not(.page), .agent-sheet) {
+  --field-focus-surface: var(--bg-sheet);
+}
+:is(input:not([type="checkbox"]), textarea, .note-field, .select):not(
+  :where(
+    .menu-search input,
+    .category-menu input,
+    .goal-version-chip input,
+    .sheet-title,
+    .goal-description textarea,
+    .briefing-editor .blk-input,
+    .tree-new input,
+    .note-field textarea,
+    .agent-sheet .agent-name
+  )
+) {
+  --field-focus-gap: 0px;
+  --field-focus-width: 0px;
+  --field-focus-color: transparent;
   outline: none;
-  border-color: var(--focus);
-  box-shadow: 0 0 0 3px var(--focus-ring);
+  /* Outline offsets round to whole pixels during a transition. Shadows keep fractional values. */
+  box-shadow:
+    inset 0 0 0 1px var(--edge, transparent),
+    0 0 0 var(--field-focus-gap) var(--field-focus-surface, var(--bg-canvas)),
+    0 0 0 var(--field-focus-width) var(--field-focus-color);
+  transition:
+    background-color 120ms,
+    box-shadow 150ms ease-in-out;
+
+  &:is(
+    input:focus,
+    textarea:focus,
+    .note-field:has(textarea:focus),
+    .select:focus-visible
+  ) {
+    --field-focus-gap: 4px;
+    --field-focus-width: 6px;
+    --field-focus-color: var(--field-focus);
+    transition-timing-function: ease, var(--ease);
+
+    @media (forced-colors: active) {
+      outline: 2px solid Highlight;
+      outline-offset: 4px;
+    }
+  }
 }
 input[aria-invalid="true"] {
-  border-color: var(--danger-line);
+  --edge: var(--danger-line);
 }
 input::placeholder,
 textarea::placeholder {
-  color: var(--ink-off);
+  color: var(--ink-3);
+  opacity: 1;
 }
 .input-row {
   display: flex;
@@ -529,6 +711,59 @@ textarea::placeholder {
 }
 .input-row input {
   flex: 1;
+}
+.clearable-search {
+  --search-height: var(--h-field);
+  position: relative;
+}
+.clearable-search > input {
+  display: block;
+  height: var(--search-height);
+  padding-right: 38px;
+}
+.clearable-search > input::-webkit-search-cancel-button {
+  display: none;
+}
+.clearable-search > .search-clear {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: calc((var(--search-height) - var(--h-sm)) / 2);
+  transform: translateY(-50%);
+  width: var(--h-sm);
+  height: var(--h-sm);
+}
+.page-filter-bar,
+.page-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.page-filter-actions {
+  justify-content: flex-end;
+  margin-inline-start: auto;
+  min-inline-size: 0;
+}
+.page-filter-bar > .clearable-search {
+  --search-height: var(--h-md);
+}
+.page-filter-search {
+  flex: none;
+  inline-size: min(240px, 100%);
+}
+.page-filter-search > .icon {
+  position: absolute;
+  inset-inline-start: 10px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  color: var(--ink-3);
+  pointer-events: none;
+}
+.page-filter-search > input {
+  padding-inline-start: 30px;
+}
+.page-filter-actions :is(.chip-button, .segmented.small, .select) {
+  height: var(--h-md);
 }
 .path-input {
   font-family: var(--mono);
@@ -550,7 +785,7 @@ textarea::placeholder {
   display: grid;
   place-items: center;
   border: 0;
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 999px 999px 0;
   background: transparent;
   color: var(--ink-3);
 }
@@ -571,8 +806,8 @@ input[type="checkbox"] {
   display: grid;
   place-items: center;
   border-radius: 5px;
-  border: 1px solid var(--line-strong);
-  background: var(--field);
+  border: 0;
+  background: var(--control-active);
   transition:
     background-color 0.12s,
     border-color 0.12s;
@@ -589,7 +824,6 @@ input[type="checkbox"]::after {
 }
 input[type="checkbox"]:checked {
   background: var(--accent);
-  border-color: var(--accent);
 }
 input[type="checkbox"]:checked::after {
   transform: rotate(-45deg) scale(1);
@@ -604,8 +838,7 @@ input[type="checkbox"]:checked::after {
   height: var(--h-sm);
   padding: 0 9px;
   border-radius: 999px;
-  background: var(--bg-raised);
-  border: 1px solid var(--line-subtle);
+  background: var(--field-fill);
   color: var(--ink-2);
   font-size: var(--fs-sm);
   white-space: nowrap;
@@ -661,62 +894,90 @@ input[type="checkbox"]:checked::after {
   top: calc(var(--topbar-h) + 10px);
   overflow: hidden;
   z-index: 300;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  width: max-content;
   max-width: min(560px, calc(100vw - 40px));
   transform: translateX(-50%);
-  padding: 9px 14px;
-  border-radius: 9px;
+  padding: 10px 12px;
+  border-radius: 16px;
   background: var(--bg-menu);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-pop);
-  font-size: 12.5px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  font-size: var(--fs-md);
+  line-height: 1.45;
   animation: toast-in 0.2s var(--ease);
 }
+.toast:has(> .toast-action) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.toast-message {
+  overflow-wrap: anywhere;
+}
 .toast-action {
-  margin: -4px -6px -4px 6px;
-  padding: 4px 8px;
+  margin-block: -4px;
+  padding: 4px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: 999px;
   background: none;
   font-size: inherit;
   font-weight: 600;
   color: var(--accent-text);
+  white-space: nowrap;
 }
 .toast-action:hover {
   background: var(--hover);
+  color: var(--accent-text);
 }
-.toast.error {
-  border-color: var(--danger-line);
+.toast[data-tone] {
+  --toast-tone: var(--accent);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--toast-tone) 18%, var(--bg-sheet)),
+    var(--bg-sheet)
+  );
 }
-.toast.error .icon {
-  color: var(--danger);
+.toast[data-tone="success"] {
+  --toast-tone: var(--success);
+}
+.toast[data-tone="error"] {
+  --toast-tone: var(--danger);
+}
+.toast[data-tone] > .icon {
+  align-self: start;
+  margin-top: 2px;
+  color: var(--toast-tone);
 }
 /* The time left for the action, which stops while the toast is pointed at or focused. */
 .toast-time {
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2px;
-  background: var(--accent-text);
-  opacity: 0.7;
-  transform-origin: left;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.toast-time > path {
+  fill: none;
+  stroke: var(--accent-text);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-dasharray: 100;
+  opacity: 0.85;
   animation: toast-time var(--toast-time) linear forwards;
 }
-.toast:hover .toast-time,
-.toast:focus-within .toast-time {
+.toast:hover .toast-time > path,
+.toast:focus-within .toast-time > path {
   animation-play-state: paused;
 }
 @keyframes toast-time {
-  from {
-    transform: scaleX(0);
+  to {
+    stroke-dashoffset: -100;
   }
 }
 /* It tells how long is left, so it keeps its pace even with reduced motion. */
 @media (prefers-reduced-motion: reduce) {
-  .toast-time {
+  .toast-time > path {
     animation-duration: var(--toast-time) !important;
   }
 }
@@ -737,17 +998,70 @@ input[type="checkbox"]:checked::after {
   }
 }
 
-/* The agents on the board, overlapped on the assignee filter when it shows all of them. Each body
-   is outlined in the chip's color, so they read as separate characters. */
-.agent-faces-mini {
-  display: inline-flex;
-  flex: none;
+.popover-option[aria-disabled="true"] {
+  opacity: 0.4;
+  background: transparent;
 }
-.agent-faces-mini .agent-bot + .agent-bot {
-  margin-left: -5px;
+.popover-option[aria-disabled="true"]:has(.more-menu-hint) {
+  opacity: 1;
+  color: var(--ink-3);
 }
-.agent-faces-mini .bot-body {
-  stroke: var(--bg-raised);
-  stroke-width: 1.6px;
-  paint-order: stroke;
+.popover-option[aria-disabled="true"]:has(.more-menu-hint).active {
+  background: var(--hover);
+}
+
+@property --fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-left {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-right {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.scroll-fade[data-fade-overflow] {
+  /* Keep the scrollbar gutter opaque while the content dissolves. */
+  mask:
+    linear-gradient(#000, #000) right / var(--bar) 100% no-repeat,
+    linear-gradient(
+      to bottom,
+      transparent,
+      #000 min(var(--fade-top), 20%),
+      #000 calc(100% - min(var(--fade-bottom), 20%)),
+      transparent
+    );
+}
+.scroll-fade-x[data-fade-overflow] {
+  mask:
+    linear-gradient(#000, #000) bottom / 100% var(--bar) no-repeat,
+    linear-gradient(
+      to right,
+      transparent,
+      #000 min(var(--fade-left), 20%),
+      #000 calc(100% - min(var(--fade-right), 20%)),
+      transparent
+    );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scroll-fade[data-fade-overflow] {
+    transition:
+      --fade-top 140ms ease-out,
+      --fade-bottom 140ms ease-out;
+  }
+  .scroll-fade-x[data-fade-overflow] {
+    transition:
+      --fade-left 140ms ease-out,
+      --fade-right 140ms ease-out;
+  }
 }

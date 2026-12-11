@@ -1,5 +1,9 @@
 * {
   box-sizing: border-box;
+  /* The borders are translucent: a fill painted under them shows through and, on round corners,
+     its own antialiasing frays the edge. Stopping the fill inside the border keeps corners clean.
+     Important, since every `background` shorthand would reset it. */
+  background-clip: padding-box !important;
 }
 html,
 body,
@@ -27,7 +31,22 @@ textarea {
   font: inherit;
   color: inherit;
 }
-/* Controls keep the arrow, as in native macOS apps; only links show the pointing hand. */
+/* Buttons can sit inside selectable content, such as a commit preview. */
+:is(
+  button,
+  [role="button"],
+  [role="checkbox"],
+  [role="menuitem"],
+  [role="option"],
+  [role="radio"],
+  [role="switch"],
+  [role="tab"]
+) {
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* Controls and links keep the system arrow. */
+:any-link,
 button,
 label,
 summary,
@@ -72,10 +91,6 @@ pre {
 .selectable {
   user-select: text;
 }
-.path-text {
-  overflow-wrap: anywhere;
-  user-select: text;
-}
 .icon {
   display: block;
   flex: none;
@@ -103,6 +118,13 @@ pre {
 ::-webkit-scrollbar-corner {
   background: transparent;
 }
+/* Shorten the rail itself so rounded containers never crop its ends. */
+::-webkit-scrollbar-track:vertical {
+  margin-block: 8px;
+}
+::-webkit-scrollbar-track:horizontal {
+  margin-inline: 8px;
+}
 .sr-only {
   position: absolute;
   width: 1px;
@@ -120,6 +142,14 @@ pre {
 }
 
 /* ───── tooltips and shortcut hints ───── */
+.tooltip,
+.hint-pill {
+  border-radius: 999px;
+  background: #2a2a2f;
+  box-shadow:
+    0 0 0 0.5px rgba(0, 0, 0, 0.6),
+    0 8px 24px rgba(0, 0, 0, 0.5);
+}
 /* Drawn by <Tooltips/> in a fixed layer; "Label  ⌘K" puts the shortcut in a key. */
 .tooltip {
   position: fixed;
@@ -127,14 +157,10 @@ pre {
   display: flex;
   align-items: center;
   gap: 8px;
-  /* Short labels stay on one line; a long explanation wraps inside the box. */
+  /* Short labels stay on one line, a pill like the buttons. A long explanation wraps inside. */
   width: max-content;
-  max-width: 280px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: var(--bg-menu);
-  border: 1px solid var(--line);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.45);
+  max-width: 260px;
+  padding: 5px 11px;
   color: var(--ink);
   font-size: var(--fs-sm);
   font-weight: 500;
@@ -142,26 +168,37 @@ pre {
   pointer-events: none;
   animation: fade-in 0.12s both;
 }
-.tooltip kbd {
+.tooltip.wraps {
+  padding: 7px 12px;
+  border-radius: 12px;
+  color: #d6d6da;
+  font-weight: 450;
+}
+.tooltip kbd,
+.hint-pill kbd,
+.key-hint {
   flex: none;
-  color: var(--ink-3);
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: #3a3a40;
+  color: var(--ink-2);
+  font: 500 11px/1 var(--font);
+  letter-spacing: 0;
   white-space: nowrap;
+}
+.tooltip kbd {
+  margin-right: -5px;
 }
 /* Shortcut badges: hidden until the hint key is held (useHintKey sets data-hints). */
 .key-hint {
   display: none;
-  flex: none;
-  padding: 3px 4px;
-  border-radius: 5px;
-  background: var(--control-hover);
-  border: 1px solid var(--line);
-  color: var(--ink);
-  font: 600 10.5px/1 var(--font);
-  letter-spacing: 0;
-  white-space: nowrap;
 }
+.tooltip kbd,
+.hint-pill kbd,
 [data-hints] .key-hint {
-  display: inline-block;
+  display: inline-flex;
 }
 .hint-pill {
   position: fixed;
@@ -173,10 +210,6 @@ pre {
   gap: 8px;
   padding: 7px 14px 7px 8px;
   transform: translateX(-50%);
-  border-radius: 999px;
-  background: var(--bg-menu);
-  border: 1px solid var(--line);
-  box-shadow: var(--shadow-pop);
   color: var(--ink-2);
   font-size: var(--fs-sm);
   white-space: nowrap;
@@ -185,12 +218,6 @@ pre {
 [data-hints] .hint-pill {
   display: flex;
   animation: fade-in 0.12s both;
-}
-.hint-pill kbd {
-  padding: 2px 6px;
-  border-radius: 5px;
-  border: 1px solid var(--line);
-  color: var(--ink);
 }
 @keyframes fade-in {
   from {
@@ -219,10 +246,40 @@ pre {
   font-size: var(--fs-lg);
   font-weight: 600;
 }
+.empty-error-title {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 22px;
+  align-items: center;
+  gap: 4px;
+}
+.empty-error-title strong {
+  grid-column: 2;
+}
+.empty-error-info {
+  grid-column: 3;
+  display: grid;
+  place-items: center;
+  inline-size: 22px;
+  block-size: 22px;
+  border-radius: 50%;
+}
+.empty-error-info:is(:hover, :focus-visible) {
+  background: var(--hover);
+}
+.empty-error-info:is(:hover, :focus-visible) .icon {
+  color: var(--ink);
+}
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--sp-2);
+}
 .fatal {
   display: grid;
   place-items: center;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
 }
 .fatal > div {
   display: flex;

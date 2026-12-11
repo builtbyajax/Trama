@@ -1,4 +1,5 @@
 import {
+  useRef,
   useState,
   type Dispatch,
   type MutableRefObject,
@@ -8,6 +9,7 @@ import {
   createDocument,
   createDocumentFolder,
   errorMessage,
+  moveDocument,
   renameDocument,
   trashDocument,
 } from "../../lib/api";
@@ -83,6 +85,7 @@ export function useVaultActions({
   } | null>(null);
   const [removeError, setRemoveError] = useState("");
   const [busy, setBusy] = useState(false);
+  const relocating = useRef(false);
 
   function startCreating(kind: "note" | "folder", folder = "") {
     setQuery("");
@@ -105,23 +108,35 @@ export function useVaultActions({
     });
     setRenaming(target);
   }
-  async function rename(target: string, name: string) {
-    const current = latest.current.path;
-    if (current && under(current, target) && !(await flush())) {
-      notify(t("Save or discard your changes before renaming."), true);
-      return;
-    }
+  async function relocate(
+    target: string,
+    operation: () => Promise<string>,
+    saveMessage: string,
+    folder?: string,
+  ) {
+    if (relocating.current) return false;
+    relocating.current = true;
     try {
-      const next = await renameDocument(projectId, target, name);
-      setRenaming(null);
-      if (next === target) return;
+      const before = latest.current.path;
+      if (before && under(before, target) && !(await flush())) {
+        throw new Error(saveMessage);
+      }
+      const next = await operation();
+      if (next === target) return true;
       // Tabs, open folders and the note on screen follow the new path.
-      setTabs((ts) => ts.map((t) => moved(t, target, next)));
-      setClosed((c) =>
-        Object.fromEntries(
+      setTabs((ts) => [...new Set(ts.map((tab) => moved(tab, target, next)))]);
+      setClosed((c) => {
+        const opened = Object.fromEntries(
           Object.entries(c).map(([k, v]) => [moved(k, target, next), v]),
-        ),
-      );
+        );
+        if (folder) {
+          const parts = folder.split("/");
+          for (let i = 1; i <= parts.length; i++)
+            opened[parts.slice(0, i).join("/")] = false;
+        }
+        return opened;
+      });
+      const current = latest.current.path;
       if (current && under(current, target)) {
         const to = moved(current, target, next);
         latest.current = { ...latest.current, path: to };
@@ -131,10 +146,32 @@ export function useVaultActions({
       }
       await loadList();
       onChanged();
+      return true;
+    } finally {
+      relocating.current = false;
+    }
+  }
+  async function rename(target: string, name: string) {
+    try {
+      if (
+        await relocate(
+          target,
+          () => renameDocument(projectId, target, name),
+          t("Save or discard your changes before renaming."),
+        )
+      )
+        setRenaming(null);
     } catch (e) {
       notify(errorMessage(e), true);
     }
   }
+  const move = (target: string, folder: string) =>
+    relocate(
+      target,
+      () => moveDocument(projectId, target, folder),
+      t("Save or discard your changes before moving."),
+      folder,
+    );
   function confirmRemove(target: string, folder: boolean) {
     setRemoveError("");
     setRemoving({ path: target, folder });
@@ -206,6 +243,7 @@ export function useVaultActions({
     startCreating,
     startRenaming,
     rename,
+    move,
     confirmRemove,
     remove,
     create,

@@ -1,5 +1,9 @@
+import { SkeletonRows } from "../Loading";
+import { useOverlayExit } from "../../hooks/useOverlayExit";
 import {
   useCallback,
+  useId,
+  useLayoutEffect,
   useRef,
   useState,
   type KeyboardEvent,
@@ -10,9 +14,11 @@ import { createPortal } from "react-dom";
 import { usePopover } from "../../hooks/usePopover";
 import type { MarkdownDocument } from "../../lib/markdown";
 import { folderOf } from "../../lib/markdown";
+import { animateVisiblePageReveal } from "../../lib/pageReveal";
 import {
   ago,
   statusTitle,
+  taskCountLabel,
   type DocumentFile,
   type Task,
   type TaskStatus,
@@ -23,50 +29,93 @@ import { Markdown, type NoteContext } from "../Markdown";
 import type { Rect } from "./textSearch";
 import { locale, t } from "../../lib/i18n";
 
-function Properties({ properties }: { properties: [string, string[]][] }) {
+function Properties({
+  properties,
+  align = "center",
+}: {
+  properties: [string, string[]][];
+  align?: "start" | "center";
+}) {
+  const id = useId();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(panel);
   const [open, setOpen] = useState(false);
+  const close = useCallback(() => setOpen(false), []);
+  const { style, container } = usePopover(open, trigger, panel, close, {
+    minWidth: 272,
+    maxHeight: 280,
+    align,
+  });
+  useLayoutEffect(() => {
+    if (open && container)
+      panel.current
+        ?.querySelector<HTMLElement>(".popover-rows")
+        ?.focus({ preventScroll: true });
+  }, [open, container]);
+
   if (!properties.length) return null;
+  const label = t("Properties");
   return (
-    <div className={`note-props ${open ? "open" : ""}`}>
+    <>
       <button
+        ref={trigger}
         type="button"
         aria-expanded={open}
-        className="note-props-head"
+        aria-controls={open ? id : undefined}
+        className={`note-task ${open ? "active" : ""}`}
         onClick={() => setOpen(!open)}
       >
-        <Icon name="chevronRight" size={12} />
-        {t("Properties")}
-        {!open && (
-          <span className="note-props-summary">
-            {properties.slice(0, 4).map(([key, values]) => (
-              <span key={key} className="pill" title={key}>
-                {values.join(", ") || key}
-              </span>
-            ))}
-          </span>
-        )}
+        <Icon name="list" size={12} />
+        <span className="button-label">{label}</span>
       </button>
-      {open && (
-        <dl>
-          {properties.map(([key, values]) => (
-            <div key={key}>
-              <dt>{key}</dt>
-              <dd>
-                {values.length ? (
-                  values.map((v, i) => (
-                    <span key={i} className="pill">
-                      {v}
-                    </span>
-                  ))
-                ) : (
-                  <span className="muted">{t("empty")}</span>
-                )}
-              </dd>
+      {open &&
+        container &&
+        createPortal(
+          <div
+            ref={overlayRef}
+            className="popover-list note-props"
+            style={style}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" && event.key !== "Tab") return;
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+              }
+              trigger.current?.focus({ preventScroll: true });
+              close();
+            }}
+          >
+            <div
+              id={id}
+              role="region"
+              aria-label={label}
+              tabIndex={0}
+              className="popover-rows"
+            >
+              <dl>
+                {properties.map(([key, values]) => (
+                  <div key={key}>
+                    <dt>{key}</dt>
+                    <dd>
+                      {values.length ? (
+                        values.map((value, index) => (
+                          <span key={index} className="pill">
+                            {value}
+                          </span>
+                        ))
+                      ) : (
+                        <span className="muted">{t("empty")}</span>
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
             </div>
-          ))}
-        </dl>
-      )}
-    </div>
+          </div>,
+          container,
+        )}
+    </>
   );
 }
 
@@ -94,6 +143,7 @@ function AttachedTasks({
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(list);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const close = useCallback(() => setOpen(false), []);
@@ -103,7 +153,7 @@ function AttachedTasks({
   });
   const sorted = [...tasks].sort(byProgress);
   const done = tasks.filter((t) => t.status === "done").length;
-  const label = t("{0} tasks", [tasks.length]);
+  const label = taskCountLabel(tasks.length);
   function pick(index: number) {
     setOpen(false);
     const task = sorted[index];
@@ -154,13 +204,13 @@ function AttachedTasks({
         onKeyDown={keyDown}
       >
         <Icon name="clip" size={12} />
-        {label}
+        <span className="button-label">{label}</span>
       </button>
       {open &&
         container &&
         createPortal(
           <div
-            ref={list}
+            ref={overlayRef}
             role="menu"
             aria-label={t("Tasks in this note, {0} of {1} done", [
               done,
@@ -170,22 +220,24 @@ function AttachedTasks({
             style={style}
             onMouseDown={(event) => event.preventDefault()}
           >
-            {sorted.map((task, index) => (
-              <div
-                key={task.id}
-                id={`note-task-${index}`}
-                role="menuitem"
-                className={`popover-option ${index === active ? "active" : ""} ${task.status === "done" ? "done" : ""}`}
-                onMouseMove={() => setActive(index)}
-                onClick={() => pick(index)}
-              >
-                <Glyph who={task.assignee} profileId={task.agentProfileId} />
-                <span className="popover-label">{task.title}</span>
-                <span className="note-task-status">
-                  {statusTitle[task.status]}
-                </span>
-              </div>
-            ))}
+            <div className="popover-rows" role="presentation">
+              {sorted.map((task, index) => (
+                <div
+                  key={task.id}
+                  id={`note-task-${index}`}
+                  role="menuitem"
+                  className={`popover-option ${index === active ? "active" : ""} ${task.status === "done" ? "done" : ""}`}
+                  onMouseMove={() => setActive(index)}
+                  onClick={() => pick(index)}
+                >
+                  <Glyph who={task.assignee} profileId={task.agentProfileId} />
+                  <span className="popover-label">{task.title}</span>
+                  <span className="note-task-status">
+                    {statusTitle[task.status]}
+                  </span>
+                </div>
+              ))}
+            </div>
           </div>,
           container,
         )}
@@ -211,8 +263,16 @@ export function NotePage({
   onOpenTask: (task: Task) => void;
   onEdit: () => void;
 }) {
+  const article = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (!editing)
+      return animateVisiblePageReveal(
+        article.current,
+        ":scope > :not(.md), :scope > .md > *",
+      );
+  }, [file.path, editing]);
   return (
-    <article className="note-page">
+    <article ref={article} className="note-page">
       {!editing && (
         <div className="note-where">
           {folderOf(file.path) && (
@@ -224,6 +284,7 @@ export function NotePage({
           <span>
             {t("Edited")} {ago(file.modified)}
           </span>
+          <Properties key={file.path} properties={doc.properties} />
           {attachedTo.length > inlineTasks ? (
             <AttachedTasks tasks={attachedTo} onOpenTask={onOpenTask} />
           ) : (
@@ -237,19 +298,27 @@ export function NotePage({
               >
                 <Icon name="clip" size={12} />
                 <Glyph who={task.assignee} profileId={task.agentProfileId} />
-                <span className="truncate">{task.title}</span>
+                <span className="truncate button-label">{task.title}</span>
               </button>
             ))
           )}
         </div>
       )}
-      <Properties key={file.path} properties={doc.properties} />
+      {editing && doc.properties.length > 0 && (
+        <div className="note-where">
+          <Properties
+            key={file.path}
+            properties={doc.properties}
+            align="start"
+          />
+        </div>
+      )}
       <Markdown doc={doc} context={context} />
       {!doc.blocks.length && (
         <p className="note-empty">
           {t("Empty note.")}{" "}
           <button type="button" className="link-button" onClick={onEdit}>
-            {t("Write")}
+            <span className="button-label">{t("Write")}</span>
           </button>
         </p>
       )}
@@ -262,6 +331,7 @@ export function NoteReader({
   reader,
   flash,
   fileError,
+  loading = false,
   path,
   onScroll,
   onDoubleClick,
@@ -271,6 +341,7 @@ export function NoteReader({
   reader: RefObject<HTMLDivElement | null>;
   flash: { at: number; rects: Rect[] } | null;
   fileError: string;
+  loading?: boolean;
   path: string | null;
   onScroll?: () => void;
   onDoubleClick: (target: HTMLElement) => void;
@@ -296,7 +367,13 @@ export function NoteReader({
           ))}
         </div>
       )}
-      {fileError ? (
+      {loading ? (
+        <SkeletonRows
+          label={t("Reading…")}
+          count={5}
+          className="note-content-loading"
+        />
+      ) : fileError ? (
         <div className="empty-state">
           <Icon name="warning" size={22} />
           <strong>{t("The note didn't open")}</strong>

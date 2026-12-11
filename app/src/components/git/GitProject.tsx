@@ -1,4 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { SkeletonLine, SkeletonRows } from "../Loading";
 import {
   copyText,
   errorMessage,
@@ -30,10 +39,16 @@ import {
 } from "../../lib/types";
 import { DiffViewer, type DiffContext } from "../diff/DiffViewer";
 import { Icon } from "../Icon";
+import { LoadError } from "../LoadError";
 import { ContextMenu, type MenuItem } from "../Sidebar";
 import { MoreMenu } from "../Topbar";
-import { HistoryDetail, type Selected } from "./HistoryDetail";
+import {
+  HistoryDetail,
+  HistoryDetailLoading,
+  type Selected,
+} from "./HistoryDetail";
 import { HistoryNav } from "./HistoryNav";
+import { HistorySkeleton } from "./HistorySkeleton";
 import { frontTitle, useLoad } from "./parts";
 import { t } from "../../lib/i18n";
 
@@ -48,10 +63,11 @@ export function GitProject({
   revision,
   focus,
   listHidden,
+  listHost,
   diffOpen,
-  diffFilesHidden,
   notify,
   onDiff,
+  onRepositoryStatus,
   onEditProject,
   onOpenTask,
   onRefresh,
@@ -62,12 +78,17 @@ export function GitProject({
   focus: GitFocus | null;
   /** The sidebar button hides the list, leaving the selected work across the page. */
   listHidden: boolean;
+  /** Render the timeline in the window sidebar, like the Notes file list. */
+  listHost?: HTMLElement | null;
   /** The diff shows while the app keeps it open: the topbar's Back closes it from there. */
   diffOpen: boolean;
-  diffFilesHidden: boolean;
   notify: (text: string, error?: boolean) => void;
   /** Tells the app the title of the diff that opened, or null when it closed. */
   onDiff: (title: string | null) => void;
+  onRepositoryStatus: (
+    repository:
+      (Pick<Project, "id" | "repositoryPath"> & { ready: boolean }) | null,
+  ) => void;
   onEditProject: () => void;
   onOpenTask: (task: Task) => void;
   onRefresh: () => void;
@@ -76,6 +97,7 @@ export function GitProject({
   const [prs, setPrs] = useState<PullRequests | null>(null);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [retry, setRetry] = useState(0);
   const [selection, setSelection] = useState("");
   const [branch, setBranch] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -128,7 +150,25 @@ export function GitProject({
     return () => {
       active = false;
     };
-  }, [project.id, project.repositoryPath, revision]);
+  }, [project.id, project.repositoryPath, revision, retry]);
+  const historyReady = data !== null;
+  const historyUnavailable = !historyReady && Boolean(error);
+  useLayoutEffect(() => {
+    // A refresh failure can keep the timeline when it already has usable data.
+    if (historyReady || historyUnavailable)
+      onRepositoryStatus({
+        id: project.id,
+        repositoryPath: project.repositoryPath,
+        ready: historyReady,
+      });
+    return () => onRepositoryStatus(null);
+  }, [
+    historyReady,
+    historyUnavailable,
+    onRepositoryStatus,
+    project.id,
+    project.repositoryPath,
+  ]);
 
   const projectTasks = useMemo(
     () => tasks.filter((t) => t.projectId === project.id),
@@ -271,7 +311,7 @@ export function GitProject({
           }
         : selected.kind === "front"
           ? { project: project.name, task: selected.front.task }
-          : { project: project.name };
+          : { project: project.name, localChanges: true };
     showDiff({ files: list, title, initialFile: path, context });
   };
 
@@ -323,7 +363,7 @@ export function GitProject({
       label: t("Copy hash"),
       icon: "copy",
       separated: true,
-      onSelect: () => void copy(commit.id, t("Hash copied.")),
+      onSelect: () => void copyHash(commit.id),
     });
     return items;
   }
@@ -332,9 +372,14 @@ export function GitProject({
     try {
       await copyText(value);
       notify(label);
+      return true;
     } catch {
       notify(t("Couldn't copy."), true);
+      return false;
     }
+  }
+  function copyHash(hash: string) {
+    return copy(hash, t("Hash copied."));
   }
 
   // Asked for from a task: a commit, a PR or the task itself.
@@ -370,35 +415,34 @@ export function GitProject({
           )}
         </p>
         <button className="button primary" onClick={onEditProject}>
-          {t("Connect repository")}
+          <span className="button-label">{t("Connect repository")}</span>
         </button>
       </div>
     );
   if (error && !data)
     return (
-      <div className="empty-state">
-        <Icon name="warning" size={22} />
-        <strong>{t("Couldn't read the repository")}</strong>
-        <p className="error" role="alert">
-          {error}
-        </p>
-        <div className="empty-actions">
-          <button className="button" onClick={onRefresh}>
-            {t("Try again")}
-          </button>
-          <button className="button primary" onClick={onEditProject}>
-            {t("Choose another repository")}
-          </button>
-        </div>
-      </div>
+      <LoadError
+        title={t("Couldn't read the repository")}
+        detail={error}
+        retrying={refreshing}
+        onRetry={() => setRetry((attempt) => attempt + 1)}
+      >
+        <button className="button primary" onClick={onEditProject}>
+          <span className="button-label">{t("Choose another repository")}</span>
+        </button>
+      </LoadError>
     );
   if (!data || !fronts || !reach)
-    return <div className="empty-state">{t("Loading Git history…")}</div>;
+    return (
+      <>
+        <GitHistoryLayout listHost={listHost} listHidden={listHidden} />
+      </>
+    );
 
   const tools = (
     <>
       {error && (
-        <span className="git-error" role="alert" title={error}>
+        <span className="git-error" role="alert" data-tooltip={error}>
           <Icon name="warning" size={13} />
         </span>
       )}
@@ -439,46 +483,50 @@ export function GitProject({
   );
   // The history stays mounted under an open diff, so closing it returns to the same place.
   const reading = diff && diffOpen;
+  const historyNav = (
+    <HistoryNav
+      data={data}
+      fronts={fronts}
+      reach={reach}
+      open={open}
+      commits={commits}
+      branch={branch}
+      query={query}
+      selection={picked}
+      highlight={highlight}
+      taskOf={fronts.taskOf}
+      reveal={reveal}
+      tools={tools}
+      onQuery={setQuery}
+      onBranch={setBranch}
+      onSelect={(key) => select(key)}
+      onCommitMenu={(event, commit) => {
+        event.preventDefault();
+        setMenu({
+          x: event.clientX,
+          y: event.clientY,
+          commit,
+          trigger: event.currentTarget,
+        });
+      }}
+      commitFiles={commitFiles}
+      onCopyHash={copyHash}
+      onExpand={() =>
+        void loadFiles().then(expand, (e) => notify(errorMessage(e), true))
+      }
+    />
+  );
   return (
     <>
-      <div className="git-page" hidden={Boolean(reading)}>
-        <div className={`git-split ${listHidden ? "list-hidden" : ""}`}>
-          {!listHidden && (
-            <HistoryNav
-              data={data}
-              fronts={fronts}
-              reach={reach}
-              open={open}
-              commits={commits}
-              branch={branch}
-              query={query}
-              selection={picked}
-              highlight={highlight}
-              taskOf={fronts.taskOf}
-              reveal={reveal}
-              tools={tools}
-              onQuery={setQuery}
-              onBranch={setBranch}
-              onSelect={(key) => select(key)}
-              onCommitMenu={(event, commit) => {
-                event.preventDefault();
-                setMenu({
-                  x: event.clientX,
-                  y: event.clientY,
-                  commit,
-                  trigger: event.currentTarget,
-                });
-              }}
-              commitFiles={commitFiles}
-              onExpand={() =>
-                void loadFiles().then(expand, (e) =>
-                  notify(errorMessage(e), true),
-                )
-              }
-            />
-          )}
+      <GitHistoryLayout
+        listHost={listHost}
+        listHidden={listHidden}
+        hidden={Boolean(reading)}
+        nav={historyNav}
+        detail={
           <HistoryDetail
             key={picked}
+            visible={!reading}
             selected={selected}
             data={data}
             fronts={fronts}
@@ -490,14 +538,16 @@ export function GitProject({
               onSelect: (key) => select(key, true),
               onOpenPullRequest: (pr) => openLink(pr.url),
               commitFiles,
+              onCopyHash: copyHash,
             }}
           />
-        </div>
-      </div>
+        }
+      />
       {reading && (
         <DiffViewer
           {...diff}
-          filesHidden={diffFilesHidden}
+          projectId={project.id}
+          filesHost={listHost ?? null}
           notify={notify}
           onOpenTask={(task) => {
             showDiff(null);
@@ -510,6 +560,9 @@ export function GitProject({
         <ContextMenu
           x={menu.x}
           y={menu.y}
+          className={
+            menu.trigger.closest(".sidebar") ? "sidebar-popover" : undefined
+          }
           label={t("Actions for {0}", [menu.commit.subject])}
           items={commitMenuItems(menu.commit)}
           onClose={(restoreFocus) => {
@@ -519,6 +572,121 @@ export function GitProject({
         />
       )}
     </>
+  );
+}
+
+function GitHistoryLayout({
+  listHost,
+  listHidden,
+  hidden = false,
+  nav,
+  detail,
+}: {
+  listHost?: HTMLElement | null;
+  listHidden: boolean;
+  hidden?: boolean;
+  nav?: ReactNode;
+  detail?: ReactNode;
+}) {
+  const loading = detail === undefined;
+  const list = (
+    <div className="history-pane">
+      {nav}
+      <HistorySkeleton loading={loading}>
+        <GitLoadingNav />
+      </HistorySkeleton>
+    </div>
+  );
+  return (
+    <>
+      {!hidden && listHost && createPortal(list, listHost)}
+      <div className="git-page" hidden={hidden}>
+        <div
+          className={`git-split ${listHidden || listHost !== undefined ? "list-hidden" : ""}`}
+        >
+          {!listHidden && listHost === undefined && list}
+          <div className="history-pane">
+            {detail}
+            <HistorySkeleton loading={loading}>
+              <HistoryDetailLoading
+                showStatus={listHidden || listHost === null}
+              />
+            </HistorySkeleton>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function GitLoadingNav() {
+  return (
+    <nav className="history-nav" aria-label={t("History")}>
+      <div className="history-tools">
+        <label
+          className="notes-search"
+          data-placeholder={t("Search commits, tasks or branches")}
+        >
+          <Icon name="search" size={13} />
+          <input
+            disabled
+            aria-label={t("Search commits, tasks or branches")}
+            placeholder={t("Search commits, tasks or branches")}
+          />
+        </label>
+        <button
+          type="button"
+          className="icon-button"
+          disabled
+          aria-label={t("Refresh")}
+        >
+          <Icon name="refresh" size={14} />
+        </button>
+        <button
+          type="button"
+          className="icon-button"
+          disabled
+          aria-label={t("Repository actions")}
+        >
+          <Icon name="more" size={16} />
+        </button>
+      </div>
+      <div className="history-list scroll">
+        <section className="history-section">
+          <h3>{t("Now")}</h3>
+          <div className="history-item selected">
+            <span className="history-lead">
+              <span className="skeleton-icon" />
+            </span>
+            <span className="history-main">
+              <span className="history-title">{t("Local changes")}</span>
+              <span className="history-sub history-loading-local">
+                <SkeletonLine width="88px" />
+                <SkeletonLine width="28px" />
+              </span>
+            </span>
+          </div>
+        </section>
+        <section className="history-section">
+          <div className="history-section-head">
+            <h3>{t("Timeline")}</h3>
+            <span className="history-loading-branch" aria-hidden="true">
+              <SkeletonLine width="70%" />
+            </span>
+            <span
+              className="sr-only"
+              role="status"
+              aria-label={t("Loading Git history…")}
+            />
+          </div>
+          <SkeletonRows
+            count={6}
+            detail
+            className="history-loading-commits search-skeleton"
+          />
+        </section>
+      </div>
+    </nav>
   );
 }
 

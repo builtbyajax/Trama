@@ -1,10 +1,10 @@
-import { type CSSProperties, type ReactNode, useState } from "react";
-import { agentName, useAgentProfiles } from "../lib/agents";
+import { type CSSProperties, useState } from "react";
+import { activeFilters, type BoardFilter } from "../lib/filters";
 import { locale, t } from "../lib/i18n";
 import type { Goal, Task } from "../lib/types";
 import { doneShown } from "./Board";
-import { type BoardFilter, Glyph } from "./BoardFilters";
 import { concludedDay } from "./Goals";
+import { Glyph } from "./BoardFilters";
 import { Icon, StatusIcon } from "./Icon";
 
 const day = 86_400;
@@ -83,7 +83,6 @@ export function GoalRecap({
   onArchive: () => void;
   onFilter: (patch: Partial<BoardFilter>) => void;
 }) {
-  const profiles = useAgentProfiles();
   const withAgent = tasks.filter((task) => task.assignee === "agent").length;
   const commits = tasks.filter((task) => task.commitHash).length;
   const pulls = tasks.filter((task) => task.pullRequestNumber != null).length;
@@ -173,37 +172,6 @@ export function GoalRecap({
     );
 
   if (tasks.length === 0) {
-    // Each filter in force, with what takes it off.
-    const active: [string, ReactNode, Partial<BoardFilter>][] = [];
-    if (filter.category !== "*")
-      active.push([filter.category, filter.category, { category: "*" }]);
-    if (filter.assignee !== "all") {
-      const name =
-        filter.assignee === "user"
-          ? t("You")
-          : filter.agent === "*"
-            ? t("All agents")
-            : filter.agent === ""
-              ? t("No agent set")
-              : agentName(profiles.get(filter.agent));
-      active.push([
-        name,
-        <>
-          <Glyph
-            who={filter.assignee}
-            profileId={
-              filter.assignee === "agent" ? filter.agent || null : null
-            }
-          />
-          {name}
-        </>,
-        { assignee: "all", agent: "*" },
-      ]);
-    }
-    if (filter.branch !== "*") {
-      const name = filter.branch || t("No branch");
-      active.push([name, name, { branch: "*" }]);
-    }
     return (
       <div className="goal-recap scroll">
         <div className="recap-line">
@@ -214,19 +182,18 @@ export function GoalRecap({
           <Icon name="board" size={22} />
           <strong>{t("No done task in this goal with these filters")}</strong>
           <span className="recap-filters">
-            {active.map(([name, label, clear]) => (
+            {activeFilters(filter) > 0 && (
               <button
-                key={name}
                 type="button"
-                className="recap-chip removable"
-                aria-label={t("Remove the filter {0}", [name])}
-                title={t("Remove the filter {0}", [name])}
-                onClick={() => onFilter(clear)}
+                className="button ghost small recap-chip removable"
+                onClick={() =>
+                  onFilter({ areas: [], who: [], stages: [], categories: [] })
+                }
               >
-                {label}
+                <span className="button-label">{t("Clear")}</span>
                 <Icon name="close" size={10} />
               </button>
-            ))}
+            )}
           </span>
         </div>
       </div>
@@ -239,17 +206,17 @@ export function GoalRecap({
         <StatusIcon status="done" size={16} />
         <strong>{timing(target, goal.completedAt)}</strong>
         <span className="recap-chips">
-          <span className="recap-chip">
+          <span className="recap-stat">
             {days(Math.max(1, Math.round((goal.completedAt - begun) / day)))}
           </span>
-          <span className="recap-chip">
+          <span className="recap-stat">
             {t("{0} with the agent, {1} with you", [
               withAgent,
               tasks.length - withAgent,
             ])}
           </span>
           {(pulls > 0 || commits > 0) && (
-            <span className="recap-chip">
+            <span className="recap-stat">
               {t("{0} pull requests, {1} commits", [pulls, commits])}
             </span>
           )}
@@ -268,13 +235,13 @@ export function GoalRecap({
                 <button
                   key={key}
                   type="button"
-                  className={`recap-filter ${key} ${focus === key ? "on" : ""}`}
+                  className={`button ghost small recap-filter ${key} ${focus === key ? "on" : ""}`}
                   aria-pressed={focus === key}
                   onClick={() => setFocus(focus === key ? null : key)}
                 >
                   <span className="recap-filter-mark" />
                   <strong>{sets[key].size}</strong>
-                  {label}
+                  <span className="button-label">{label}</span>
                 </button>
               ))}
           </span>
@@ -346,11 +313,11 @@ export function GoalRecap({
                 className="recap-name"
                 onClick={() => onOpen(task)}
               >
-                {task.title}
+                <span className="button-label truncate">{task.title}</span>
               </button>
               <span
                 className="recap-track"
-                title={t("{0} to {1}", [
+                data-tooltip={t("{0} to {1}", [
                   shortDay(task.createdAt),
                   shortDay(doneAt(task)),
                 ])}
@@ -382,7 +349,9 @@ export function GoalRecap({
         </div>
         {tasks.length > doneShown && (
           <button type="button" className="done-more" onClick={onArchive}>
-            {t("See all {0} in the Archive", [tasks.length])}
+            <span className="button-label">
+              {t("See all {0} in the Archive", [tasks.length])}
+            </span>
           </button>
         )}
       </section>

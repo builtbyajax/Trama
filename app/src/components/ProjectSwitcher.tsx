@@ -116,19 +116,6 @@ export function ProjectSwitcher({
           )}
         </div>
       </div>
-      <footer className="search-foot" aria-hidden="true">
-        <span className="search-count" />
-        <span>
-          <kbd>↑</kbd>
-          <kbd>↓</kbd> {t("navigate")}
-        </span>
-        <span>
-          <kbd>↩</kbd> {t("open")}
-        </span>
-        <span>
-          <kbd>{t("esc")}</kbd> {t("close")}
-        </span>
-      </footer>
     </Modal>
   );
 }

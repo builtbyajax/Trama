@@ -32,7 +32,7 @@ Defina `TRAMA_HOME` ou `TRAMA_DB` para escolher outro local. Por exemplo, dentro
 TRAMA_DB=/caminho/para/trama-desenvolvimento.sqlite npm run tauri dev
 ```
 
-`TRAMA_DEV_PERSONAL=1` usa os dados do aplicativo instalado e pode migrá-los. Use essa opção apenas se quiser trabalhar com esses dados e aceitar o risco da migração. Não a use no desenvolvimento ou nos testes de rotina.
+O desenvolvimento recusa bancos da pasta de dados do Trama normal e arquivos registrados nele. Para trabalhar com esses dados, use uma cópia separada.
 
 ## Compilar o aplicativo
 
@@ -41,6 +41,10 @@ Dentro de `app/`:
 ```sh
 npm run tauri build
 ```
+
+Para compilar o Beta com sua própria pasta de dados e seu próprio servidor MCP, use `npm run tauri -- beta`.
+O instalador Beta inclui `trama-agent-beta.exe` no Windows e `trama-agent-beta` no macOS.
+Se uma conexão MCP já usa o Beta, atualize o caminho do comando para o executável com sufixo `-beta`.
 
 O resultado fica em `app/src-tauri/target/release/bundle/` e inclui o servidor MCP local. Assinatura e distribuição de releases são etapas separadas da compilação local.
 

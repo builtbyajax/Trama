@@ -89,6 +89,7 @@ export function TreeRows({
   onCreate,
   newEntry,
   renameEntry,
+  dropFolder,
 }: {
   node: Folder;
   depth: number;
@@ -109,6 +110,7 @@ export function TreeRows({
     path: string;
     row: (folder: boolean, depth: number) => ReactNode;
   };
+  dropFolder?: string | null;
 }) {
   function folderRow(folder: Folder) {
     const isClosed = closed[folder.path];
@@ -121,6 +123,8 @@ export function TreeRows({
             <button
               type="button"
               className="tree-row folder"
+              data-note-folder={folder.path}
+              data-drop-folder={dropFolder === folder.path ? "" : undefined}
               style={{ paddingLeft: 6 + depth * 14 }}
               aria-expanded={!isClosed}
               onClick={() => onToggle(folder.path)}
@@ -131,7 +135,7 @@ export function TreeRows({
               <span className={"tree-chevron " + (isClosed ? "" : "open")}>
                 <Icon name="chevronRight" size={12} />
               </span>
-              <span className="truncate">{folder.name}</span>
+              <span className="truncate button-label">{folder.name}</span>
             </button>
             {onCreate && (
               <span className="tree-actions">
@@ -171,6 +175,7 @@ export function TreeRows({
             onCreate={onCreate}
             newEntry={newEntry}
             renameEntry={renameEntry}
+            dropFolder={dropFolder}
           />
         )}
       </div>
@@ -185,6 +190,8 @@ export function TreeRows({
         key={note}
         type="button"
         className={"tree-row " + (note === path ? "on" : "")}
+        data-vault-note={note}
+        draggable
         // A note's icon sits where a folder beside it has its chevron, so notes never look nested.
         style={{ paddingLeft: 6 + depth * 14 }}
         aria-current={note === path ? "page" : undefined}
@@ -192,7 +199,7 @@ export function TreeRows({
         onContextMenu={onNoteMenu && ((event) => onNoteMenu(event, note))}
       >
         <Icon name="file" size={13} />
-        <span className="truncate">{noteName(note)}</span>
+        <span className="truncate button-label">{noteName(note)}</span>
         {attached.some((d) => d.path === note) && (
           <span className="tree-clip" data-tooltip={t("Attached to a task")}>
             <Icon name="clip" size={12} />

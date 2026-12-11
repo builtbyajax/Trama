@@ -6,8 +6,11 @@
 use crate::store::Result;
 use serde::Serialize;
 use std::{
+    collections::HashMap,
     fs,
     path::{Component, Path, PathBuf},
+    sync::{Arc, LazyLock, Mutex},
+    time::SystemTime,
 };
 
 const MAX_NOTE: u64 = 2 * 1024 * 1024;
@@ -32,7 +35,7 @@ pub struct Listing {
     pub images: Vec<String>,
     /// Every folder, so one without notes yet still shows in the tree.
     pub folders: Vec<String>,
-    /// The notes changed last, newest first, in or out of the app.
+    /// Every note with when it last changed, in or out of the app, newest first.
     pub recent: Vec<Recent>,
 }
 #[derive(Debug, Serialize)]
@@ -41,7 +44,6 @@ pub struct Recent {
     pub path: String,
     pub modified: f64,
 }
-const RECENT: usize = 20;
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NoteFile {
@@ -190,7 +192,6 @@ pub fn list(root: &Path) -> Result<Listing> {
     images.sort_by_key(|p| p.to_lowercase());
     folders.sort_by_key(|p| p.to_lowercase());
     recent.sort_by(|a, b| b.modified.total_cmp(&a.modified));
-    recent.truncate(RECENT);
     Ok(Listing {
         root: root.display().to_string(),
         notes,
@@ -341,6 +342,58 @@ pub fn rename(root: &Path, path: &str, name: &str) -> Result<String> {
     })
 }
 
+/// Moves a Markdown note without replacing any file at the destination.
+pub fn move_note(root: &Path, path: &str, folder: &str) -> Result<String> {
+    let (old, source) = entry(root, path)?;
+    if !source.is_file() {
+        return Err("Only Markdown notes can be moved.".into());
+    }
+    let name = old.rsplit('/').next().unwrap_or(&old);
+    let destination = if folder.is_empty() {
+        name.to_string()
+    } else {
+        format!("{}/{name}", relative(root, folder)?)
+    };
+    if old == destination {
+        return Ok(old);
+    }
+    let (new, target) = new_entry(root, &destination)?;
+    match fs::hard_link(&source, &target) {
+        Ok(()) => {}
+        Err(error)
+            if matches!(
+                error.kind(),
+                std::io::ErrorKind::CrossesDevices | std::io::ErrorKind::Unsupported
+            ) =>
+        {
+            let mut input = fs::File::open(&source).map_err(|e| e.to_string())?;
+            let metadata = input.metadata().map_err(|e| e.to_string())?;
+            let mut output = fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&target)
+                .map_err(|e| e.to_string())?;
+            let copied = (|| -> std::io::Result<()> {
+                std::io::copy(&mut input, &mut output)?;
+                output.set_permissions(metadata.permissions())?;
+                output.set_modified(metadata.modified()?)?;
+                output.sync_all()
+            })();
+            drop(output);
+            if let Err(error) = copied {
+                let _ = fs::remove_file(&target);
+                return Err(error.to_string());
+            }
+        }
+        Err(error) => return Err(error.to_string()),
+    }
+    if let Err(error) = fs::remove_file(&source) {
+        let _ = fs::remove_file(&target);
+        return Err(error.to_string());
+    }
+    Ok(new)
+}
+
 /// Moves a note or folder, with everything inside it, to the system's trash, where it can
 /// still be put back.
 pub fn trash(root: &Path, path: &str) -> Result<()> {
@@ -407,26 +460,99 @@ pub fn search(root: &Path, query: &str) -> Result<Vec<Hit>> {
     if needle.chars().count() < 2 {
         return Ok(vec![]);
     }
+    search_notes(root, &needle, false)
+}
+
+struct SearchText {
+    modified: SystemTime,
+    created: Option<SystemTime>,
+    size: u64,
+    text: String,
+    folded: String,
+}
+
+#[derive(Default)]
+struct SearchCache {
+    entries: HashMap<PathBuf, Arc<SearchText>>,
+    bytes: usize,
+}
+
+static SEARCH_TEXT: LazyLock<Mutex<SearchCache>> =
+    LazyLock::new(|| Mutex::new(SearchCache::default()));
+const MAX_SEARCH_CACHE: usize = 16 * 1024 * 1024;
+
+fn search_text(path: PathBuf) -> Option<Arc<SearchText>> {
+    let meta = fs::metadata(&path).ok()?;
+    if meta.len() > MAX_NOTE {
+        return None;
+    }
+    let modified = meta.modified().ok()?;
+    let created = meta.created().ok();
+    let size = meta.len();
+    {
+        let cache = SEARCH_TEXT
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        if let Some(entry) = cache.entries.get(&path) {
+            if (entry.modified, entry.created, entry.size) == (modified, created, size) {
+                return Some(Arc::clone(entry));
+            }
+        }
+    }
+    let text = fs::read_to_string(&path).ok()?;
+    let folded = crate::store::fold(&text);
+    let entry = Arc::new(SearchText {
+        modified,
+        created,
+        size,
+        text,
+        folded,
+    });
+    let mut cache = SEARCH_TEXT
+        .lock()
+        .unwrap_or_else(|error| error.into_inner());
+    let bytes = |item: &SearchText| item.text.len() + item.folded.len();
+    if let Some(old) = cache.entries.remove(&path) {
+        cache.bytes -= bytes(&old);
+    }
+    if bytes(&entry) + cache.bytes > MAX_SEARCH_CACHE {
+        *cache = SearchCache::default();
+    }
+    cache.bytes += bytes(&entry);
+    cache.entries.insert(path, Arc::clone(&entry));
+    Some(entry)
+}
+
+pub(crate) fn search_notes(root: &Path, needle: &str, include_paths: bool) -> Result<Vec<Hit>> {
     let mut hits = vec![];
     for path in list(root)?.notes {
+        if include_paths && crate::store::fold(&path).contains(needle) {
+            hits.push(Hit {
+                path,
+                excerpt: String::new(),
+            });
+            continue;
+        }
+        if needle.chars().count() < 2 {
+            continue;
+        }
         let Ok(real) = resolve(root, &path) else {
             continue;
         };
-        if fs::metadata(&real).map_or(true, |m| m.len() > MAX_NOTE) {
-            continue;
-        }
-        let Ok(text) = fs::read_to_string(&real) else {
+        let Some(text) = search_text(real) else {
             continue;
         };
         if let Some(line) = text
+            .folded
             .lines()
-            .find(|line| crate::store::fold(line).contains(&needle))
+            .position(|line| line.contains(needle))
+            .and_then(|index| text.text.lines().nth(index))
         {
             hits.push(Hit {
                 path,
-                excerpt: around(line.trim(), &needle),
+                excerpt: around(line.trim(), needle),
             });
-            if hits.len() == 50 {
+            if !include_paths && hits.len() == 50 {
                 break;
             }
         }

@@ -1,24 +1,25 @@
+import { useOverlayExit } from "../hooks/useOverlayExit";
 import {
   useCallback,
-  useEffect,
   useRef,
   useState,
+  ViewTransition,
   type KeyboardEvent,
+  type PointerEventHandler,
+  type ReactNode,
+  type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import { usePopover } from "../hooks/usePopover";
-import { inTauri } from "../lib/api";
-import {
-  ariaKeys,
-  isWindows,
-  shortcutLabel,
-  shortcuts,
-} from "../lib/shortcuts";
-import { Icon } from "./Icon";
+import { ariaKeys, shortcutLabel, shortcuts } from "../lib/shortcuts";
+import { Icon, type IconName } from "./Icon";
 import type { Project } from "../lib/types";
 import { KeyHint } from "./KeyHint";
 import { ProjectMark } from "./ProjectMark";
+import { usesWindowControls, WindowControls } from "./WindowControls";
+import { ContextMenu, type MenuItem } from "./Sidebar";
 import { t } from "../lib/i18n";
+import { RollingTitle } from "./RollingTitle";
 
 export interface Crumb {
   label: string;
@@ -30,7 +31,19 @@ export interface Crumb {
 export interface MenuEntry {
   label: string;
   keys?: string[];
+  disabled?: boolean;
+  hint?: string;
   onSelect: () => void;
+}
+
+/** The goal the board is open on, with its switching menu. */
+export interface TopbarGoal {
+  name: string;
+  version: string | null;
+  done: number;
+  total: number;
+  items: MenuItem[];
+  search?: { label: string; empty: (query: string) => string };
 }
 
 /**
@@ -39,242 +52,303 @@ export interface MenuEntry {
  * buttons on Windows, which has no system title bar here. Empty space drags the window.
  */
 export function Topbar({
-  sidebarHidden,
-  sidebarName = t("sidebar"),
+  sidebarExpanded,
   sidebarFixed = false,
   canBack,
   canForward,
   crumbs,
-  menu,
+  goal,
+  goalProject,
+  createMenu,
   onToggleSidebar,
-  onSidebarHover,
-  onSidebarLeave,
+  onSidebarPointerEnter,
   onBack,
   onForward,
   onSearch,
-  onNewTask,
+  views,
+  pages,
+  hideSearch = false,
 }: {
-  sidebarHidden: boolean;
-  /** What the sidebar button hides: the sidebar, or the notes list beside the icon rail. */
-  sidebarName?: string;
-  /** The sidebar can't be hidden here, as in Preferences. */
+  sidebarExpanded: boolean;
+  /** The sidebar stays in its rail here, so there is no expand button. */
   sidebarFixed?: boolean;
   canBack: boolean;
   canForward: boolean;
   crumbs: Crumb[];
-  menu: MenuEntry[];
-  onToggleSidebar: () => void;
-  /** The pointer resting on the sidebar button, which shows a hidden sidebar for a moment. */
-  onSidebarHover: () => void;
-  onSidebarLeave: () => void;
+  goal?: TopbarGoal;
+  goalProject?: Project;
+  createMenu: MenuEntry[];
+  onToggleSidebar?: () => void;
+  onSidebarPointerEnter?: PointerEventHandler<HTMLButtonElement>;
   onBack: () => void;
   onForward: () => void;
   onSearch: () => void;
-  onNewTask: () => void;
+  /** The open project's pages, before the search. */
+  views?: ReactNode;
+  pages?: ReactNode;
+  hideSearch?: boolean;
 }) {
-  const sidebarLabel = `${sidebarHidden ? t("Show") : t("Hide")} ${sidebarName}`;
+  const sidebarLabel = t(
+    sidebarExpanded ? "Collapse sidebar" : "Expand sidebar",
+  );
+  const showWindowControls = usesWindowControls();
+  const projectCrumb = crumbs[0]?.project ? crumbs[0] : undefined;
+  const project = goal ? goalProject : projectCrumb?.project;
+  const trail = projectCrumb ? crumbs.slice(1) : crumbs;
+  const projectAnchor = useRef<HTMLSpanElement>(null);
   return (
-    <header className="topbar" data-tauri-drag-region>
-      <span className="traffic-space" data-tauri-drag-region />
-      <button
-        type="button"
-        className="icon-button sidebar-button"
-        onClick={onToggleSidebar}
-        disabled={sidebarFixed}
-        onMouseEnter={onSidebarHover}
-        onMouseLeave={onSidebarLeave}
-        aria-label={sidebarLabel}
-        aria-pressed={!sidebarHidden}
-        aria-keyshortcuts={ariaKeys(shortcuts.sidebar)}
-        // Hidden, the sidebar itself slides out on hover, so a tooltip would only cover it.
-        data-tooltip={
-          sidebarHidden
-            ? undefined
-            : `${sidebarLabel}  ${shortcutLabel(shortcuts.sidebar)}`
-        }
-      >
-        <Icon name="sidebar" size={16} />
-        <KeyHint keys={shortcuts.sidebar} />
-      </button>
-      <button
-        type="button"
-        className="icon-button"
-        onClick={onBack}
-        disabled={!canBack}
-        aria-label={t("Back")}
-        aria-keyshortcuts={ariaKeys(shortcuts.back)}
-        data-tooltip={t("Back  {0}", [shortcutLabel(shortcuts.back)])}
-      >
-        <Icon name="chevronLeft" size={16} />
-        <KeyHint keys={shortcuts.back} />
-      </button>
-      <button
-        type="button"
-        className="icon-button forward-button"
-        onClick={onForward}
-        disabled={!canForward}
-        aria-label={t("Forward")}
-        aria-keyshortcuts={ariaKeys(shortcuts.forward)}
-        data-tooltip={t("Forward  {0}", [shortcutLabel(shortcuts.forward)])}
-      >
-        <Icon name="chevronRight" size={16} />
-        <KeyHint keys={shortcuts.forward} />
-      </button>
-      <span className="topbar-divider" aria-hidden="true" />
-      <nav className="crumbs" aria-label={t("Local")} data-tauri-drag-region>
-        {crumbs.map((crumb, index) => {
-          const last = index === crumbs.length - 1;
-          const content = (
-            <>
-              {crumb.project && <ProjectMark project={crumb.project} />}
-              <span className="truncate">{crumb.label}</span>
-            </>
-          );
-          return (
-            <span key={index} className="crumb-item">
-              {index > 0 && (
-                <span className="crumb-sep" aria-hidden="true">
-                  /
-                </span>
-              )}
-              {crumb.onClick && !last ? (
-                <button
-                  type="button"
-                  className={`crumb ${index === 0 ? "lead" : ""}`}
-                  onClick={crumb.onClick}
-                >
-                  {content}
-                </button>
-              ) : (
+    <header
+      className={`topbar ${pages ? "has-project-pages" : ""}`}
+      data-tauri-drag-region="deep"
+    >
+      <div className="topbar-leading">
+        <span className="traffic-space" />
+        {!sidebarFixed && (
+          <button
+            type="button"
+            className="icon-button window-button sidebar-button"
+            onClick={onToggleSidebar}
+            onPointerEnter={onSidebarPointerEnter}
+            disabled={!onToggleSidebar}
+            aria-label={sidebarLabel}
+            aria-pressed={sidebarExpanded}
+            aria-keyshortcuts={
+              onToggleSidebar ? ariaKeys(shortcuts.sidebar) : undefined
+            }
+            data-tooltip={
+              onToggleSidebar
+                ? `${sidebarLabel}  ${shortcutLabel(shortcuts.sidebar)}`
+                : undefined
+            }
+          >
+            <Icon name="sidebar" size={16} />
+            <KeyHint keys={shortcuts.sidebar} />
+          </button>
+        )}
+
+        <button
+          type="button"
+          className="icon-button window-button"
+          onClick={onBack}
+          disabled={!canBack}
+          aria-label={t("Back")}
+          aria-keyshortcuts={ariaKeys(shortcuts.back)}
+          data-tooltip={t("Back  {0}", [shortcutLabel(shortcuts.back)])}
+        >
+          <Icon name="chevronLeft" size={16} />
+          <KeyHint keys={shortcuts.back} />
+        </button>
+        <button
+          type="button"
+          className="icon-button window-button forward-button"
+          onClick={onForward}
+          disabled={!canForward}
+          aria-label={t("Forward")}
+          aria-keyshortcuts={ariaKeys(shortcuts.forward)}
+          data-tooltip={t("Forward  {0}", [shortcutLabel(shortcuts.forward)])}
+        >
+          <Icon name="chevronRight" size={16} />
+          <KeyHint keys={shortcuts.forward} />
+        </button>
+        <span className="topbar-divider" aria-hidden="true" />
+        <nav className="crumbs" aria-label={t("Local")}>
+          {project && (
+            <ViewTransition
+              default="none"
+              enter="topbar-crumb-in"
+              exit="topbar-crumb-out"
+            >
+              <span className="crumb-item project-crumb-item">
                 <span
-                  className={`crumb ${index === 0 ? "lead" : ""} ${last ? "current" : ""}`}
-                  aria-current={last ? "page" : undefined}
+                  ref={projectAnchor}
+                  className="crumb lead project-crumb"
+                  aria-current={
+                    !goal && trail.length === 0 ? "page" : undefined
+                  }
                 >
-                  {content}
+                  <ProjectMark project={project} />
+                  <RollingTitle label={project.name} />
+                  {goal ? (
+                    <ViewTransition
+                      default="none"
+                      enter="topbar-crumb-in"
+                      exit="topbar-crumb-out"
+                    >
+                      <GoalCrumb
+                        goal={goal}
+                        project={project}
+                        anchor={projectAnchor}
+                      />
+                    </ViewTransition>
+                  ) : (
+                    trail.length > 0 &&
+                    projectCrumb?.onClick && (
+                      <button
+                        type="button"
+                        className="project-crumb-link"
+                        aria-label={project.name}
+                        onClick={projectCrumb.onClick}
+                      />
+                    )
+                  )}
                 </span>
-              )}
-            </span>
-          );
-        })}
-      </nav>
-      <div className="topbar-spacer" data-tauri-drag-region />
-      <button
-        type="button"
-        className="search-pill"
-        onClick={onSearch}
-        aria-label={t("Search")}
-        aria-keyshortcuts={ariaKeys(shortcuts.search)}
-      >
-        <Icon name="search" size={14} />
-        <span className="search-pill-label">{t("Search")}</span>
-        <kbd>{shortcutLabel(shortcuts.search)}</kbd>
-      </button>
-      <button
-        type="button"
-        className="icon-button"
-        aria-label={t("New task")}
-        aria-keyshortcuts={ariaKeys(shortcuts.newTask)}
-        data-tooltip={t("New task  {0}", [shortcutLabel(shortcuts.newTask)])}
-        data-tooltip-align="end"
-        onClick={onNewTask}
-      >
-        <Icon name="compose" size={16} />
-        <KeyHint keys={shortcuts.newTask} />
-      </button>
-      <MoreMenu entries={menu} />
-      {isWindows && inTauri() && (
-        <>
-          <span className="topbar-divider" aria-hidden="true" />
-          <WindowControls />
-        </>
-      )}
+              </span>
+            </ViewTransition>
+          )}
+          {trail.map((crumb, index) => {
+            const last = index === trail.length - 1;
+            const lead = index === 0 && !project;
+            const content = <RollingTitle label={crumb.label} />;
+            return (
+              <ViewTransition
+                key={index}
+                default="none"
+                enter="topbar-crumb-in"
+                exit="topbar-crumb-out"
+              >
+                <span className="crumb-item">
+                  {(index > 0 || projectCrumb) && (
+                    <span className="crumb-sep" aria-hidden="true">
+                      /
+                    </span>
+                  )}
+                  {crumb.onClick && !last ? (
+                    <button
+                      type="button"
+                      className={`crumb ${lead ? "lead" : ""}`}
+                      onClick={crumb.onClick}
+                    >
+                      {content}
+                    </button>
+                  ) : (
+                    <span
+                      className={`crumb ${lead ? "lead" : ""} ${last ? "current" : ""}`}
+                      aria-current={last ? "page" : undefined}
+                    >
+                      {content}
+                    </span>
+                  )}
+                </span>
+              </ViewTransition>
+            );
+          })}
+        </nav>
+      </div>
+      {pages && <div className="topbar-project-pages">{pages}</div>}
+      <div className="topbar-actions">
+        {views}
+        {!hideSearch && <TopbarSearch onSearch={onSearch} />}
+        <MoreMenu
+          entries={createMenu}
+          label={t("Create")}
+          icon="plus"
+          align={showWindowControls ? "end" : "start"}
+        />
+        {showWindowControls && (
+          <>
+            <span className="topbar-divider" aria-hidden="true" />
+            <WindowControls />
+          </>
+        )}
+      </div>
     </header>
   );
 }
 
-/** Minimize, maximize or restore, and close, drawn like the system's own on Windows. */
-function WindowControls() {
-  const [maximized, setMaximized] = useState(false);
-  useEffect(() => {
-    let disposed = false;
-    let unlisten: (() => void) | undefined;
-    void import("@tauri-apps/api/window").then(async ({ getCurrentWindow }) => {
-      const window = getCurrentWindow();
-      const sync = () =>
-        void window.isMaximized().then((value) => {
-          if (!disposed) setMaximized(value);
-        });
-      sync();
-      const fn = await window.onResized(sync);
-      if (disposed) fn();
-      else unlisten = fn;
-    });
-    return () => {
-      disposed = true;
-      unlisten?.();
-    };
-  }, []);
-  const run = (action: "minimize" | "toggleMaximize" | "close") =>
-    void import("@tauri-apps/api/window").then(({ getCurrentWindow }) =>
-      getCurrentWindow()[action](),
-    );
+export function TopbarSearch({ onSearch }: { onSearch: () => void }) {
   return (
-    <div className="window-controls">
+    <button
+      type="button"
+      className="search-pill"
+      onClick={onSearch}
+      aria-label={t("Search")}
+      aria-keyshortcuts={ariaKeys(shortcuts.search)}
+    >
+      <Icon name="search" size={14} />
+      <span className="search-pill-label">{t("Search")}</span>
+      <kbd>{shortcutLabel(shortcuts.search)}</kbd>
+    </button>
+  );
+}
+
+function GoalCrumb({
+  goal,
+  project,
+  anchor,
+}: {
+  goal: TopbarGoal;
+  project: Project;
+  anchor: RefObject<HTMLSpanElement | null>;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  return (
+    <span className="goal-crumb-suffix">
       <button
+        ref={trigger}
         type="button"
-        tabIndex={-1}
-        aria-label={t("Minimize")}
-        onClick={() => run("minimize")}
+        className="goal-crumb"
+        aria-haspopup="menu"
+        aria-expanded={!!menu}
+        aria-label={`${project.name} · ${t("Goal")}: ${goal.name}`}
+        onClick={() => {
+          if (menu) return setMenu(null);
+          const rect = anchor.current?.getBoundingClientRect();
+          if (rect) setMenu({ x: rect.left, y: rect.bottom + 6 });
+        }}
       >
-        <svg viewBox="0 0 10 10" aria-hidden="true">
-          <path d="M0 5.5h10" />
-        </svg>
+        <span className="crumb-sep" aria-hidden="true">
+          ·
+        </span>
+        <RollingTitle
+          className="goal-context"
+          label={goal.version ?? goal.name}
+          tooltip={goal.name}
+        />
+        <Icon name="chevronDown" size={13} />
       </button>
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-label={maximized ? t("Restore") : t("Maximize")}
-        onClick={() => run("toggleMaximize")}
-      >
-        <svg viewBox="0 0 10 10" aria-hidden="true">
-          {maximized ? (
-            <path d="M2.5 2.5V.5h7v7h-2M.5 2.5h7v7h-7z" />
-          ) : (
-            <path d="M.5.5h9v9h-9z" />
-          )}
-        </svg>
-      </button>
-      <button
-        type="button"
-        tabIndex={-1}
-        className="close"
-        aria-label={t("Close")}
-        onClick={() => run("close")}
-      >
-        <svg viewBox="0 0 10 10" aria-hidden="true">
-          <path d="M.5.5l9 9M9.5.5l-9 9" />
-        </svg>
-      </button>
-    </div>
+      {menu && (
+        <ContextMenu
+          x={menu.x}
+          y={menu.y}
+          anchor={anchor}
+          className="topbar-popover"
+          label={t("Goal")}
+          search={goal.search}
+          items={goal.items}
+          onClose={(restoreFocus) => {
+            if (restoreFocus) trigger.current?.focus();
+            setMenu(null);
+          }}
+        />
+      )}
+    </span>
   );
 }
 
 export function MoreMenu({
   entries,
   label = t("More options"),
+  icon = "more",
+  align = "start",
 }: {
   entries: MenuEntry[];
   label?: string;
+  icon?: IconName;
+  align?: "start" | "end";
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(list);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const close = useCallback(() => setOpen(false), []);
   const { style, container } = usePopover(open, trigger, list, close, {
+    align,
     minWidth: 230,
   });
   function pick(index: number) {
+    if (entries[index]?.disabled) return;
     setOpen(false);
     trigger.current?.focus();
     entries[index]?.onSelect();
@@ -292,7 +366,13 @@ export function MoreMenu({
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const step = event.key === "ArrowDown" ? 1 : -1;
-      setActive((index) => (index + step + entries.length) % entries.length);
+      setActive((index) => {
+        for (let count = 0; count < entries.length; count++) {
+          index = (index + step + entries.length) % entries.length;
+          if (!entries[index].disabled) return index;
+        }
+        return index;
+      });
     } else if (event.key === "Home" || event.key === "End") {
       event.preventDefault();
       setActive(event.key === "Home" ? 0 : last);
@@ -324,34 +404,51 @@ export function MoreMenu({
         }}
         onKeyDown={keyDown}
       >
-        <Icon name="more" size={16} />
+        <Icon name={icon} size={16} />
       </button>
       {open &&
         container &&
         createPortal(
           <div
-            ref={list}
+            ref={overlayRef}
             role="menu"
             aria-label={label}
-            className="popover-list menu-list"
+            className={`popover-list menu-list${trigger.current?.closest(".sidebar") ? " sidebar-popover" : ""}${trigger.current?.closest(".topbar") ? " topbar-popover" : ""}`}
             style={style}
             onMouseDown={(event) => event.preventDefault()}
           >
-            {entries.map((entry, index) => (
-              <div
-                key={entry.label}
-                id={`more-${index}`}
-                role="menuitem"
-                className={`popover-option ${index === active ? "active" : ""}`}
-                onMouseMove={() => setActive(index)}
-                onClick={() => pick(index)}
-              >
-                <span className="popover-label">{entry.label}</span>
-                {entry.keys && (
-                  <kbd className="menu-keys">{shortcutLabel(entry.keys)}</kbd>
-                )}
-              </div>
-            ))}
+            <div className="popover-rows" role="presentation">
+              {entries.map((entry, index) => (
+                <div
+                  key={entry.label}
+                  id={`more-${index}`}
+                  role="menuitem"
+                  aria-label={entry.hint ? entry.label : undefined}
+                  aria-describedby={
+                    entry.hint ? `more-${index}-hint` : undefined
+                  }
+                  aria-disabled={entry.disabled || undefined}
+                  className={`popover-option ${index === active ? "active" : ""}`}
+                  onMouseMove={() => setActive(index)}
+                  onClick={() => pick(index)}
+                >
+                  <span className="popover-label">
+                    {entry.label}
+                    {entry.hint && (
+                      <small
+                        className="more-menu-hint"
+                        id={`more-${index}-hint`}
+                      >
+                        {entry.hint}
+                      </small>
+                    )}
+                  </span>
+                  {!entry.hint && entry.keys && (
+                    <kbd className="menu-keys">{shortcutLabel(entry.keys)}</kbd>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>,
           container,
         )}

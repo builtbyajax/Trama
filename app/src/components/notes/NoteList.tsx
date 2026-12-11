@@ -1,13 +1,18 @@
+import { LoadingMark, SkeletonRows } from "../Loading";
 import {
   useEffect,
+  useLayoutEffect,
   useMemo,
+  useRef,
   useState,
+  type DragEvent,
   type MouseEvent,
   type ReactNode,
 } from "react";
 import { searchKey } from "../../hooks/usePopover";
 import { searchDocuments } from "../../lib/api";
 import { folderOf, noteName } from "../../lib/markdown";
+import { animateVisiblePageReveal } from "../../lib/pageReveal";
 import {
   ago,
   type DocumentHit,
@@ -21,6 +26,9 @@ import { Highlight } from "./textSearch";
 import { locale, t } from "../../lib/i18n";
 
 export type List = "files" | "recent" | "attached";
+const noteDragType = "application/x-trama-note";
+/** How many of the notes changed last the Recent list shows. */
+const RECENT = 20;
 const lists: [List, string][] = [
   ["files", t("Files")],
   ["recent", t("Recent")],
@@ -48,15 +56,11 @@ export function NoteList({
   newEntry,
   renameEntry,
   treeOpen,
-  treeHidden,
-  treePeek,
-  onTreeHover,
-  onTreeLeave,
-  onTreePeekEnd,
   onOpen,
   onNoteMenu,
   onFolderMenu,
   onCreate,
+  onMove,
 }: {
   projectId: string;
   listing: DocumentListing | null;
@@ -77,11 +81,6 @@ export function NoteList({
     row: (folder: boolean, depth: number) => ReactNode;
   };
   treeOpen: boolean;
-  treeHidden: boolean;
-  treePeek: "off" | "on" | "leaving";
-  onTreeHover: () => void;
-  onTreeLeave: () => void;
-  onTreePeekEnd: () => void;
   /** `newTab` when the note was ⌘-clicked. */
   onOpen: (
     note: string,
@@ -92,8 +91,44 @@ export function NoteList({
   onNoteMenu: (event: MouseEvent<HTMLElement>, note: string) => void;
   onFolderMenu: (event: MouseEvent<HTMLElement>, folder: string) => void;
   onCreate: (kind: "note" | "folder", folder?: string) => void;
+  onMove: (path: string, folder: string) => void;
 }) {
   const [hits, setHits] = useState<DocumentHit[] | null>(null);
+  const [draggedNote, setDraggedNote] = useState<string | null>(null);
+  const [dropFolder, setDropFolder] = useState<string | null>(null);
+  const showRootDrop = draggedNote !== null && folderOf(draggedNote) !== "";
+  function clearDrag() {
+    setDraggedNote(null);
+    setDropFolder(null);
+  }
+  function targetFolder(event: DragEvent<HTMLElement>) {
+    if (!draggedNote || !event.dataTransfer.types.includes(noteDragType))
+      return null;
+    const folder = (event.target as Element).closest<HTMLElement>(
+      "[data-note-folder]",
+    )?.dataset.noteFolder;
+    return folder !== undefined && folder !== folderOf(draggedNote)
+      ? folder
+      : null;
+  }
+  const treeNav = useRef<HTMLElement>(null);
+  const rows = useRef<HTMLDivElement>(null);
+  const ready = listing !== null;
+  useLayoutEffect(
+    () =>
+      animateVisiblePageReveal(
+        treeNav.current,
+        ".note-tree-search, .notes-lists",
+      ),
+    [],
+  );
+  useLayoutEffect(() => {
+    if (ready)
+      return animateVisiblePageReveal(
+        rows.current,
+        ".tree-row, .tree-label, .tree-empty",
+      );
+  }, [ready]);
   // Text search runs in Rust after a short pause; names are matched here at once.
   useEffect(() => {
     const text = query.trim();
@@ -135,7 +170,8 @@ export function NoteList({
     <button
       key={note}
       type="button"
-      className={`tree-row two ${note === path ? "on" : ""}`}
+      className={`tree-row ${detail ? "two" : ""} ${note === path ? "on" : ""}`}
+      style={{ paddingLeft: 6 }}
       aria-current={note === path ? "page" : undefined}
       onClick={(event) =>
         onOpen(note, null, null, event.metaKey || event.ctrlKey)
@@ -152,15 +188,47 @@ export function NoteList({
   );
   return (
     <nav
-      className={`notes-tree ${treeOpen ? "open" : ""} ${treeHidden && treePeek !== "off" ? `peek ${treePeek === "leaving" ? "leaving" : ""}` : ""}`}
+      ref={treeNav}
+      className={`notes-tree ${treeOpen ? "open" : ""}`}
       aria-label={t("Notes")}
-      onMouseEnter={treeHidden ? onTreeHover : undefined}
-      onMouseLeave={treeHidden ? onTreeLeave : undefined}
-      onTransitionEnd={(event) => {
-        if (event.target === event.currentTarget) onTreePeekEnd();
+      onDragStart={(event) => {
+        const note = (event.target as Element).closest<HTMLElement>(
+          "[data-vault-note]",
+        )?.dataset.vaultNote;
+        if (!note) return;
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData(noteDragType, note);
+        setDraggedNote(note);
+      }}
+      onDragOver={(event) => {
+        const folder = targetFolder(event);
+        setDropFolder(folder);
+        if (folder === null) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = "move";
+      }}
+      onDragLeave={(event) => {
+        if (
+          !(event.relatedTarget instanceof Node) ||
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          setDropFolder(null);
+      }}
+      onDragEnd={clearDrag}
+      onDrop={(event) => {
+        const folder = targetFolder(event);
+        if (
+          folder === null ||
+          !draggedNote ||
+          event.dataTransfer.getData(noteDragType) !== draggedNote
+        )
+          return;
+        event.preventDefault();
+        clearDrag();
+        onMove(draggedNote, folder);
       }}
     >
-      <label className="notes-search">
+      <label className="notes-search note-tree-search">
         <Icon name="search" size={13} />
         <input
           aria-label={t("Search notes")}
@@ -179,6 +247,11 @@ export function NoteList({
             }
           }}
         />
+        {(!listing || (hits === null && query.trim().length >= 2)) && (
+          <LoadingMark
+            label={t(!listing ? "Reading the folder…" : "Searching…")}
+          />
+        )}
       </label>
       {!query.trim() && (
         <div className="notes-lists" role="tablist" aria-label={t("Lists")}>
@@ -191,12 +264,12 @@ export function NoteList({
               className={list === key ? "on" : ""}
               onClick={() => onList(key)}
             >
-              {label}
+              <span className="button-label">{label}</span>
             </button>
           ))}
         </div>
       )}
-      <div className="notes-list scroll">
+      <div ref={rows} className="notes-list scroll" aria-busy={!listing}>
         {query.trim() || list === "files" ? (
           <>
             {named ? (
@@ -249,11 +322,11 @@ export function NoteList({
                     </button>
                   ))}
                 </>
+              ) : hits === null && query.trim().length >= 2 ? (
+                <SkeletonRows count={4} detail className="search-skeleton" />
               ) : (
                 <p className="tree-empty">
-                  {hits === null && query.trim().length >= 2
-                    ? t("Searching…")
-                    : t("No notes with that name or text.")}
+                  {t("No notes with that name or text.")}
                 </p>
               )
             ) : notes.length || folders.length || creating ? (
@@ -270,18 +343,21 @@ export function NoteList({
                 onCreate={onCreate}
                 newEntry={newEntry}
                 renameEntry={renameEntry}
+                dropFolder={dropFolder}
               />
             ) : listing ? (
               <p className="tree-empty">{t("No .md notes in this folder.")}</p>
             ) : (
-              <p className="tree-empty">{t("Reading the folder…")}</p>
+              <SkeletonRows count={5} />
             )}
           </>
+        ) : !listing ? (
+          <SkeletonRows count={4} detail />
         ) : list === "recent" ? (
           listing?.recent.length ? (
-            listing.recent.map((r) =>
-              noteRow(r.path, folderOf(r.path), ago(r.modified)),
-            )
+            listing.recent
+              .slice(0, RECENT)
+              .map((r) => noteRow(r.path, folderOf(r.path), ago(r.modified)))
           ) : (
             <p className="tree-empty">{t("No notes yet.")}</p>
           )
@@ -301,13 +377,22 @@ export function NoteList({
         )}
       </div>
       <div className="notes-foot">
+        <span
+          className="tree-row tree-root-drop"
+          aria-hidden={!showRootDrop}
+          data-note-folder={showRootDrop ? "" : undefined}
+          data-drop-folder={dropFolder === "" ? "" : undefined}
+        >
+          <Icon name="folder" size={13} />
+          <span>{t("Vault root")}</span>
+        </span>
         <button
           type="button"
           className="button small"
           onClick={() => onCreate("note")}
         >
           <Icon name="filePlus" size={14} />
-          {t("New note")}
+          <span className="button-label">{t("New note")}</span>
         </button>
         <button
           type="button"
@@ -315,7 +400,7 @@ export function NoteList({
           onClick={() => onCreate("folder")}
         >
           <Icon name="folderPlus" size={14} />
-          {t("New folder")}
+          <span className="button-label">{t("New folder")}</span>
         </button>
       </div>
     </nav>

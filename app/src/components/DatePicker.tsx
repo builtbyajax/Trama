@@ -1,3 +1,4 @@
+import { useOverlayExit } from "../hooks/useOverlayExit";
 import {
   useCallback,
   useId,
@@ -95,6 +96,7 @@ export function DatePicker({
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const popup = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(popup);
   const gridId = useId();
   const [open, setOpen] = useState(false);
   // The day the keyboard is on; the grid shows its month.
@@ -196,21 +198,29 @@ export function DatePicker({
       >
         <Icon name={chip ? "flag" : "calendar"} size={chip ? 12 : 14} />
         <span
-          className={chip ? (value ? "" : "prop-chip-key") : "select-value"}
+          className={
+            chip
+              ? `button-label${value ? "" : " prop-chip-key"}`
+              : "select-value"
+          }
         >
           {value ? longDay(value) : t("No date")}
         </span>
-        {value && <span className="date-field-hint">{relativeDay(value)}</span>}
+        {value && (
+          <span className="date-field-hint button-label">
+            {relativeDay(value)}
+          </span>
+        )}
       </button>
       {open &&
         container &&
         createPortal(
           <div
-            ref={popup}
+            ref={overlayRef}
             role="dialog"
             aria-label={t("Choose a day")}
             className="date-popover"
-            style={{ ...style, maxHeight: undefined }}
+            style={style}
             onKeyDown={keyDown}
           >
             <div className="date-presets">
@@ -231,7 +241,7 @@ export function DatePicker({
                   className="date-preset clear"
                   onClick={() => pick("")}
                 >
-                  {t("No date")}
+                  <span className="button-label">{t("No date")}</span>
                 </button>
               )}
             </div>
@@ -253,7 +263,7 @@ export function DatePicker({
                   className="button small ghost"
                   onClick={() => setCursor(today)}
                 >
-                  {t("Today")}
+                  <span className="button-label">{t("Today")}</span>
                 </button>
                 <button
                   type="button"
@@ -274,7 +284,8 @@ export function DatePicker({
                     <abbr
                       key={day.long}
                       role="columnheader"
-                      title={day.long}
+                      aria-label={day.long}
+                      data-tooltip={day.long}
                       className="date-weekday"
                     >
                       {day.short}
@@ -301,7 +312,9 @@ export function DatePicker({
                             className={`date-day ${date.getMonth() !== shown.getMonth() ? "outside" : ""}`}
                             onClick={() => pick(day)}
                           >
-                            {date.getDate()}
+                            <span className="button-label">
+                              {date.getDate()}
+                            </span>
                           </button>
                         </span>
                       );

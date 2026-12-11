@@ -1,0 +1,251 @@
+/* The project's flow: its stages grouped by status, and beside them the board they make. */
+.stage-name-modal {
+  width: 420px;
+}
+.flow-modal {
+  width: 920px;
+  border: 0;
+}
+.modal-body.flow-editor {
+  overflow-x: hidden;
+  padding-bottom: 12px;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 32px;
+}
+.flow-editor-stages {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.flow-editor-lead {
+  margin: 0;
+  color: var(--ink-2);
+  line-height: 1.5;
+}
+.flow-editor-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.flow-editor-group > header {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 6px;
+}
+.flow-editor-group > header strong {
+  font-weight: 600;
+}
+.flow-editor-group > header small {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+.flow-editor-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow: clip;
+}
+.flow-editor-row {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 6px 0 4px;
+  border-radius: 12px;
+  background: var(--bg-column);
+}
+.flow-editor-row .flow-editor-name {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+  transition: background-color 0.12s;
+}
+.flow-editor-row .flow-editor-name:hover,
+.flow-editor-row .flow-editor-name:focus {
+  background: var(--field-fill);
+}
+.flow-editor-row .flow-editor-name:focus-visible {
+  box-shadow: 0 0 0 2px var(--focus-ring);
+}
+.flow-editor-row .count {
+  margin-right: 4px;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.flow-editor-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--control);
+  font-size: var(--fs-sm);
+}
+.flow-editor-confirm > span {
+  line-height: 1.4;
+  color: var(--ink-2);
+}
+.flow-editor-confirm > .select {
+  max-width: 160px;
+  height: 28px;
+  background: var(--control-hover);
+}
+.flow-editor-confirm > .select:is(:hover, .open) {
+  background: var(--control-active);
+  color: var(--ink);
+}
+.flow-editor-confirm-actions {
+  display: flex;
+  align-items: center;
+  margin-left: auto;
+  gap: 8px;
+}
+.flow-editor-confirm-actions > .button {
+  height: 28px;
+  padding-inline: 12px;
+}
+.flow-editor-add {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: var(--fs-sm);
+  transition:
+    background-color 0.12s,
+    color 0.12s;
+}
+.flow-editor-add:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--ink);
+}
+.flow-editor-preview {
+  position: sticky;
+  top: 0;
+  flex: none;
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.flow-editor-preview h3 {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+.flow-ruler {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  padding: 10px 0;
+}
+.flow-ruler i {
+  flex: 1 1 0;
+  min-width: 1px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--lane);
+  opacity: 0.85;
+}
+.flow-mini {
+  position: relative;
+  display: flex;
+  gap: 6px;
+  height: 150px;
+  padding: 8px;
+  overflow-x: auto;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.flow-mini-column {
+  flex: 1 0 56px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 5px;
+  border-radius: 8px;
+  background: var(--bg-column);
+}
+.flow-mini-column > span {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.flow-mini-column > span > svg {
+  flex: none;
+}
+/* The name stands as a line: the title says it in full. */
+.flow-mini-column > span > b {
+  flex: 0 1 26px;
+  min-width: 8px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--ink-3);
+  opacity: 0.6;
+}
+.flow-mini-column i {
+  height: 14px;
+  border-radius: 4px;
+  background: var(--card);
+}
+/* The columns one window of the board shows, each 56px and 6px apart here. */
+.flow-mini-window {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(var(--mini-seen) * 62px + 2px);
+  border: 1px solid color-mix(in srgb, var(--focus) 60%, transparent);
+  border-radius: 10px;
+  pointer-events: none;
+}
+/* What one window of the board shows, from its left edge. */
+.flow-ruler-window {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: -4px;
+  width: calc((100% + 2px) * var(--ruler-seen) + 6px);
+  border: 1px solid color-mix(in srgb, var(--focus) 60%, transparent);
+  border-radius: 6px;
+  pointer-events: none;
+}
+.flow-ruler-verdict {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+}

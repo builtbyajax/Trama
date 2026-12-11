@@ -20,11 +20,14 @@ import {
   type Task,
 } from "../lib/types";
 import { t } from "../lib/i18n";
+import { FormError } from "./FormError";
+import { PendingButton } from "./PendingButton";
 import { AgentBot, botEyes, botShapes } from "./AgentBot";
+import { AgentBrand } from "./AgentBrand";
 import { TraitPicker } from "./AgentProfiles";
 import { ColorPicker } from "./ProjectComposer";
 import { Icon } from "./Icon";
-import { Modal } from "./Modal";
+import { Modal, ModalActions } from "./Modal";
 import { Segmented } from "./Segmented";
 import { projectColor } from "./Sidebar";
 
@@ -132,14 +135,6 @@ export function AgentsPage({
     <>
       <div className={`page scroll agents-page ${current ? "with-sheet" : ""}`}>
         <div className="page-inner wide">
-          <header className="page-hero">
-            <h1>{t("Agents")}</h1>
-            <p>
-              {t(
-                "The agent sessions connected to this workspace and the tasks each one holds.",
-              )}
-            </p>
-          </header>
           {shown.length === 0 ? (
             <EmptyAgents onSetup={onSetup} notify={notify} />
           ) : (
@@ -238,7 +233,7 @@ export function AgentsPage({
               onClick={() => setDeleting(current)}
             >
               <Icon name="trash" size={13} />
-              {t("Delete agent…")}
+              <span className="button-label">{t("Delete agent…")}</span>
             </button>
           </footer>
         </aside>
@@ -393,7 +388,7 @@ function AgentSheet({
               value: "tasks",
               label: (
                 <>
-                  {t("Tasks")}
+                  <span className="button-label">{t("Tasks")}</span>
                   <span className="segmented-count">{tasks.length}</span>
                 </>
               ),
@@ -412,7 +407,7 @@ function AgentSheet({
                 onClick={shuffle}
               >
                 <Icon name="dice" size={13} />
-                {t("Shuffle")}
+                <span className="button-label">{t("Shuffle")}</span>
               </button>
             </div>
             <ColorPicker
@@ -513,6 +508,7 @@ function AgentDelete({
   return (
     <Modal
       title={t("Delete agent?")}
+      hideClose
       className="confirm-modal"
       onClose={onClose}
     >
@@ -538,22 +534,14 @@ function AgentDelete({
             {t("Its session goes on as a new agent on its next call.")}
           </p>
         )}
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError message={error} />
       </div>
-      <footer className="modal-footer">
-        <span className="footer-hint" />
-        <button type="button" className="button" onClick={onClose}>
-          {t("Cancel")}
-        </button>
-        <button
+      <ModalActions onCancel={onClose}>
+        <PendingButton
           type="button"
           className="button danger"
-          disabled={busy}
-          aria-busy={busy}
+          pending={busy}
+          pendingLabel={t("Deleting")}
           onClick={() => {
             setBusy(true);
             deleteAgentProfile(profile.id)
@@ -564,9 +552,9 @@ function AgentDelete({
               });
           }}
         >
-          {t("Delete agent")}
-        </button>
-      </footer>
+          <span className="button-label">{t("Delete agent")}</span>
+        </PendingButton>
+      </ModalActions>
     </Modal>
   );
 }
@@ -598,17 +586,28 @@ function EmptyAgents({
       <AgentBot shape="blob" eyes="sleepy" color="var(--ink-off)" size={44} />
       <strong>{t("No agent connected")}</strong>
       <p>
-        {t(
-          "Connect Claude Code or another agent through MCP and it shows up here, with the tasks it picks up.",
-        )}
+        {t("Connect {0}, {1}, or another agent via MCP.", [
+          "{claude}",
+          "{codex}",
+        ])
+          .split(/(\{claude\}|\{codex\})/)
+          .map((part) => {
+            if (part === "{claude}")
+              return <AgentBrand key={part} brand="claude" />;
+            if (part === "{codex}")
+              return <AgentBrand key={part} brand="codex" />;
+            return part;
+          })}
+        <br />
+        {t("It will show up here with the tasks it takes on.")}
       </p>
       <div className="agents-empty-actions">
         <button type="button" className="button primary" onClick={copy}>
           <Icon name="copy" size={13} />
-          {t("Copy command")}
+          <span className="button-label">{t("Copy command")}</span>
         </button>
-        <button type="button" className="button" onClick={onSetup}>
-          {t("Open setup")}
+        <button type="button" className="button ghost" onClick={onSetup}>
+          <span className="button-label">{t("Open setup")}</span>
         </button>
       </div>
     </div>

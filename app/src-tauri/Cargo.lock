@@ -4623,10 +4623,11 @@ dependencies = [
 
 [[package]]
 name = "trama"
-version = "0.4.1"
+version = "0.5.0"
 dependencies = [
  "chrono",
  "dirs",
+ "rfd",
  "rusqlite",
  "serde",
  "serde_json",

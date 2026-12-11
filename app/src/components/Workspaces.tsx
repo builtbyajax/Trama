@@ -1,4 +1,4 @@
-import { useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import {
   chooseDatabase,
   createWorkspace,
@@ -8,14 +8,17 @@ import {
   removeWorkspace,
 } from "../lib/api";
 import type { Workspace, Workspaces } from "../lib/types";
+import { FormError } from "./FormError";
+import { PendingButton } from "./PendingButton";
 import { BrandMark } from "./BrandMark";
 import { Field } from "./Field";
-import { Icon, type IconName } from "./Icon";
-import { Modal } from "./Modal";
-import { ColorPicker, IconPicker } from "./ProjectComposer";
-import { initialOf, projectIcons } from "./ProjectMark";
+import { Icon } from "./Icon";
+import { Modal, ModalActions } from "./Modal";
+import { AppearancePicker } from "./AppearancePicker";
+import { WorkspaceMark } from "./ProjectMark";
 import { ContextMenu, projectHues, type MenuItem } from "./Sidebar";
 import { t } from "../lib/i18n";
+import { isWindows } from "../lib/shortcuts";
 
 /** The workspace's name; the one Trama creates on its own has none saved. */
 export const workspaceName = (workspace?: Workspace) =>
@@ -32,41 +35,6 @@ export const needsName = (path: string, list: Workspaces | null) =>
   /(^|[\\/])workspace\.sqlite$/.test(path) &&
   !list?.workspaces.some((w) => w.path === path);
 
-const known = new Set<string>(projectIcons.map((icon) => icon.name));
-const hueOf = (color: number) => projectHues[color % projectHues.length];
-
-/**
- * A workspace's icon or initial on a tile filled with its color. One without a color, like the
- * workspace Trama creates on its own, keeps the plain gray tile.
- */
-function WorkspaceMark({
-  name,
-  color,
-  icon,
-}: {
-  name: string;
-  color: number | null;
-  icon: string | null;
-}) {
-  return (
-    <span
-      className={`workspace-mark ${color === null ? "" : "tinted"}`}
-      style={
-        color === null
-          ? undefined
-          : ({ "--hue": hueOf(color) } as CSSProperties)
-      }
-      aria-hidden="true"
-    >
-      {icon && known.has(icon) ? (
-        <Icon name={icon as IconName} size={12} />
-      ) : (
-        initialOf(name)
-      )}
-    </span>
-  );
-}
-
 /** Workspaces the open one can send a project to. */
 export const otherWorkspaces = (list: Workspaces | null) =>
   list?.workspaces.filter((w) => w.path !== list.active && !w.missing) ?? [];
@@ -78,20 +46,24 @@ export const otherWorkspaces = (list: Workspaces | null) =>
 export function WorkspaceButton({
   list,
   rail,
+  menuEnabled = true,
   onSwitch,
   onEdit,
   onCreate,
   onOpen,
   onManage,
+  onMenuOpenChange,
 }: {
   list: Workspaces;
   rail: boolean;
+  menuEnabled?: boolean;
   onSwitch: (workspace: Workspace) => void;
   onEdit: (workspace: Workspace) => void;
   onCreate: () => void;
   onOpen: () => void;
   /** Preferences, where every workspace can be edited, moved or removed. */
   onManage: () => void;
+  onMenuOpenChange: (open: boolean) => void;
 }) {
   const button = useRef<HTMLButtonElement>(null);
   const [menu, setMenu] = useState<{
@@ -99,6 +71,15 @@ export function WorkspaceButton({
     y: number;
     width: number;
   } | null>(null);
+  const menuOpen = menuEnabled && menu !== null;
+  useLayoutEffect(() => {
+    if (!menuEnabled) setMenu(null);
+  }, [menuEnabled]);
+  useLayoutEffect(() => {
+    if (!menuOpen) return;
+    onMenuOpenChange(true);
+    return () => onMenuOpenChange(false);
+  }, [menuOpen, onMenuOpenChange]);
   const active = activeWorkspace(list);
   const name = workspaceName(active);
   const items: MenuItem[] = [
@@ -120,7 +101,7 @@ export function WorkspaceButton({
           {
             label: t("Edit workspace…"),
             icon: "rename" as const,
-            separated: true,
+            pinned: true,
             onSelect: () => onEdit(active),
           },
         ]
@@ -128,13 +109,19 @@ export function WorkspaceButton({
     {
       label: t("New workspace…"),
       icon: "plus",
-      separated: !active,
+      pinned: true,
       onSelect: onCreate,
     },
-    { label: t("Open workspace…"), icon: "folder", onSelect: onOpen },
+    {
+      label: t("Open workspace…"),
+      icon: "folder",
+      pinned: true,
+      onSelect: onOpen,
+    },
     {
       label: t("Manage workspaces…"),
       icon: "gear",
+      pinned: true,
       separated: true,
       onSelect: onManage,
     },
@@ -146,7 +133,7 @@ export function WorkspaceButton({
         type="button"
         className={`workspace-button ${menu ? "open" : ""}`}
         aria-haspopup="menu"
-        aria-expanded={Boolean(menu)}
+        aria-expanded={menuOpen}
         aria-label={t("Workspace: {0}", [name])}
         data-tooltip={rail ? t("Workspace: {0}", [name]) : undefined}
         data-tooltip-side="right"
@@ -172,18 +159,18 @@ export function WorkspaceButton({
         <span className="workspace-name truncate">{name}</span>
         {!list.pinned && (
           <span className="workspace-chevron" aria-hidden="true">
-            <Icon name="chevronDown" size={12} />
+            <Icon name="chevronUpDown" size={13} />
           </span>
         )}
       </button>
-      {menu && (
+      {menuEnabled && menu && (
         <ContextMenu
           x={menu.x}
           y={menu.y}
           width={menu.width}
           label={t("Workspaces")}
           heading={t("Workspaces")}
-          className="workspace-menu"
+          className="workspace-menu sidebar-popover"
           anchor={button}
           items={items}
           onClose={(restoreFocus) => {
@@ -224,28 +211,14 @@ function WorkspaceFields({
           />
         )}
       </Field>
-      <Field label={t("Color")}>
-        {({ id, labelId }) => (
-          <ColorPicker
-            id={id}
-            labelId={labelId}
-            value={color}
-            onChange={(color) => onChange({ ...look, color })}
-          />
-        )}
-      </Field>
-      <Field label={t("Icon")}>
-        {({ id, labelId }) => (
-          <IconPicker
-            id={id}
-            labelId={labelId}
-            name={name}
-            hue={color === null ? "var(--line)" : hueOf(color)}
-            value={icon}
-            onChange={(icon) => onChange({ ...look, icon })}
-          />
-        )}
-      </Field>
+      <AppearancePicker
+        workspace
+        name={name}
+        color={color}
+        icon={icon}
+        onColor={(color) => onChange({ ...look, color })}
+        onIcon={(icon) => onChange({ ...look, icon })}
+      />
     </>
   );
 }
@@ -297,35 +270,30 @@ export function WorkspaceComposer({
       title={workspace ? t("Edit workspace") : t("New workspace")}
       onClose={onClose}
       className="project-modal"
+      hideClose
     >
       <form className="modal-form" onSubmit={submit}>
         <div className="modal-body scroll">
           <WorkspaceFields look={look} onChange={setLook} />
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
+          <FormError message={error} />
         </div>
-        <footer className="modal-footer">
-          <span className="footer-hint">
-            {workspace
-              ? ""
-              : t("Each workspace has its own projects and tasks.")}
-          </span>
-          <button type="button" className="button" onClick={onClose}>
-            {t("Cancel")}
-          </button>
-          <button className="button primary" disabled={busy} aria-busy={busy}>
-            {workspace
-              ? busy
-                ? t("Saving…")
-                : t("Save workspace")
-              : busy
-                ? t("Creating…")
-                : t("Create workspace")}
-          </button>
-        </footer>
+        <ModalActions
+          onCancel={onClose}
+          leading={
+            !workspace && t("Each workspace has its own projects and tasks.")
+          }
+        >
+          <PendingButton
+            type="submit"
+            className="button primary"
+            pending={busy}
+            pendingLabel={workspace ? t("Saving") : t("Creating")}
+          >
+            <span className="button-label">
+              {workspace ? t("Save workspace") : t("Create workspace")}
+            </span>
+          </PendingButton>
+        </ModalActions>
       </form>
     </Modal>
   );
@@ -356,7 +324,10 @@ export function FirstWorkspace({
     setBusy(false);
   }
   return (
-    <main className="first-workspace" data-tauri-drag-region>
+    <main
+      className="first-workspace"
+      data-tauri-drag-region={isWindows ? undefined : true}
+    >
       <form
         className="first-workspace-form"
         aria-labelledby="first-workspace-title"
@@ -373,15 +344,11 @@ export function FirstWorkspace({
           )}
         </p>
         <WorkspaceFields look={look} onChange={setLook} />
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
+        <FormError message={error} />
         <div className="first-workspace-actions">
           <button
             type="button"
-            className="button"
+            className="button ghost"
             disabled={busy}
             onClick={() =>
               void run(async () => {
@@ -393,11 +360,18 @@ export function FirstWorkspace({
             }
           >
             <Icon name="folder" size={14} />
-            {t("Open existing workspace…")}
+            <span className="button-label">
+              {t("Open existing workspace…")}
+            </span>
           </button>
-          <button className="button primary" disabled={busy} aria-busy={busy}>
-            {t("Create workspace")}
-          </button>
+          <PendingButton
+            type="submit"
+            className="button primary"
+            pending={busy}
+            pendingLabel={t("Creating")}
+          >
+            <span className="button-label">{t("Create workspace")}</span>
+          </PendingButton>
         </div>
       </form>
       {naming && (
@@ -433,7 +407,7 @@ export function WorkspaceNaming({
     }
   }
   return (
-    <Modal title={t("Name the workspace")} onClose={onClose}>
+    <Modal title={t("Name the workspace")} onClose={onClose} hideClose>
       <form className="modal-form" onSubmit={submit}>
         <div className="modal-body">
           <Field label={t("Workspace name")}>
@@ -451,23 +425,21 @@ export function WorkspaceNaming({
               />
             )}
           </Field>
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
+          <FormError message={error} />
         </div>
-        <footer className="modal-footer">
-          <span className="footer-hint">
-            {t("Its projects, tasks, color and icon stay as they are.")}
-          </span>
-          <button type="button" className="button" onClick={onClose}>
-            {t("Cancel")}
-          </button>
-          <button className="button primary" disabled={busy} aria-busy={busy}>
-            {busy ? t("Opening…") : t("Open workspace")}
-          </button>
-        </footer>
+        <ModalActions
+          onCancel={onClose}
+          leading={t("Its projects, tasks, color and icon stay as they are.")}
+        >
+          <PendingButton
+            type="submit"
+            className="button primary"
+            pending={busy}
+            pendingLabel={t("Opening")}
+          >
+            <span className="button-label">{t("Open workspace")}</span>
+          </PendingButton>
+        </ModalActions>
       </form>
     </Modal>
   );
@@ -505,6 +477,7 @@ export function WorkspaceLeave({
       title={
         mode === "remove" ? t("Remove from list?") : t("Delete workspace?")
       }
+      hideClose
       className="confirm-modal"
       onClose={onClose}
     >
@@ -559,31 +532,23 @@ export function WorkspaceLeave({
               )}
             </Field>
           )}
-          {error && (
-            <p className="form-error" role="alert">
-              {error}
-            </p>
-          )}
+          <FormError message={error} />
         </div>
-        <footer className="modal-footer">
-          <span className="footer-hint" />
-          <button type="button" className="button" onClick={onClose}>
-            {t("Cancel")}
-          </button>
-          <button
+        <ModalActions onCancel={onClose}>
+          <PendingButton
+            type="submit"
             className="button danger"
-            disabled={busy || !armed}
-            aria-busy={busy}
+            disabled={!armed}
+            pending={busy}
+            pendingLabel={mode === "remove" ? t("Removing") : t("Deleting")}
           >
-            {mode === "remove"
-              ? busy
-                ? t("Removing…")
-                : t("Remove from list")
-              : busy
-                ? t("Deleting…")
+            <span className="button-label">
+              {mode === "remove"
+                ? t("Remove from list")
                 : t("Delete workspace")}
-          </button>
-        </footer>
+            </span>
+          </PendingButton>
+        </ModalActions>
       </form>
     </Modal>
   );

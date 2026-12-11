@@ -12,7 +12,12 @@ export function run(command, args, options = {}) {
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
-export function prepare({ release = false, target, api = false } = {}) {
+export function prepare({
+  release = false,
+  target,
+  api = false,
+  agentName = "trama-agent",
+} = {}) {
   const output = spawnSync("rustc", ["--print", "host-tuple"], {
     encoding: "utf8",
   });
@@ -50,7 +55,7 @@ export function prepare({ release = false, target, api = false } = {}) {
       ? resolve(root, process.env.CARGO_TARGET_DIR)
       : resolve(root, "src-tauri/target");
     const directory = native ? targetRoot : resolve(targetRoot, triple);
-    const destination = resolve(binaryDir, `trama-agent-${triple}${ext}`);
+    const destination = resolve(binaryDir, `${agentName}-${triple}${ext}`);
     copyFileSync(
       resolve(directory, release ? "release" : "debug", `trama-agent${ext}`),
       destination,
@@ -60,8 +65,8 @@ export function prepare({ release = false, target, api = false } = {}) {
   if (target === "universal-apple-darwin")
     run("lipo", [
       "-create",
-      ...triples.map((t) => resolve(binaryDir, `trama-agent-${t}`)),
+      ...triples.map((t) => resolve(binaryDir, `${agentName}-${t}`)),
       "-output",
-      resolve(binaryDir, `trama-agent-${target}`),
+      resolve(binaryDir, `${agentName}-${target}`),
     ]);
 }

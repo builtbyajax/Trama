@@ -1,12 +1,36 @@
 .task-docs {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
 }
-.task-docs .link-button {
-  display: inline-flex;
+.task-docs-empty {
+  display: flex;
   align-items: center;
-  gap: 4px;
+  min-height: 48px;
+  margin: 0;
+  padding: 7px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-card);
+}
+.task-docs:has(.briefing-actions button[aria-expanded="true"])
+  > .task-docs-empty {
+  border-color: transparent;
+}
+.task-docs .briefing-head {
+  flex-wrap: wrap;
+  gap: var(--sp-2);
+}
+.task-docs .briefing-actions {
+  max-width: 100%;
+}
+.task-docs .briefing-actions .button {
+  flex: 0 1 auto;
+  min-width: 0;
+  min-height: var(--h-md);
+  height: auto;
+  padding-block: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .doc-list {
   display: flex;
@@ -18,19 +42,17 @@
 }
 .doc {
   overflow: hidden;
-  border: 1px solid var(--line-subtle);
   border-radius: var(--radius-card);
-  background: var(--card);
+  background-color: var(--bg-canvas);
 }
 .doc.agent {
-  border-color: var(--agent-line);
-  background:
-    linear-gradient(var(--agent-soft), var(--agent-soft)), var(--card);
+  background-image: linear-gradient(var(--agent-soft), var(--agent-soft));
 }
 .doc-row {
   display: flex;
   align-items: center;
   gap: 6px;
+  min-height: 48px;
   padding: 7px 6px 7px 12px;
 }
 .doc-text {
@@ -65,51 +87,33 @@
   width: 760px;
   height: min(720px, calc(100vh - 48px));
 }
+.doc-viewer .modal-head {
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4) var(--sp-2);
+}
+.doc-viewer .modal-head h2 {
+  overflow: hidden;
+  color: var(--ink-2);
+  font: var(--fs-sm) var(--mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .doc-peek {
   flex: 1;
   min-height: 0;
-  overflow-y: scroll;
-  padding: 4px calc(32px - var(--bar)) 24px 32px;
-  border-top: 1px solid var(--line-subtle);
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  margin: 0 var(--sp-4) var(--sp-4);
+  padding: var(--sp-4);
+  border-radius: 16px;
+  background: var(--bg-window);
 }
 p.doc-peek {
   font-size: var(--fs-sm);
   color: var(--ink-3);
 }
-.doc-viewer-foot {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px 12px 24px;
-  border-top: 1px solid var(--line-subtle);
-}
-.doc-viewer-foot .doc-path {
-  flex: 1;
-  min-width: 0;
-}
-.doc-picker {
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  overflow: hidden;
-}
-.doc-picker input {
-  flex: none;
-  height: 34px;
-  padding: 0 12px;
-  border: 0;
-  border-bottom: 1px solid var(--line-subtle);
-  border-radius: 0;
-  background: transparent;
-  color: var(--ink);
-  font-size: var(--fs-md);
-  outline: none;
-}
-.doc-picker [role="listbox"] {
-  min-height: 0;
-  overflow-y: auto;
-  padding: 4px;
+.doc-picker > .menu-search {
+  margin: var(--popover-inset) var(--popover-inset) 0;
 }
 .doc-option {
   align-items: flex-start;
@@ -129,15 +133,11 @@ p.doc-peek {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  margin-left: auto;
   color: var(--ink-2);
-}
-.card-docs + .card-pr {
-  margin-left: 8px;
 }
 .notes-setup-hint {
   font-size: var(--fs-sm);
-  color: var(--ink-off);
+  color: var(--ink-3);
 }
 .tree-label {
   margin: 10px 10px 4px;

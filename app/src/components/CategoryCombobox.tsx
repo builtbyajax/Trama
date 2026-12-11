@@ -1,3 +1,5 @@
+import { useOverlayExit } from "../hooks/useOverlayExit";
+import { categoryIcon } from "../lib/categories";
 import {
   useCallback,
   useEffect,
@@ -32,6 +34,7 @@ export function CategoryCombobox({
   const field = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(list);
   const [open, setOpen] = useState(false);
   const [filtering, setFiltering] = useState(false);
   const [active, setActive] = useState(-1);
@@ -125,36 +128,41 @@ export function CategoryCombobox({
         options.length > 0 &&
         createPortal(
           <div
-            ref={list}
+            ref={overlayRef}
             id={listId}
             role="listbox"
             aria-label={t("Categories")}
-            className="popover-list scroll"
+            className="popover-list"
             style={style}
             onMouseDown={(event) => event.preventDefault()}
           >
-            {options.map((option, index) => (
-              <div
-                key={`${option.create}-${option.name}`}
-                id={`${listId}-o${index}`}
-                data-index={index}
-                role="option"
-                aria-selected={!option.create && option.name === exact}
-                className={`popover-option ${index === active ? "active" : ""} ${option.create ? "create" : ""}`}
-                onMouseMove={() => setActive(index)}
-                onClick={() => choose(index)}
-              >
-                {option.create && <Icon name="plus" size={13} />}
-                <span className="popover-label">
-                  {option.create
-                    ? t("Create category “{0}”", [option.name])
-                    : option.name}
-                </span>
-                {!option.create && option.name === exact && (
-                  <Icon name="check" size={13} />
-                )}
-              </div>
-            ))}
+            <div className="popover-rows scroll" role="presentation">
+              {options.map((option, index) => (
+                <div
+                  key={`${option.create}-${option.name}`}
+                  id={`${listId}-o${index}`}
+                  data-index={index}
+                  role="option"
+                  aria-selected={!option.create && option.name === exact}
+                  className={`popover-option ${index === active ? "active" : ""} ${option.create ? "create" : ""}`}
+                  onMouseMove={() => setActive(index)}
+                  onClick={() => choose(index)}
+                >
+                  <Icon
+                    name={option.create ? "plus" : categoryIcon(option.name)}
+                    size={13}
+                  />
+                  <span className="popover-label">
+                    {option.create
+                      ? t("Create category “{0}”", [option.name])
+                      : option.name}
+                  </span>
+                  {!option.create && option.name === exact && (
+                    <Icon name="check" size={13} />
+                  )}
+                </div>
+              ))}
+            </div>
           </div>,
           container,
         )}

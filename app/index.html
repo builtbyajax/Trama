@@ -10,9 +10,115 @@
       href="/src/assets/brand/trama-aberta-32.svg"
     />
     <title>Trama</title>
+    <style>
+      /* Keep the first paint the same color as the native window and app shell. */
+      html {
+        background: #0a0a0b;
+      }
+      @property --startup-progress {
+        syntax: "<number>";
+        inherits: false;
+        initial-value: 0;
+      }
+      #startup-mark {
+        position: fixed;
+        inset: 0;
+        margin: auto;
+        width: 68px;
+        height: 68px;
+        pointer-events: none;
+      }
+      #root:not(:empty):not(:has(.startup-loading)) + #startup-mark {
+        display: none;
+      }
+      #startup-mark > span {
+        position: absolute;
+        left: var(--x);
+        top: var(--y);
+        width: var(--width);
+        height: var(--height);
+        border-radius: 999px;
+        background: var(--agent, #a493ff);
+      }
+      #startup-mark > :nth-child(even) {
+        background: var(--accent, #8db8ff);
+      }
+      #startup-mark > :nth-child(1) {
+        --x: 17.1875%;
+        --y: 57.03125%;
+        --width: 65.625%;
+        --height: 9.375%;
+        --delay: 1320ms;
+      }
+      #startup-mark > :nth-child(2) {
+        --x: 33.59375%;
+        --y: 17.1875%;
+        --width: 9.375%;
+        --height: 65.625%;
+        --delay: 0ms;
+      }
+      #startup-mark > :nth-child(3) {
+        --x: 17.1875%;
+        --y: 33.59375%;
+        --width: 65.625%;
+        --height: 9.375%;
+        --delay: 440ms;
+      }
+      #startup-mark > :nth-child(4) {
+        --x: 57.03125%;
+        --y: 17.1875%;
+        --width: 9.375%;
+        --height: 65.625%;
+        --delay: 880ms;
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        #startup-mark[data-animate] > span {
+          animation: startup-thread 1760ms linear var(--delay) infinite both;
+        }
+        /* Grow the rounded boxes themselves so their leading ends stay round. */
+        #startup-mark[data-animate] > :nth-child(odd) {
+          width: calc(var(--width) * var(--startup-progress));
+        }
+        #startup-mark[data-animate] > :nth-child(even) {
+          height: calc(var(--height) * var(--startup-progress));
+        }
+        #startup-mark[data-animate] > :nth-child(1) {
+          left: calc(var(--x) + var(--width) * (1 - var(--startup-progress)));
+        }
+        #startup-mark[data-animate] > :nth-child(2) {
+          top: calc(var(--y) + var(--height) * (1 - var(--startup-progress)));
+        }
+      }
+      @keyframes startup-thread {
+        0% {
+          --startup-progress: 0;
+          opacity: 0;
+        }
+        25%,
+        100% {
+          --startup-progress: 1;
+        }
+        4%,
+        50% {
+          opacity: 1;
+        }
+        75%,
+        100% {
+          opacity: 0;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="startup-mark" aria-hidden="true">
+      <span></span><span></span><span></span><span></span>
+    </div>
+    <script id="startup-animation">
+      if (window.CSS && CSS.registerProperty) {
+        document.getElementById("startup-mark").setAttribute("data-animate", "");
+      }
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -62,6 +62,9 @@ describe("useAppUpdater", () => {
 
     await act(async () => result.current.install());
     expect(mocks.installAppUpdate).toHaveBeenCalledWith(update);
+    expect(mocks.restartUpdatedApp).not.toHaveBeenCalled();
+    expect(result.current.readyToRestart).toBe(true);
+    await act(async () => result.current.restart());
     expect(mocks.restartUpdatedApp).toHaveBeenCalledOnce();
     expect(result.current.availableUpdate).toBeNull();
   });
@@ -173,7 +176,7 @@ describe("useAppUpdater", () => {
     expect(next.result.current.status).toBe("current");
   });
 
-  it("keeps the available update after a failed install and restarts after a successful retry", async () => {
+  it("keeps the available update after a failed install and waits for confirmation after a successful retry", async () => {
     const update = { version: "0.2.3", close: vi.fn() };
     mocks.checkAppUpdate.mockResolvedValue(update);
     mocks.installAppUpdate
@@ -190,6 +193,9 @@ describe("useAppUpdater", () => {
     expect(mocks.restartUpdatedApp).not.toHaveBeenCalled();
 
     await act(async () => result.current.install());
+    expect(mocks.restartUpdatedApp).not.toHaveBeenCalled();
+    expect(result.current.readyToRestart).toBe(true);
+    await act(async () => result.current.restart());
     expect(mocks.restartUpdatedApp).toHaveBeenCalledOnce();
     expect(result.current.availableUpdate).toBeNull();
   });
@@ -215,6 +221,9 @@ describe("useAppUpdater", () => {
       finish();
       await installing;
     });
+    expect(mocks.restartUpdatedApp).not.toHaveBeenCalled();
+    expect(result.current.readyToRestart).toBe(true);
+    await act(async () => result.current.restart());
     expect(mocks.restartUpdatedApp).toHaveBeenCalledOnce();
   });
 });

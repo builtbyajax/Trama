@@ -111,20 +111,20 @@
   padding: 0;
   display: grid;
   place-items: center;
-  border: 1.5px solid var(--ink-off);
+  border: 2px solid var(--ink-off);
   border-radius: 5px;
   background: transparent;
   color: var(--on-accent);
 }
-.md-check:hover:not(:disabled) {
+.md-check:hover:not(:disabled, .on) {
   border-color: var(--accent);
 }
 .md-check.on {
-  border-color: var(--accent);
+  border: 0;
   background: var(--accent);
 }
 .md-check .icon {
-  stroke-width: 2.2;
+  stroke-width: 2.6;
 }
 .md blockquote {
   margin: 0 0 16px;

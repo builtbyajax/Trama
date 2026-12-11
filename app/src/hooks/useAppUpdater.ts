@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { errorMessage } from "../lib/api";
 import type { Update } from "@tauri-apps/plugin-updater";
 import { stored, store } from "../lib/storage";
 import {
@@ -52,11 +53,13 @@ export function useAppUpdater() {
   const [installedVersion, setInstalledVersion] = useState<string | null>(null);
   const [restartNotice, setRestartNotice] = useState(false);
   const [installing, setInstalling] = useState(false);
+  const [readyToRestart, setReadyToRestart] = useState(false);
+  const [installError, setInstallError] = useState<string | null>(null);
   const busy = useRef(false);
   const updateRef = useRef<Update | null>(null);
 
   const check = useCallback(async () => {
-    if (busy.current) return;
+    if (busy.current || readyToRestart) return;
     busy.current = true;
     setStatus("checking");
     try {
@@ -76,7 +79,7 @@ export function useAppUpdater() {
     } finally {
       busy.current = false;
     }
-  }, []);
+  }, [readyToRestart]);
 
   const setAutoCheck = useCallback((enabled: boolean) => {
     setAutoCheckState(enabled);
@@ -102,6 +105,7 @@ export function useAppUpdater() {
     if (!update || busy.current) return;
     busy.current = true;
     setInstalling(true);
+    setInstallError(null);
     try {
       await installAppUpdate(update);
       updateRef.current = null;
@@ -109,8 +113,9 @@ export function useAppUpdater() {
       setStatus("idle");
       store(dismissedUpdateVersionKey, "");
       setDismissedUpdateVersion(null);
-      await restartUpdatedApp();
+      setReadyToRestart(true);
     } catch (error) {
+      setInstallError(errorMessage(error));
       setStatus("error");
       throw error;
     } finally {
@@ -173,6 +178,9 @@ export function useAppUpdater() {
       dismissedUpdateVersion === availableUpdate?.version,
     install,
     installing,
+    readyToRestart,
+    installError,
+    restart: restartUpdatedApp,
     installedVersion,
     restartNotice,
     setAutoCheck,

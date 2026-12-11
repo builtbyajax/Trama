@@ -31,8 +31,18 @@ export interface TaskInput {
   goalId: string | null;
   /** The agent profile that has it; with the agent and none, it's for any agent. */
   agentProfileId?: string | null;
+  /** The part of the project it's about, such as Sidebar; none shows it under No area. */
+  area?: string | null;
+}
+export interface FlowStage {
+  id: string;
+  projectId: string;
+  name: string;
+  status: TaskStatus;
+  position: number;
 }
 export interface Task extends TaskInput {
+  flowStageId?: string | null;
   id: string;
   /** Order inside the task's column, ascending. */
   position: number;
@@ -81,7 +91,9 @@ export type TaskEventKind =
   | "document"
   | "documentRemoved"
   | "goal"
-  | "agentProfile";
+  | "area"
+  | "agentProfile"
+  | "flowStage";
 /** Something that happened to a task; `actor` is null for events older than the activity. */
 export interface TaskEvent {
   id: string;
@@ -120,7 +132,7 @@ export interface DocumentListing {
   images: string[];
   /** Every folder, including those without notes. */
   folders: string[];
-  /** The notes changed last, newest first; `modified` in seconds. */
+  /** Every note, changed last first; `modified` in seconds. */
   recent: { path: string; modified: number }[];
 }
 export interface DocumentFile {
@@ -135,15 +147,23 @@ export interface Category {
   name: string;
   taskCount: number;
 }
+/** A part of the project, such as Sidebar or Agents, that tasks can be about. */
+export interface Area {
+  projectId: string;
+  name: string;
+  taskCount: number;
+}
 export interface Snapshot {
   source: "database" | "missing";
   databasePath: string;
   projects: Project[];
   tasks: Task[];
   categories: Category[];
+  areas: Area[];
   documents: TaskDocument[];
   goals: Goal[];
   agentProfiles: AgentProfile[];
+  flowStages?: FlowStage[];
 }
 /** `active`: a tool call in the last 15 minutes; `idle`: connected, without calls since; `offline`: ended. */
 export type Presence = "active" | "idle" | "offline";
@@ -187,6 +207,8 @@ export interface Goal {
   /** When the person concluded it. */
   completedAt: number | null;
   createdAt: number;
+  /** The order the person gave this goal's areas in the board; areas not listed follow. */
+  areaOrder: string[];
 }
 /** Done tasks over all of the goal's tasks, backlog included. */
 export function goalProgress(goal: Goal, tasks: Task[]) {
@@ -220,11 +242,15 @@ export interface Workspaces {
 }
 export interface SearchResult {
   id: string;
-  kind: "task" | "message";
+  kind: "project" | "goal" | "task" | "message" | "annotation" | "document";
   projectId: string;
-  taskId: string;
+  taskId: string | null;
   title: string;
   excerpt: string;
+}
+export interface WorkspaceSearch {
+  results: SearchResult[];
+  notesUnavailable: boolean;
 }
 export interface GitCommit {
   id: string;
@@ -242,6 +268,7 @@ export interface GitBranch {
   upstream: string | null;
   aheadOfMain: number | null;
   behindMain: number | null;
+  mergedIntoMain?: boolean;
 }
 export interface WorkingChange {
   path: string;
@@ -279,6 +306,7 @@ export interface DiffHunk {
 export interface FileDiff {
   path: string;
   oldPath: string | null;
+  oldBlob?: string;
   change: string;
   isBinary: boolean;
   hunks: DiffHunk[];
@@ -334,7 +362,7 @@ export const dateTime = (value: number) =>
 export const emptyInput = (
   projectId: string,
   status: TaskStatus = "todo",
-  category = "Feature",
+  category = "Bug",
 ): TaskInput => ({
   projectId,
   title: "",
@@ -348,11 +376,15 @@ export const emptyInput = (
   pullRequestUrl: null,
   pullRequestNumber: null,
   goalId: null,
+  area: null,
 });
 
 /** Column order: manual position first, newest update as the tie-breaker. */
 export const byPosition = (a: Task, b: Task) =>
   a.position - b.position || b.updatedAt - a.updatedAt;
+
+export const taskCountLabel = (count: number) =>
+  count === 1 ? t("1 task") : t("{0} tasks", [count]);
 
 /** "now", "5 min ago", "2 h ago", "yesterday", "3 days ago", then a short date. */
 export function ago(value: number, now = Date.now() / 1000) {

@@ -396,6 +396,7 @@ impl Store {
 /// The process behind `profile` is alive. Opens the file on its own, from the thread that keeps
 /// the session's presence while the agent thinks, without migrating it.
 pub fn heartbeat(path: &Path, profile: &str) -> Result<()> {
+    crate::workspaces::check_database_path(path)?;
     let db = sql(Connection::open_with_flags(
         path,
         rusqlite::OpenFlags::SQLITE_OPEN_READ_WRITE | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,

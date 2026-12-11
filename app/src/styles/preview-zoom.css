@@ -1,0 +1,14 @@
+/* Give both ends of a zoom the same transition name and this class. */
+::view-transition-group(.preview-zoom) {
+  animation-duration: var(--preview-zoom-duration);
+  animation-timing-function: var(--ease);
+}
+::view-transition-image-pair(.preview-zoom) {
+  border-radius: var(--radius-card);
+  overflow: clip;
+}
+::view-transition-old(.preview-zoom),
+::view-transition-new(.preview-zoom) {
+  animation-duration: var(--preview-zoom-duration);
+  object-fit: cover;
+}

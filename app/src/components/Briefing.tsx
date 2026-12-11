@@ -1,3 +1,4 @@
+import { useOverlayExit } from "../hooks/useOverlayExit";
 import {
   useEffect,
   useRef,
@@ -87,6 +88,25 @@ function Marker({
 const blockClass = (b: Block) =>
   `blk blk-${b.type}${b.type === "h" ? ` blk-h${b.level ?? 2}` : ""}${b.done ? " done" : ""}`;
 
+export function BriefingRead({ value }: { value: string }) {
+  return (
+    <div className="briefing-doc">
+      {parseBriefing(value).map((b, index) => (
+        <div key={index} className={blockClass(b)}>
+          <Marker block={b} />
+          <div className="blk-text">
+            {b.type === "code" ? (
+              <pre>{b.text}</pre>
+            ) : (
+              <Inline text={b.text} links={false} />
+            )}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const kinds: {
   type: BlockType;
   level?: number;
@@ -149,6 +169,7 @@ export function BriefingEditor({
   });
   const [blocks, setBlocks] = useState(initial.blocks);
   const [editing, setEditing] = useState<string | null>(initial.editing);
+  const slashRef = useOverlayExit<HTMLDivElement>();
   const caret = useRef<number | null>(null);
   const [slash, setSlash] = useState<{ id: string; active: number } | null>(
     null,
@@ -355,6 +376,7 @@ export function BriefingEditor({
             )}
             {open.length > 0 && (
               <div
+                ref={slashRef}
                 className="slash-menu"
                 role="listbox"
                 aria-label={t("Turn into")}
@@ -382,8 +404,10 @@ export function BriefingEditor({
         );
       })}
       <button type="button" className="briefing-append" onClick={append}>
-        {blocks.length ? t("Keep writing") : t("Write the briefing")}
-        <span> {t("· type / for blocks")}</span>
+        <span className="button-label">
+          {blocks.length ? t("Keep writing") : t("Write the briefing")}{" "}
+          {t("· type / for blocks")}
+        </span>
       </button>
     </div>
   );

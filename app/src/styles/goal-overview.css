@@ -1,0 +1,158 @@
+.goal-board-surface {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+html:active-view-transition-type(goal-overview)::view-transition-old(root) {
+  display: none;
+}
+html:active-view-transition-type(goal-overview)::view-transition-new(root) {
+  animation: none;
+}
+.goal-thumbnail-grid {
+  /* Keep the column count tied to the window. The sidebar can change the available
+     width mid-slide without sending thumbnails to another row. */
+  --goal-grid-columns: 1;
+  display: grid;
+  grid-template-columns: repeat(var(--goal-grid-columns), minmax(0, 1fr));
+  gap: 44px 32px;
+  margin-bottom: 32px;
+}
+@media (min-width: 1150px) {
+  .goal-thumbnail-grid {
+    --goal-grid-columns: 2;
+  }
+}
+@media (min-width: 1540px) {
+  .goal-thumbnail-grid {
+    --goal-grid-columns: 3;
+  }
+}
+@media (min-width: 1930px) {
+  .goal-thumbnail-grid {
+    --goal-grid-columns: 4;
+  }
+}
+@media (min-width: 2320px) {
+  .goal-thumbnail-grid {
+    --goal-grid-columns: 5;
+  }
+}
+.goal-thumbnail-grid.loose {
+  margin-top: var(--sp-6);
+}
+.goal-thumbnail {
+  --goal-progress-offset: 2px;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--sp-2) - var(--goal-progress-offset));
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+  color: var(--ink);
+  background: transparent;
+  border: 0;
+}
+.goal-thumbnail-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  font-size: 16px;
+}
+.goal-thumbnail-heading strong {
+  font-weight: 600;
+}
+.goal-thumbnail-heading .count {
+  margin-left: auto;
+  white-space: nowrap;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+}
+.goal-thumbnail-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-height: 16px;
+  margin-block-end: var(--goal-progress-offset);
+}
+/* The full-width bar: the date takes the end of the row, so the bar reaches the card's width
+   without running underneath it. */
+.goal-thumbnail-progress .goal-bar {
+  flex: 1;
+  width: auto;
+  min-width: 0;
+  height: 4px;
+  gap: 4px;
+  border-radius: 999px;
+  overflow: hidden;
+}
+.goal-thumbnail-progress .goal-bar:empty {
+  background: var(--control-active);
+}
+.goal-thumbnail-progress .goal-bar > span {
+  border-radius: 999px;
+}
+.goal-thumbnail-progress .goal-bar > :is(.s-todo, .s-backlog) {
+  background: var(--control-active);
+  opacity: 1;
+}
+/* A fixed end column keeps every card's bar the same length, with or without a target date. */
+.goal-thumbnail-date {
+  flex: 0 0 88px;
+  min-width: 0;
+  color: var(--ink-3);
+  font-size: var(--fs-xs);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.goal-thumbnail-date.late {
+  color: var(--danger);
+}
+.goal-thumbnail-frame {
+  position: relative;
+  display: block;
+  flex: none;
+  margin-block-start: auto;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--bg-raised);
+  transition: background-color var(--project-hover-duration) ease;
+}
+.goal-thumbnail:hover .goal-thumbnail-frame {
+  background: var(--control);
+}
+.goal-preview-content {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  contain: strict;
+  overflow: hidden;
+}
+.goal-preview-content .board {
+  padding: 8px;
+  overflow: hidden;
+}
+.goal-preview-content .board > .column {
+  flex: 1 1 0;
+}
+.goal-preview-content .column-body {
+  overflow: hidden;
+  scrollbar-gutter: auto;
+  padding-inline-end: 10px;
+}
+.goal-preview-content .card {
+  flex: none;
+}
+.goal-preview-content .board-list {
+  padding: 8px 12px;
+  overflow: hidden;
+}

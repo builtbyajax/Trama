@@ -1,3 +1,5 @@
+import { LoadingMark, SkeletonRows } from "../Loading";
+import { useOverlayExit } from "../../hooks/useOverlayExit";
 import {
   useEffect,
   useMemo,
@@ -24,6 +26,7 @@ import {
   type Task,
   type TaskDocument,
 } from "../../lib/types";
+import { FormError } from "../FormError";
 import { Glyph } from "../BoardFilters";
 import { Icon } from "../Icon";
 import { Markdown } from "../Markdown";
@@ -49,6 +52,7 @@ export function TaskDocuments({
 }) {
   const [viewing, setViewing] = useState<string | null>(null);
   const [error, setError] = useState("");
+  const [listingError, setListingError] = useState("");
   const [listing, setListing] = useState<DocumentListing | null>(null);
   const [picking, setPicking] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -56,9 +60,10 @@ export function TaskDocuments({
   useEffect(() => {
     if (!root || (!picking && !viewing)) return;
     let active = true;
+    setListingError("");
     listDocuments(task.projectId).then(
       (l) => active && setListing(l),
-      (e) => active && setError(errorMessage(e)),
+      (e) => active && setListingError(errorMessage(e)),
     );
     return () => {
       active = false;
@@ -78,23 +83,21 @@ export function TaskDocuments({
             <button
               ref={trigger}
               type="button"
-              className="link-button muted"
+              className="button ghost"
               aria-haspopup="listbox"
               aria-expanded={picking}
               onClick={() => setPicking((v) => !v)}
             >
               <Icon name="plus" size={12} />
-              {t("Attach note")}
+              <span className="button-label">{t("Attach note")}</span>
             </button>
           </span>
         )}
       </header>
       {documents.length === 0 ? (
-        <p className="briefing-empty">
+        <p className="briefing-empty task-docs-empty">
           {root
-            ? t(
-                "No notes. The agent attaches plans and reports through MCP, or you attach a note from the folder here.",
-              )
+            ? t("No notes yet.")
             : t(
                 "Choose the project's notes folder in the Notes tab to attach notes.",
               )}
@@ -108,7 +111,7 @@ export function TaskDocuments({
                   <span className="doc-name truncate">{noteName(d.path)}</span>
                   <span className="doc-path truncate">{d.path}</span>
                 </span>
-                <span className="doc-by" title={dateTime(d.createdAt)}>
+                <span className="doc-by" data-tooltip={dateTime(d.createdAt)}>
                   <Glyph who={d.actor} />
                   {d.actor === "agent" ? t("Agent") : t("You")},{" "}
                   {ago(d.createdAt)}
@@ -155,16 +158,25 @@ export function TaskDocuments({
           ))}
         </ul>
       )}
-      {error && (
-        <p className="form-error" role="alert">
-          {error}
-        </p>
-      )}
+      <FormError message={error} />
       {viewing && (
         <Modal
-          title={noteName(viewing)}
+          title={viewing}
           className="doc-viewer"
           onClose={() => setViewing(null)}
+          headerActions={
+            <button
+              type="button"
+              className="button ghost"
+              onClick={() => {
+                setViewing(null);
+                onOpenNote(viewing);
+              }}
+            >
+              <Icon name="expand" size={13} />
+              <span className="button-label">{t("Open in Notes")}</span>
+            </button>
+          }
         >
           <Peek
             projectId={task.projectId}
@@ -175,27 +187,13 @@ export function TaskDocuments({
               onOpenNote(path);
             }}
           />
-          <footer className="doc-viewer-foot">
-            <span className="doc-path truncate">{viewing}</span>
-            <button
-              type="button"
-              className="button"
-              onClick={() => {
-                const path = viewing;
-                setViewing(null);
-                onOpenNote(path);
-              }}
-            >
-              <Icon name="expand" size={13} />
-              {t("Open in Notes")}
-            </button>
-          </footer>
         </Modal>
       )}
       {picking && (
         <Picker
           trigger={trigger}
           listing={listing}
+          listingError={listingError}
           taken={documents.map((d) => d.path)}
           onClose={() => setPicking(false)}
           onPick={(path) => {
@@ -242,7 +240,13 @@ function Peek({
     [text],
   );
   if (error) return <p className="doc-peek form-error">{error}</p>;
-  if (!doc) return <p className="doc-peek muted">{t("Reading…")}</p>;
+  if (!doc)
+    return (
+      <div className="doc-peek">
+        <LoadingMark label={t("Reading…")} />
+        <SkeletonRows count={4} />
+      </div>
+    );
   return (
     <div className="doc-peek scroll">
       <Markdown
@@ -262,22 +266,25 @@ function Peek({
 function Picker({
   trigger,
   listing,
+  listingError,
   taken,
   onClose,
   onPick,
 }: {
   trigger: RefObject<HTMLButtonElement | null>;
   listing: DocumentListing | null;
+  listingError: string;
   taken: string[];
   onClose: () => void;
   onPick: (path: string) => void;
 }) {
   const popup = useRef<HTMLDivElement>(null);
+  const overlayRef = useOverlayExit(popup);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
   // The button sits at the sheet's right edge, so the list opens towards the left, inside it.
   const { style, container } = usePopover(true, trigger, popup, onClose, {
-    minWidth: 320,
+    minWidth: 380,
     align: "end",
   });
   const key = searchKey(query);
@@ -309,33 +316,40 @@ function Picker({
   }
   if (!container) return null;
   return createPortal(
-    <div ref={popup} className="popover-list doc-picker" style={style}>
-      <input
-        autoFocus
-        role="combobox"
-        aria-label={t("Search notes by name")}
-        aria-expanded
-        aria-controls="doc-picker-list"
-        autoComplete="off"
-        spellCheck={false}
-        placeholder={t("Search notes by name…")}
-        value={query}
-        onChange={(event) => {
-          setQuery(event.target.value);
-          setActive(0);
-        }}
-        onKeyDown={keyDown}
-      />
+    <div ref={overlayRef} className="popover-list doc-picker" style={style}>
+      <div className="menu-search">
+        <Icon name="search" size={13} />
+        <input
+          autoFocus
+          role="combobox"
+          aria-label={t("Search notes by name")}
+          aria-expanded
+          aria-controls="doc-picker-list"
+          aria-activedescendant={
+            options[active] ? `doc-picker-option-${active}` : undefined
+          }
+          autoComplete="off"
+          spellCheck={false}
+          placeholder={t("Search notes by name…")}
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setActive(0);
+          }}
+          onKeyDown={keyDown}
+        />
+      </div>
       <div
         id="doc-picker-list"
         role="listbox"
         aria-label={t("Notes")}
-        className="scroll"
+        className="popover-rows scroll"
         onMouseDown={(event) => event.preventDefault()}
       >
         {options.map((n, i) => (
           <div
             key={n}
+            id={`doc-picker-option-${i}`}
             role="option"
             aria-selected={i === active}
             data-index={i}
@@ -351,7 +365,14 @@ function Picker({
           </div>
         ))}
         {!listing ? (
-          <p className="popover-empty">{t("Reading the notes folder…")}</p>
+          listingError ? (
+            <FormError message={listingError} />
+          ) : (
+            <>
+              <LoadingMark label={t("Reading the notes folder…")} />
+              <SkeletonRows detail />
+            </>
+          )
         ) : (
           options.length === 0 && (
             <p className="popover-empty">

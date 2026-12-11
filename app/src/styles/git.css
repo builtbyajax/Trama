@@ -20,9 +20,34 @@
 .git-split.list-hidden {
   grid-template-columns: minmax(0, 1fr);
 }
-.empty-actions {
-  display: flex;
-  gap: var(--sp-2);
+.history-pane,
+.history-skeleton {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+.history-pane {
+  position: relative;
+  grid-template-columns: minmax(0, 1fr);
+}
+.history-skeleton.exiting {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: var(--history-loading-surface, var(--bg-canvas));
+  animation: history-skeleton-fade 360ms ease-out both;
+}
+@keyframes history-skeleton-fade {
+  to {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .history-skeleton.exiting {
+    visibility: hidden;
+    animation-duration: 1ms;
+  }
 }
 .git-error {
   display: inline-grid;
@@ -77,6 +102,84 @@
   flex-direction: column;
   border-right: 1px solid var(--line-subtle);
 }
+.history-loading-local {
+  min-height: 18px;
+}
+.history-loading-branch {
+  display: grid;
+  place-items: center;
+  width: min(168px, 60%);
+  height: var(--h-chip);
+  border-radius: 999px;
+  background: var(--field-fill);
+}
+.history-loading-commits {
+  position: relative;
+  --skeleton-row-height: 46px;
+}
+.history-loading-commits::before {
+  content: "";
+  position: absolute;
+  background: var(--line);
+  inset: 23px auto 23px 7px;
+  width: 1px;
+}
+.history-loading-commits .skeleton-row {
+  grid-template-columns: 15px minmax(0, 1fr) 54px;
+  gap: 4px;
+  padding-inline: 0 8px;
+}
+.history-loading-commits .skeleton-icon {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  justify-self: center;
+}
+.history-loading-commits .skeleton-row:first-child .skeleton-icon {
+  background: var(--accent);
+}
+.history-loading-title {
+  align-items: center;
+}
+.history-loading-title > .skeleton-line {
+  height: 14px;
+}
+.history-loading-meta {
+  min-height: calc(var(--fs-sm) * 1.45);
+}
+.route-name:has(.skeleton-line),
+.route-caption:has(.skeleton-line) {
+  display: grid;
+  align-items: center;
+  max-width: 100%;
+}
+.route-name:has(.skeleton-line) {
+  min-height: calc(var(--fs-sm) * 1.45);
+}
+.route-caption:has(.skeleton-line) {
+  min-height: calc(var(--fs-sm) * 1.35);
+}
+.route .skeleton-line {
+  max-width: 100%;
+}
+.history-loading-files {
+  --skeleton-row-height: 30px;
+}
+.history-loading-files .skeleton-row {
+  grid-template-columns: 18px minmax(0, 1fr) 38px;
+}
+.history-loading-files .skeleton-icon {
+  width: 18px;
+  height: 16px;
+  border-radius: 4px;
+}
+.history-loading-files .skeleton-copy {
+  max-width: 280px;
+}
+.history-loading-files .skeleton-copy .skeleton-line {
+  height: 6px;
+}
 .history-tools {
   flex: none;
   display: flex;
@@ -90,10 +193,31 @@
   min-width: 0;
   margin: 0 4px 0 0;
 }
+.history-tools .notes-search input {
+  padding-inline-end: 10px;
+}
+.history-tools .notes-search input::placeholder {
+  opacity: 0;
+}
+.history-tools .notes-search:has(input:placeholder-shown)::after {
+  position: absolute;
+  inset-inline: 28px 10px;
+  inset-block-start: 50%;
+  transform: translateY(-50%);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  pointer-events: none;
+  content: attr(data-placeholder);
+}
 .history-list {
   flex: 1;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: scroll;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   padding: 4px calc(12px - var(--bar)) 16px 12px;
 }
@@ -106,12 +230,12 @@
   font-weight: 600;
   color: var(--ink-3);
 }
-.history-section:first-child h3 {
+.history-section:first-child > h3 {
   margin-top: 8px;
 }
 .history-count {
   font-weight: 400;
-  color: var(--ink-off);
+  color: var(--ink-3);
   font-variant-numeric: tabular-nums;
 }
 .history-section-head {
@@ -121,17 +245,18 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  /* It reaches over the list's padding, so the stuck head hides the rows passing under it. */
-  margin: 8px calc(var(--bar) - 12px) 4px -12px;
-  padding: 6px calc(12px - var(--bar)) 6px 0;
+  margin: 8px 0 4px;
+  padding-block: 6px;
   background: var(--bg-canvas);
 }
 .history-section-head h3 {
   flex: 1;
-  margin: 0 8px 0 16px;
+  min-width: 0;
+  margin: 0 0 0 8px;
 }
 .history-section-head .branch-filter {
-  max-width: 170px;
+  flex: 0 1 auto;
+  max-width: min(170px, 60%);
 }
 .history-item {
   width: 100%;
@@ -146,13 +271,15 @@
   text-align: left;
 }
 .history-item:hover,
-.history-row:hover,
-.history-row[data-menu-open]:not(.selected) {
+.history-row:hover::before,
+.history-row[data-menu-open]:not(.selected)::before {
   background: var(--hover);
 }
 .history-item.selected,
-.history-row.selected {
+.history-row.selected::before {
   background: var(--sel);
+}
+.history-row.selected {
   box-shadow: inset 0 0 0 1px var(--line);
 }
 .history-item:focus-visible,
@@ -196,6 +323,7 @@
 }
 .history-sub {
   min-width: 0;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -203,20 +331,26 @@
   color: var(--ink-3);
   white-space: nowrap;
 }
-/* One fixed slot each: the branch badge and the date keep their size, the task or author takes
-   what is left and, at the narrowest, keeps only its glyph. */
-.history-sub {
+.history-attribution {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  gap: 8px;
+  min-width: 0;
   overflow: hidden;
 }
-.history-sub .ref-badge {
-  flex-shrink: 0;
-  max-width: 140px;
+.history-refs {
+  display: flex;
+  align-items: center;
+  flex: none;
+  gap: 4px;
+  max-width: clamp(64px, 55%, 144px);
+}
+.history-refs:empty {
+  display: none;
 }
 .history-sub time {
   flex: none;
-}
-.history-sub .history-task {
-  min-width: 10px;
 }
 .ref-more {
   flex: none;
@@ -229,13 +363,18 @@
   color: var(--ink-2);
 }
 .history-sub code.gone {
-  color: var(--ink-off);
+  color: var(--ink-3);
   text-decoration: line-through;
 }
 .history-note {
   margin: 4px 10px;
+  margin-inline-start: 8px;
   font-size: var(--fs-sm);
   color: var(--ink-3);
+}
+.history-search-miss {
+  display: block;
+  margin-bottom: 4px;
 }
 
 /* the graph, one commit per row */
@@ -244,6 +383,8 @@
   flex-direction: column;
 }
 .history-row {
+  position: relative;
+  isolation: isolate;
   width: 100%;
   min-height: 46px;
   display: grid;
@@ -257,8 +398,20 @@
   color: var(--ink);
   text-align: left;
 }
-.history-row.in-front:not(.selected) {
+/* Inset the highlight while the graph keeps the full height of each row. */
+.history-row::before {
+  position: absolute;
+  z-index: -1;
+  inset: 2px 0;
+  border-radius: inherit;
+  pointer-events: none;
+  content: "";
+}
+.history-row.in-front:not(.selected)::before {
   background: var(--agent-soft);
+}
+.history-row .history-main {
+  container: history-commit / inline-size;
 }
 .history-row .history-title {
   display: block;
@@ -268,21 +421,36 @@
   color: var(--ink-3);
 }
 .history-row time {
-  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   margin-left: auto;
   font-variant-numeric: tabular-nums;
 }
 .history-task,
 .history-author {
   min-width: 0;
+  color: var(--ink-2);
+}
+.history-task {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: var(--ink-2);
+  overflow: hidden;
 }
-.commit-peek-anchor {
-  display: block;
-  align-self: stretch;
+/* Measure the space left after the graph, whose width varies with the branches. */
+@container history-commit (max-width: 260px) {
+  .history-refs .ref-more {
+    display: none;
+  }
+}
+@container history-commit (max-width: 128px) {
+  .history-attribution > :is(.history-task, .history-author) {
+    display: none;
+  }
+  .history-sub time {
+    flex: 0 1 auto;
+  }
 }
 .commit-peek {
   position: fixed;
@@ -292,7 +460,6 @@
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px 10px;
-  border: 1px solid var(--line);
   border-radius: var(--radius-panel);
   background: var(--bg-menu);
   box-shadow: var(--shadow-pop);
@@ -370,14 +537,14 @@
   gap: 6px;
   height: 24px;
   padding: 0 8px;
-  border: 1px solid var(--line-subtle);
+  border: 0;
   border-radius: 6px;
-  background: var(--control);
+  background: transparent;
   font: 11.5px var(--mono);
   color: var(--accent-text);
 }
 .commit-peek-hash:hover {
-  background: var(--control-hover);
+  background: var(--hover);
 }
 .commit-peek-head {
   display: flex;
@@ -395,11 +562,6 @@
   margin-top: 2px;
   padding-top: 10px;
   border-top: 1px solid var(--line-subtle);
-}
-.commit-peek-done {
-  flex: none;
-  font-size: var(--fs-xs);
-  color: var(--ink-3);
 }
 .commit-graph {
   display: block;
@@ -421,23 +583,12 @@
   align-items: center;
   gap: 4px;
   padding: 0 7px;
-  border: 1px solid;
   border-radius: 9px;
   font-size: 10.5px;
   white-space: nowrap;
 }
-.ref-badge.remote {
-  border-style: dashed;
-}
 .ref-badge .icon {
   flex: none;
-}
-.ref-current {
-  flex: none;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
 }
 
 /* ───── the selected one ───── */
@@ -459,7 +610,7 @@
   align-items: flex-start;
   gap: 10px;
 }
-.detail-top h2 {
+.git-heading {
   flex: 1;
   min-width: 0;
   font-size: var(--fs-title);
@@ -544,7 +695,6 @@
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   padding: 12px 8px;
-  border: 1px solid var(--line-subtle);
   border-radius: var(--radius-card);
   background: var(--bg-raised);
 }
@@ -568,9 +718,8 @@
   flex: none;
   width: 12px;
   height: 12px;
-  border: 1.5px solid var(--ink-off);
   border-radius: 50%;
-  background: var(--bg-raised);
+  background: var(--control-active);
 }
 .route-line {
   flex: 1;
@@ -597,7 +746,6 @@
   color: var(--ink-3);
 }
 .route-stop.done .route-dot {
-  border-color: var(--s-done);
   background: var(--s-done);
 }
 .route-stop.done .route-line.after,
@@ -609,9 +757,7 @@
   color: var(--ink);
 }
 .route-stop.here .route-dot {
-  border-color: var(--s-review);
-  background: rgba(232, 182, 101, 0.13);
-  box-shadow: 0 0 0 4px rgba(232, 182, 101, 0.13);
+  background: var(--s-review);
 }
 .route-stop.here .route-name {
   color: var(--s-review);
@@ -625,7 +771,6 @@
   align-items: flex-start;
   gap: 4px;
   padding: 10px 14px;
-  border: 1px solid var(--agent-line);
   border-radius: var(--radius-card);
   background: var(--agent-soft);
 }
@@ -667,7 +812,6 @@
   overscroll-behavior: contain;
   margin-top: 14px;
   padding: 0 calc(16px - var(--bar)) 24px 16px;
-  border-top: 1px solid var(--line-subtle);
 }
 .detail-files-head {
   position: sticky;
@@ -676,6 +820,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-height: calc(var(--h-sm) + 16px);
   padding: 10px 8px 6px;
   background: var(--bg-canvas);
   font-size: var(--fs-sm);
@@ -688,9 +833,13 @@
 .detail-files-head .button {
   margin-left: auto;
 }
-.detail-files > .section-empty,
-.detail-files > .form-error {
+.history-file-content > .section-empty,
+.history-file-content > .form-error {
   padding: 4px 8px;
+}
+.history-file-content .history-skeleton.exiting {
+  z-index: 0;
+  background: transparent;
 }
 .diff-blocks {
   flex: none;
@@ -701,7 +850,7 @@
   width: 8px;
   height: 8px;
   border-radius: 2px;
-  background: var(--control);
+  background: color-mix(in srgb, var(--control) 62%, var(--ink-3));
 }
 .diff-blocks i.add {
   background: var(--s-done);
@@ -851,4 +1000,47 @@
     margin-left: auto;
     text-align: right;
   }
+}
+
+/* Timeline replaces the app navigation, matching the integrated Notes list. */
+.sidebar-history {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  --history-loading-surface: var(--bg-window);
+}
+.sidebar-history > .history-pane {
+  flex: 1;
+}
+.sidebar-history .history-nav {
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+  border-right: 0;
+  background: transparent;
+}
+.sidebar-history .history-tools {
+  padding-inline: 0;
+  padding-block-start: var(--sidebar-search-top);
+  padding-block-end: 6px;
+  border-bottom: 0;
+}
+.sidebar-history .history-list {
+  /* Extend through the sidebar's right inset, with the scrollbar inside that space. */
+  margin-inline-end: calc(-1 * var(--sidebar-inset));
+  padding-inline: 0 calc(var(--sidebar-inset) - var(--bar));
+}
+.sidebar-history .history-section-head {
+  background: var(--bg-window);
+}
+.sidebar-history .history-section:first-child > h3 {
+  min-height: var(--h-sm);
+}
+.sidebar-history .history-section:first-child > :is(h3, .history-section-head) {
+  margin-block-start: 0;
+}
+.sidebar-history .history-section:first-child > .history-section-head {
+  padding-block-start: 0;
 }

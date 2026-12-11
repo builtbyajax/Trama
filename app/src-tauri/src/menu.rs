@@ -36,12 +36,22 @@ pub fn set(app: &AppHandle, language: &str) -> tauri::Result<()> {
         text("New task…", "Nova tarefa…"),
         Some("CmdOrCtrl+N"),
     )?;
+    let goal = item(
+        "new_goal",
+        text("New goal…", "Novo objetivo…"),
+        Some("CmdOrCtrl+Alt+N"),
+    )?;
     let project = item(
         "new_project",
         text("New project…", "Novo projeto…"),
         Some("CmdOrCtrl+Shift+N"),
     )?;
-    let file = Submenu::with_items(app, text("File", "Arquivo"), true, &[&task, &project])?;
+    let file = Submenu::with_items(
+        app,
+        text("File", "Arquivo"),
+        true,
+        &[&task, &goal, &project],
+    )?;
     let edit = Submenu::with_items(
         app,
         text("Edit", "Editar"),
@@ -61,6 +71,11 @@ pub fn set(app: &AppHandle, language: &str) -> tauri::Result<()> {
         "toggle_sidebar",
         text("Show/hide sidebar", "Mostrar/ocultar barra lateral"),
         Some("CmdOrCtrl+B"),
+    )?;
+    let global_navigation = item(
+        "toggle_global_navigation",
+        text("Toggle global navigation", "Alternar navegação global"),
+        Some("CmdOrCtrl+Shift+B"),
     )?;
     let reload = item("reload", text("Refresh", "Atualizar"), Some("CmdOrCtrl+R"))?;
     let overview = item(
@@ -106,11 +121,6 @@ pub fn set(app: &AppHandle, language: &str) -> tauri::Result<()> {
         text("Kanban or List", "Kanban ou Lista"),
         Some("CmdOrCtrl+Shift+L"),
     )?;
-    let done = item(
-        "toggle_done",
-        text("Expand/fold Done", "Expandir/recolher Concluídas"),
-        Some("CmdOrCtrl+Alt+B"),
-    )?;
     let back = item("back", text("Back", "Voltar"), Some("CmdOrCtrl+["))?;
     let forward = item("forward", text("Forward", "Avançar"), Some("CmdOrCtrl+]"))?;
     let view = Submenu::with_items(
@@ -120,6 +130,7 @@ pub fn set(app: &AppHandle, language: &str) -> tauri::Result<()> {
         &[
             &search,
             &sidebar,
+            &global_navigation,
             &reload,
             &PredefinedMenuItem::separator(app)?,
             &back,
@@ -135,7 +146,6 @@ pub fn set(app: &AppHandle, language: &str) -> tauri::Result<()> {
             &project_notes,
             &PredefinedMenuItem::separator(app)?,
             &board_view,
-            &done,
         ],
     )?;
     let compact = item(

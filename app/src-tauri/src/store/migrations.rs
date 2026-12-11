@@ -6,7 +6,14 @@ use super::*;
 const LATEST: i64 = SCHEMA_VERSION;
 
 pub(super) fn check_version(db: &Connection) -> Result<i64> {
-    let version: i64 = sql(db.query_row("PRAGMA user_version", [], |r| r.get(0)))?;
+    validate_version(sql(read_version(db))?)
+}
+
+pub(super) fn read_version(db: &Connection) -> rusqlite::Result<i64> {
+    db.query_row("PRAGMA user_version", [], |r| r.get(0))
+}
+
+pub(super) fn validate_version(version: i64) -> Result<i64> {
     if version < 0 {
         return Err("The database has an invalid schema version.".into());
     }
@@ -19,8 +26,9 @@ pub(super) fn check_version(db: &Connection) -> Result<i64> {
 /// Brings the database up to `LATEST`; refuses one written by a newer build.
 pub(super) fn migrate(tx: &Transaction) -> Result<()> {
     let version = check_version(tx)?;
-    let steps: [fn(&Transaction) -> Result<()>; LATEST as usize] =
-        [v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14];
+    let steps: [fn(&Transaction) -> Result<()>; LATEST as usize] = [
+        v1, v2, v3, v4, v5, v6, v7, v8, v9, v10, v11, v12, v13, v14, v15, v16,
+    ];
     for step in &steps[version as usize..] {
         step(tx)?;
     }
@@ -280,6 +288,52 @@ UPDATE goals SET position=(SELECT COUNT(*) FROM goals o WHERE o.project_id=goals
         }
     }
     sql(tx.execute_batch("PRAGMA user_version=14;"))?;
+    Ok(())
+}
+
+fn v15(tx: &Transaction) -> Result<()> {
+    // Unreleased workflow changes share one migration from the published v14 schema.
+    sql(tx.execute_batch("ALTER TABLE tasks ADD COLUMN area TEXT;
+CREATE TABLE task_areas(project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,name TEXT NOT NULL COLLATE NOCASE,PRIMARY KEY(project_id,name));
+CREATE TABLE goal_areas(goal_id TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE,name TEXT NOT NULL COLLATE NOCASE,position INTEGER NOT NULL,PRIMARY KEY(goal_id,name));
+CREATE TABLE flow_stages(
+        id TEXT PRIMARY KEY NOT NULL,
+        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        name TEXT NOT NULL CHECK(length(trim(name)) BETWEEN 1 AND 80),
+        status TEXT NOT NULL CHECK(status IN('backlog','todo','inProgress','review','done')),
+        position INTEGER NOT NULL);
+        CREATE INDEX flow_stages_project ON flow_stages(project_id,position);
+        ALTER TABLE tasks ADD COLUMN flow_stage_id TEXT REFERENCES flow_stages(id) ON DELETE SET NULL;
+        CREATE TRIGGER task_flow_status AFTER UPDATE OF status,project_id ON tasks
+        WHEN NEW.flow_stage_id IS NOT NULL AND NOT EXISTS(
+            SELECT 1 FROM flow_stages WHERE id=NEW.flow_stage_id AND project_id=NEW.project_id AND status=NEW.status)
+        BEGIN UPDATE tasks SET flow_stage_id=NULL WHERE id=NEW.id; END;
+INSERT OR IGNORE INTO task_categories(project_id,name)
+SELECT project_id,'Bug' FROM task_categories WHERE name='Fix' COLLATE NOCASE;
+INSERT OR IGNORE INTO task_categories(project_id,name)
+SELECT DISTINCT project_id,'Bug' FROM tasks WHERE category='Fix' COLLATE NOCASE;
+UPDATE tasks SET category='Bug' WHERE category='Fix' COLLATE NOCASE;
+DELETE FROM task_categories WHERE name='Fix' COLLATE NOCASE;"))?;
+    let projects: Vec<String> = {
+        let mut stmt = sql(tx.prepare("SELECT id FROM projects"))?;
+        let rows = sql(stmt.query_map([], |r| r.get(0)).and_then(|r| r.collect()))?;
+        rows
+    };
+    for project in projects {
+        flow::seed(tx, &project)?;
+    }
+    sql(tx.execute_batch("PRAGMA user_version=15;"))?;
+    Ok(())
+}
+
+fn v16(tx: &Transaction) -> Result<()> {
+    // Removed appearance symbols now return to the workspace or project's name initial.
+    let icons = PROJECT_ICONS.join("','");
+    sql(tx.execute_batch(&format!(
+        "UPDATE projects SET icon=NULL WHERE icon IS NOT NULL AND icon NOT IN ('{icons}');
+DELETE FROM settings WHERE key='workspace.icon' AND value NOT IN ('{icons}');
+PRAGMA user_version=16;"
+    )))?;
     Ok(())
 }
 

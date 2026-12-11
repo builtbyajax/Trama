@@ -1,8 +1,13 @@
+import { createPortal } from "react-dom";
+import { ConnectionNotice } from "../ConnectionNotice";
+import { NoticeHostContext } from "../../lib/notices";
 import {
   useCallback,
+  useContext,
   useEffect,
   useRef,
   type Dispatch,
+  type ButtonHTMLAttributes,
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
@@ -11,10 +16,12 @@ import {
 import type { DocumentFile } from "../../lib/types";
 import { NoteTools } from "./NoteTools";
 import { store } from "../../lib/storage";
+import { shortcutLabel } from "../../lib/shortcuts";
 import { dualKey, followKey } from "./noteStorage";
 import type { SaveState } from "./useNoteFile";
 import { t } from "../../lib/i18n";
 import { Segmented } from "../Segmented";
+import { Icon } from "../Icon";
 
 /** Where each line of a textarea starts, wrapping included: a hidden copy with the same
  * width and type lays the lines out one per element. */
@@ -209,28 +216,32 @@ export function NoteAlert({
   onDiscard: () => void;
   onKeep: () => void;
 }) {
-  if (save !== "conflict" && save !== "error") return null;
-  return (
-    <div className="note-alert" role="alert">
-      <span>
-        {save === "conflict"
+  const host = useContext(NoticeHostContext);
+  if (!host || (save !== "conflict" && save !== "error")) return null;
+  return createPortal(
+    <ConnectionNotice
+      label={t("Notes")}
+      tone={save === "conflict" ? "warning" : "error"}
+      message={
+        save === "conflict"
           ? t("This note was changed outside Trama while you were editing.")
-          : t("Couldn't save: {0}", [saveError])}
-      </span>
-      {save === "error" && (
-        <button className="button small" onClick={onRetry}>
-          {t("Try again")}
+          : t("Couldn't save: {0}", [saveError])
+      }
+      action={{
+        label: save === "conflict" ? t("Keep my text") : t("Try again"),
+        showLabel: true,
+        onClick: save === "conflict" ? onKeep : onRetry,
+      }}
+      extraActions={
+        <button
+          className="icon-button connection-refresh connection-labeled-action"
+          onClick={onDiscard}
+        >
+          {t("Discard and reload")}
         </button>
-      )}
-      <button className="button small" onClick={onDiscard}>
-        {t("Discard and reload")}
-      </button>
-      {save === "conflict" && (
-        <button className="button small" onClick={onKeep}>
-          {t("Keep my text")}
-        </button>
-      )}
-    </div>
+      }
+    />,
+    host,
   );
 }
 
@@ -293,6 +304,7 @@ export function NoteEditor({
           <button
             type="button"
             className={`note-follow ${follow ? "on" : ""}`}
+            aria-label={t("Scroll together")}
             aria-pressed={follow}
             data-tooltip={
               follow
@@ -308,7 +320,8 @@ export function NoteEditor({
               store(followKey, next ? "on" : "off");
             }}
           >
-            {t("Scroll together")}
+            <Icon name="scrollSync" size={14} />
+            <span className="button-label">{t("Scroll together")}</span>
           </button>
         )}
         <Segmented
@@ -316,13 +329,28 @@ export function NoteEditor({
           className="note-view"
           label={t("View")}
           options={[
-            { value: false, label: t("Text only") },
-            { value: true, label: t("Side by side") },
+            {
+              value: "source",
+              label: <Icon name="code" size={14} />,
+              props: {
+                "aria-label": t("Text only"),
+                "data-tooltip": t("Text only"),
+              } as ButtonHTMLAttributes<HTMLButtonElement>,
+            },
+            {
+              value: "split",
+              label: <Icon name="splitView" size={14} />,
+              props: {
+                "aria-label": t("Side by side"),
+                "data-tooltip": t("Side by side"),
+              } as ButtonHTMLAttributes<HTMLButtonElement>,
+            },
           ]}
-          value={dual}
+          value={dual ? "split" : "source"}
           onChange={(value) => {
-            onDual(value);
-            store(dualKey, value ? "on" : "off");
+            const next = value === "split";
+            onDual(next);
+            store(dualKey, next ? "on" : "off");
           }}
         />
         <button
@@ -330,8 +358,10 @@ export function NoteEditor({
           className="button small primary note-done"
           onClick={onDone}
         >
-          {t("Complete")}
-          <kbd className="button-kbd">{t("esc")}</kbd>
+          <span className="button-label">{t("Complete")}</span>
+          <kbd className="button-kbd button-label">
+            {shortcutLabel(["escape"])}
+          </kbd>
         </button>
       </div>
       <div className={`note-edit-body ${dual ? "dual" : ""}`}>

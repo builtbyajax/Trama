@@ -24,6 +24,8 @@ pub struct Hunk {
 pub struct FileDiff {
     pub path: String,
     pub old_path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub old_blob: Option<String>,
     pub change: String,
     pub is_binary: bool,
     pub hunks: Vec<Hunk>,
@@ -59,6 +61,7 @@ fn file(path: String) -> FileDiff {
     FileDiff {
         path,
         old_path: None,
+        old_blob: None,
         change: "modified".into(),
         is_binary: false,
         hunks: vec![],
@@ -155,6 +158,12 @@ pub fn parse_diff(raw: &str) -> Vec<FileDiff> {
                     section: parts.get(4).copied().unwrap_or("").into(),
                     lines: vec![],
                 });
+            }
+        } else if let Some(index) = line.strip_prefix("index ") {
+            if let Some((old_blob, _)) = index.split_once("..") {
+                if old_blob.bytes().any(|byte| byte != b'0') {
+                    f.old_blob = Some(old_blob.into());
+                }
             }
         } else if line.starts_with("new file mode") {
             f.change = "added".into();

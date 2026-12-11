@@ -1,98 +1,308 @@
-.notes.vaults {
-  grid-template-columns: 280px minmax(0, 1fr);
+/* ───── Cofres: every project's notes in one table ───── */
+.vaults-tools {
+  margin-bottom: 14px;
 }
-.vaults .notes-tree {
-  overflow-y: scroll;
-  gap: 2px;
-  padding: 0 calc(10px - var(--bar)) 24px 10px;
+.vaults-tools > .page-filter-actions {
+  flex: 1 1 340px;
+  flex-wrap: nowrap;
 }
-.vaults .notes-search {
-  margin: 10px 0 8px;
-}
-/* Narrow, the tree sits above the note instead of hiding behind a toggle. */
-@container page (max-width: 680px) {
-  .notes.vaults {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 45%) minmax(0, 1fr);
-  }
-  .vaults .notes-tree {
-    display: flex;
-    position: static;
-    width: auto;
-    box-shadow: none;
-    border-right: 0;
-    border-bottom: 1px solid var(--line-subtle);
-  }
-}
-.vault-row {
-  margin-top: 6px;
-  color: var(--ink);
-  font-weight: 600;
-}
-.vault-row:first-of-type {
-  margin-top: 0;
-}
-.vault-row .swatch,
-.vault-label .swatch {
+.vaults-tools .filter-select {
   flex: none;
 }
-.vault-count {
-  margin-left: auto;
-  font-size: var(--fs-xs);
-  font-weight: 400;
-  color: var(--ink-off);
+.page.vaults-page:has(.vault-pages) {
+  padding-bottom: 16px;
+}
+.vault-pages {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 6px 16px 0;
+}
+.vault-page-range,
+.vault-page-gap {
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
-.vault-row.off {
-  color: var(--ink-3);
-  font-weight: 500;
-}
-.vault-row.off .tree-chevron {
-  width: 12px;
-}
-.vault-row.off .vault-count {
-  color: var(--accent-text);
-}
-.vaults .note-crumb .swatch {
-  margin-right: 4px;
-}
-.vault-label {
+.vault-page-range {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  color: var(--ink-3);
 }
-.vault-note {
-  padding-left: 30px;
+.vault-page-range > .icon {
+  flex: none;
 }
-.vault-meta {
+.vault-page-total {
+  white-space: nowrap;
+}
+.vault-page-controls {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 6px;
-  margin-bottom: 20px;
-  font-size: var(--fs-xs);
+  gap: var(--sp-1);
+}
+.vault-page-controls .vault-page-number {
+  min-inline-size: var(--h-md);
+  width: auto;
+  padding-inline: 6px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.vault-page-controls .vault-page-number[aria-current="page"] {
+  color: var(--accent-text);
+  font-weight: 650;
+}
+@container page (max-width: 560px) {
+  .vault-pages {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.vault-table:not([hidden]) {
+  display: grid;
+  gap: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vaults-tools + .results-empty,
+  .vault-table > button.vault-tr {
+    animation: vault-result-in 150ms ease-out;
+  }
+}
+@keyframes vault-result-in {
+  from {
+    opacity: 0.55;
+  }
+}
+.vault-tr {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 150px) minmax(0, 170px)
+    96px;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--fs-md);
+  text-align: left;
+}
+.vault-tr.head {
+  min-height: 36px;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+button.vault-tr:hover {
+  background: var(--hover);
+}
+.vault-tr .end {
+  text-align: right;
+}
+.vault-tr > span {
+  min-width: 0;
+}
+.vault-note-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-weight: 550;
+}
+.vault-note-name > .icon {
+  flex: none;
   color: var(--ink-3);
 }
-.vault-meta > span:first-child {
-  margin-right: 4px;
+.vault-note-lines,
+.vault-note-title {
+  min-width: 0;
+}
+.vault-note-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+}
+.vault-note-location {
+  display: none;
+}
+/* The line of text a search found, after the name so every row keeps one line. */
+.vault-excerpt {
+  flex: 1;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  font-weight: 400;
+}
+.vault-tasks {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 .vault-task {
   display: inline-flex;
   align-items: center;
+  gap: 7px;
+  min-width: 0;
+  color: var(--ink-2);
+}
+.vault-more,
+.vault-none {
+  flex: none;
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+}
+.vault-project {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vault-folder,
+.vault-edited {
+  color: var(--ink-3);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.vault-folders .rows {
+  margin-inline: 0;
   gap: 4px;
-  max-width: 260px;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 6px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
 }
-.tree-row mark {
-  padding: 0 1px;
-  border-radius: 2px;
-  background: var(--accent-soft);
-  color: var(--accent-text);
+.vault-folder-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 52px;
+  padding: 8px 12px;
 }
-.note-tools .note-follow.on {
-  color: var(--accent-text);
+.vault-folder-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  block-size: var(--h-sm);
+}
+.vault-folder-heading > :first-child {
+  line-height: var(--h-sm);
+}
+.vault-folder-heading > .truncate {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+.vault-folder-heading .vault-folder-retry {
+  --button-label-rise: 0px;
+  flex: none;
+  font-family: inherit;
+  line-height: 1.4;
+  margin-right: 0;
+  white-space: nowrap;
+}
+.vault-folder-heading > .row-sub {
+  line-height: 1.4;
+}
+@container page (max-width: 420px) {
+  .vault-retry-label {
+    display: none;
+  }
+}
+.vault-folder-path {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-block-size: var(--h-sm);
+}
+.vault-folder-path > .row-sub {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+.vault-folder-path > .icon-button {
+  flex: none;
+}
+.vault-retry-mark {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  inline-size: 16px;
+  block-size: 16px;
+  flex: none;
+}
+.vault-retry-mark > .icon,
+.vault-retry-dots {
+  grid-area: 1 / 1;
+  transition:
+    opacity 140ms ease,
+    transform 220ms var(--ease);
+}
+.vault-retry-dots {
+  display: flex;
+  gap: 2px;
+  opacity: 0;
+}
+.vault-retry-dots > span {
+  flex: none;
+  inline-size: 4px;
+  block-size: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  transition: transform 220ms var(--ease);
+}
+.vault-retry-dots > :first-child {
+  transform: translateX(1.5px);
+}
+.vault-retry-dots > :last-child {
+  transform: translateX(-1.5px);
+}
+.vault-folder-retry[aria-busy="true"] .vault-retry-mark > .icon {
+  opacity: 0;
+  transform: rotate(60deg) scale(0.45);
+}
+.vault-folder-retry[aria-busy="true"] .vault-retry-dots {
+  opacity: 1;
+}
+.vault-folder-retry[aria-busy="true"] .vault-retry-dots > span {
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .vault-folder-retry[aria-busy="true"] .vault-retry-dots > span {
+    animation: pending-button-pulse 1s ease-in-out infinite;
+  }
+  .vault-folder-retry[aria-busy="true"] .vault-retry-dots > :nth-child(2) {
+    animation-delay: 100ms;
+  }
+  .vault-folder-retry[aria-busy="true"] .vault-retry-dots > :nth-child(3) {
+    animation-delay: 200ms;
+  }
+}
+.vault-folder-form .notes-setup-hint {
+  margin: 0;
+}
+
+@container page (max-width: 760px) {
+  .vault-tr {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 84px;
+  }
+  .vault-project,
+  .vault-folder {
+    display: none;
+  }
+  button.vault-tr {
+    padding-block: 5px;
+  }
+  .vault-note-location {
+    display: flex;
+    gap: 3px;
+    color: var(--ink-3);
+    font-size: var(--fs-sm);
+    font-weight: 400;
+  }
+  .vault-note-folder {
+    flex: 0 0 auto;
+    max-width: 70%;
+  }
+  .vault-tr.head > :nth-child(3),
+  .vault-tr.head > :nth-child(4) {
+    display: none;
+  }
 }

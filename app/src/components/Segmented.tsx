@@ -1,4 +1,10 @@
-import { useRef, type ButtonHTMLAttributes, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from "react";
 
 export interface SegmentedOption<T> {
   value: T;
@@ -31,7 +37,8 @@ export function radioKeyDown(
 
 /**
  * The app's one control for a short single choice: a radio group where Tab reaches only the chosen
- * item and the arrows change it, as on macOS.
+ * item and the arrows change it, as on macOS. The chosen item's fill is one thumb that slides to
+ * the item chosen next.
  */
 export function Segmented<T extends string | boolean>({
   options,
@@ -56,6 +63,30 @@ export function Segmented<T extends string | boolean>({
 }) {
   const group = useRef<HTMLDivElement>(null);
   const current = options.findIndex((option) => option.value === value);
+  const [thumb, setThumb] = useState<React.CSSProperties | null>(null);
+  // Follows the chosen item, and its size when the labels or the window change.
+  useLayoutEffect(() => {
+    const box = group.current;
+    if (!box) return;
+    const place = () => {
+      const item = box.querySelectorAll<HTMLElement>('[role="radio"]')[current];
+      if (item && !item.offsetWidth) return;
+      setThumb(
+        item
+          ? {
+              left: item.offsetLeft,
+              top: item.offsetTop,
+              width: item.offsetWidth,
+              height: item.offsetHeight,
+            }
+          : null,
+      );
+    };
+    place();
+    const observer = new ResizeObserver(place);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, [current, options.length]);
   const choose = (index: number) => {
     group.current
       ?.querySelectorAll<HTMLButtonElement>('[role="radio"]')
@@ -70,6 +101,9 @@ export function Segmented<T extends string | boolean>({
       aria-label={label}
       aria-labelledby={labelledBy}
     >
+      {thumb && (
+        <span className="segmented-thumb" style={thumb} aria-hidden="true" />
+      )}
       {options.map((option, index) => {
         const checked = index === current;
         return (
@@ -89,7 +123,11 @@ export function Segmented<T extends string | boolean>({
                 : undefined
             }
           >
-            {option.label}
+            {typeof option.label === "string" ? (
+              <span className="button-label">{option.label}</span>
+            ) : (
+              option.label
+            )}
           </button>
         );
       })}
