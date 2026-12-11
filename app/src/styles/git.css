@@ -722,9 +722,8 @@
   flex: none;
   width: 12px;
   height: 12px;
-  border: 1.5px solid var(--ink-off);
   border-radius: 50%;
-  background: var(--bg-raised);
+  background: var(--control-active);
 }
 .route-line {
   flex: 1;
@@ -751,7 +750,6 @@
   color: var(--ink-3);
 }
 .route-stop.done .route-dot {
-  border-color: var(--s-done);
   background: var(--s-done);
 }
 .route-stop.done .route-line.after,
@@ -763,9 +761,7 @@
   color: var(--ink);
 }
 .route-stop.here .route-dot {
-  border-color: var(--s-review);
-  background: rgba(232, 182, 101, 0.13);
-  box-shadow: 0 0 0 4px rgba(232, 182, 101, 0.13);
+  background: var(--s-review);
 }
 .route-stop.here .route-name {
   color: var(--s-review);
@@ -1027,11 +1023,11 @@
   min-height: 0;
   min-width: 0;
   border-right: 0;
-  padding-block-start: var(--sidebar-search-top);
   background: transparent;
 }
 .sidebar-history .history-tools {
   padding-inline: 0;
+  padding-block-start: var(--sidebar-search-top);
   padding-block-end: 6px;
   border-bottom: 0;
 }
